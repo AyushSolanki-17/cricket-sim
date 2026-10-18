@@ -1,15 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { callToss } from "./toss";
 
-/** Win the toss and bowl, calling the coin first if the toss ceremony is shown. */
+/** Win the toss and bowl first. */
 async function bowlFirst(page: Page) {
-  const heads = page.getByRole("button", { name: "Heads", exact: true });
-  const bowl = page.getByRole("button", { name: /^Bowl first/ });
-  await expect(heads.or(bowl).first()).toBeVisible({ timeout: 30_000 });
-  if (await heads.isVisible()) {
-    await heads.click();
-    await page.getByRole("button", { name: /Continue to the match/ }).click();
-  }
-  await bowl.click();
+  await callToss(page);
+  await page.getByRole("button", { name: /^Bowl first/ }).click();
 }
 
 test("a human bowls from named targets with a live planned path and ball tracking", async ({ page }) => {

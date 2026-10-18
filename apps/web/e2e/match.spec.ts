@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { callToss } from "./toss";
 
 test("real worker completes a deterministic AI match", async ({ page }) => {
   const errors: string[] = [];
@@ -48,6 +49,7 @@ test("a human can start and accept every decision through to the result", async 
   await page.context().setOffline(true);
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await expect(page).toHaveURL(/\/match\//);
+  await callToss(page);
   await expect(
     page.getByText("won the toss.", { exact: false }).first(),
   ).toBeVisible();
@@ -94,6 +96,7 @@ for (const choice of ["Bat first", "Bowl first"]) {
     await page.goto("/new");
     await page.getByLabel("Match seed", { exact: true }).fill("7");
     await page.getByRole("button", { name: "Walk out for the toss" }).click();
+    await callToss(page);
     await page.getByRole("button", { name: new RegExp(`^${choice}`) }).click();
     await expect(page.locator(".toss-note")).toContainText(
       `elected to ${choice === "Bat first" ? "bat" : "bowl"}.`,

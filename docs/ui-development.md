@@ -278,7 +278,7 @@ commit, and the seed-7 state hash is still `f769ac343044d941`.
 - **E2E:** `bowling-plan.spec.ts` (2 tests, including field saving) passes three times in a row. A full match played by accepting every decision ends with the same result.
 
 **Not done / known:**
-- Four e2e tests in `match.spec.ts` and `live-match.spec.ts` fail. The new toss-ceremony dialog (a separate change in `match-desk.tsx`) intercepts their clicks; they need to call the coin first.
+- E2E tests call the coin through `e2e/toss.ts` (`callToss`), which also checks that the toss ceremony opens a human match. The full suite (13 tests) passes.
 - Portrait tablets and phones use the stacked, scrolling layout.
 - The production build is not checked.
 
