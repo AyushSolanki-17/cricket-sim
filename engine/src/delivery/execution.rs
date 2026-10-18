@@ -83,12 +83,25 @@ pub struct Release {
     pub aimed: (f64, f64),
     pub actual: (f64, f64),
     pub extreme_error: bool,
+    /// The ball as aimed from this release point, before execution error.
+    pub planned: Planned,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Planned {
+    pub vel: Vec3,
+    pub spin: Vec3,
+    pub seam: SeamState,
 }
 
 impl Release {
     pub fn aero(&self, ball: &BallCondition, cloud: f64) -> BallAero {
         // By convention the rough side is held on the seam side; see `ball`.
         BallAero::new(self.spin, self.seam, ball.rough, ball.smooth_side_rough(), ball.seam, cloud)
+    }
+
+    pub fn planned_aero(&self, ball: &BallCondition, cloud: f64) -> BallAero {
+        BallAero::new(self.planned.spin, self.planned.seam, ball.rough, ball.smooth_side_rough(), ball.seam, cloud)
     }
 }
 
@@ -140,7 +153,9 @@ fn nominal_rpm(profile: &BowlingProfile, intent: &DeliveryIntent, ball: &BallCon
 }
 
 /// Intended seam presentation, and whether the bowler is gripping for reverse.
-fn seam_intent(inp: &ExecutionInput, speed_ms: f64, rng: &mut Rng) -> (SeamState, bool) {
+/// Without `rng` this is the plan: no doubt about reverse, no wobble-seam scatter.
+fn seam_intent(inp: &ExecutionInput, speed_ms: f64, mut rng: Option<&mut Rng>) -> (SeamState, bool) {
+    let mut gauss = |sd: f64| rng.as_mut().map_or(0.0, |r| r.gauss(0.0, sd));
     use DeliveryFamily::*;
     let s = &inp.profile.skills;
     let off_left = -inp.batter_hand.off_sign();
@@ -150,13 +165,13 @@ fn seam_intent(inp: &ExecutionInput, speed_ms: f64, rng: &mut Rng) -> (SeamState
             let want = if inp.intent.family == Outswinger { off_left } else { -off_left };
             // Does the bowler expect this ball to reverse at this pace?
             let probe = BallAero::new(Vec3::ZERO, SeamState { azimuth: 0.35, wobble: 0.0 }, inp.ball.rough, inp.ball.smooth_side_rough(), inp.ball.seam, 0.0);
-            let believed_v_rev = probe.reverse_speed() + rng.gauss(0.0, 0.5 + 2.5 * (1.0 - n(s.reverse_swing)));
+            let believed_v_rev = probe.reverse_speed() + gauss(0.5 + 2.5 * (1.0 - n(s.reverse_swing)));
             let reverse = 0.93 * speed_ms > believed_v_rev;
             let dir = if reverse { -want } else { want };
             (SeamState { azimuth: dir * rad(20.0), wobble: swing_wobble }, reverse)
         }
         SeamUp => (SeamState { azimuth: 0.0, wobble: 0.08 + 0.3 * (1.0 - n(s.seam)) }, false),
-        WobbleSeam => (SeamState { azimuth: rng.gauss(0.0, rad(15.0)), wobble: 0.75 }, false),
+        WobbleSeam => (SeamState { azimuth: gauss(rad(15.0)), wobble: 0.75 }, false),
         OffCutter | LegCutter => (SeamState { azimuth: 0.0, wobble: 0.5 }, false),
         KnuckleBall => (SeamState { azimuth: 0.0, wobble: 0.6 }, false),
         BackOfHand => (SeamState { azimuth: 0.0, wobble: 0.7 }, false),
@@ -169,7 +184,7 @@ fn seam_intent(inp: &ExecutionInput, speed_ms: f64, rng: &mut Rng) -> (SeamState
 /// the given (expected) surface.
 #[allow(clippy::too_many_arguments)]
 fn landing(pos: Vec3, speed: f64, elev: f64, az: f64, aero: &BallAero, atm: &Atmosphere, bb: BounceBall, surface: SurfaceProps, stop_x: f64) -> (f64, f64) {
-    let vel = Vec3::new(-speed * cos(elev) * cos(az), speed * cos(elev) * sin(az), speed * sin(elev));
+    let vel = velocity(speed, elev, az);
     let path = simulate_delivery(pos, vel, *aero, atm, bb, &mut Surface::Expected(surface), stop_x, 0.004);
     let pitch_x = match path.first_bounce() {
         Some(b) => b.pos.x,
@@ -221,6 +236,74 @@ pub fn solve_aim(pos: Vec3, speed: f64, aero: &BallAero, atm: &Atmosphere, bb: B
     (e, a)
 }
 
+/// The release the bowler *means*: the intended crease position, their usual
+/// stride and release height, and the aim solve, with no execution error.
+/// Flown over the pitch they expect, it is the delivery they are trying to bowl.
+pub fn plan(inp: &ExecutionInput) -> Release {
+    let prof = inp.profile;
+    let (lat, back_foot) = release_lateral(prof, inp.intent.side, clamp(inp.intent.crease, 0.0, 1.0));
+    let heel_x = BOWLER_POPPING_X + prof.action.front_foot_margin_m;
+    let pos = Vec3::new(heel_x - release_ahead(prof.style), lat, prof.action.release_height_m);
+    let a = aim(inp, pos, None);
+    let (spin, turn_sign) = spin_vector(inp.intent.family, prof, a.az, rpm_to_rads(a.rpm));
+    let vel = velocity(a.speed, a.elev, a.az);
+    Release {
+        family: inp.intent.family,
+        pos,
+        vel,
+        spin,
+        seam: a.seam,
+        speed_kmh: ms_to_kmh(a.speed),
+        spin_rpm: a.rpm,
+        turn_sign,
+        reverse_grip: a.reverse_grip,
+        front_heel_x: heel_x,
+        back_foot_lateral: back_foot,
+        front_foot_no_ball: heel_x <= BOWLER_POPPING_X,
+        back_foot_no_ball: back_foot.abs() >= RETURN_CREASE_HALF,
+        aimed: (a.elev, a.az),
+        actual: (a.elev, a.az),
+        extreme_error: false,
+        planned: Planned { vel, spin, seam: a.seam },
+    }
+}
+
+/// How far ahead of the front heel the ball leaves the hand.
+fn release_ahead(style: BowlingStyle) -> f64 {
+    if style.is_spin() {
+        0.3
+    } else {
+        0.45
+    }
+}
+
+fn velocity(speed: f64, elev: f64, az: f64) -> Vec3 {
+    Vec3::new(-speed * cos(elev) * cos(az), speed * cos(elev) * sin(az), speed * sin(elev))
+}
+
+struct Aim {
+    speed: f64,
+    rpm: f64,
+    seam: SeamState,
+    reverse_grip: bool,
+    elev: f64,
+    az: f64,
+}
+
+/// Intended speed, spin and seam, and the release angles that land them on target.
+fn aim(inp: &ExecutionInput, pos: Vec3, rng: Option<&mut Rng>) -> Aim {
+    let (prof, intent) = (inp.profile, inp.intent);
+    let speed = kmh_to_ms(nominal_speed_kmh(prof, intent, inp.fatigue));
+    let rpm = nominal_rpm(prof, intent, inp.ball);
+    let (seam, reverse_grip) = seam_intent(inp, speed, rng);
+    let target_y = crate::geometry::off_to_y(intent.line_m, inp.batter_hand);
+    let az_guess = atan((target_y - pos.y) / pos.x);
+    let (spin0, _) = spin_vector(intent.family, prof, az_guess, rpm_to_rads(rpm));
+    let aero0 = BallAero::new(spin0, seam, inp.ball.rough, inp.ball.smooth_side_rough(), inp.ball.seam, inp.atm.cloud);
+    let (elev, az) = solve_aim(pos, speed, &aero0, inp.atm, bounce_ball(inp.ball), inp.expected_surface, intent.length_m, target_y);
+    Aim { speed, rpm, seam, reverse_grip, elev, az }
+}
+
 pub fn execute(inp: &ExecutionInput, rng: &mut Rng) -> Release {
     let prof = inp.profile;
     let s = &prof.skills;
@@ -232,20 +315,11 @@ pub fn execute(inp: &ExecutionInput, rng: &mut Rng) -> Release {
     let (lat, back_foot) = release_lateral(prof, intent.side, crease);
     let back_foot = back_foot + rng.gauss(0.0, 0.035);
     let heel_x = BOWLER_POPPING_X + rng.gauss(prof.action.front_foot_margin_m, 0.045 + 0.04 * inp.fatigue);
-    let release_ahead = if is_spin { 0.3 } else { 0.45 };
-    let pos = Vec3::new(heel_x - release_ahead, lat + rng.gauss(0.0, 0.02), prof.action.release_height_m + rng.gauss(0.0, 0.015));
+    let pos = Vec3::new(heel_x - release_ahead(prof.style), lat + rng.gauss(0.0, 0.02), prof.action.release_height_m + rng.gauss(0.0, 0.015));
 
     // 2. Aim with the intended speed, spin and seam.
-    let speed_kmh = nominal_speed_kmh(prof, intent, inp.fatigue);
-    let speed = kmh_to_ms(speed_kmh);
-    let rpm = nominal_rpm(prof, intent, inp.ball);
-    let (seam, reverse_grip) = seam_intent(inp, speed, rng);
-    let target_y = crate::geometry::off_to_y(intent.line_m, inp.batter_hand);
-    let az_guess = atan((target_y - pos.y) / pos.x);
-    let (spin0, _) = spin_vector(intent.family, prof, az_guess, rpm_to_rads(rpm));
-    let aero0 = BallAero::new(spin0, seam, inp.ball.rough, inp.ball.smooth_side_rough(), inp.ball.seam, inp.atm.cloud);
-    let bb = bounce_ball(inp.ball);
-    let (aim_e, aim_a) = solve_aim(pos, speed, &aero0, inp.atm, bb, inp.expected_surface, intent.length_m, target_y);
+    let Aim { speed, rpm, seam, reverse_grip, elev: aim_e, az: aim_a } = aim(inp, pos, Some(rng));
+    let planned = Planned { vel: velocity(speed, aim_e, aim_a), spin: spin_vector(intent.family, prof, aim_a, rpm_to_rads(rpm)).0, seam };
 
     // 3. Execution error.
     let len = intent.length_m;
@@ -289,7 +363,7 @@ pub fn execute(inp: &ExecutionInput, rng: &mut Rng) -> Release {
     let seam_sd = if intent.family.is_pace() { rad(3.0 + 9.0 * (1.0 - n(s.swing))) } else { rad(4.0) };
     let seam = SeamState { azimuth: seam.azimuth + rng.gauss(0.0, seam_sd), wobble: clamp(seam.wobble + rng.gauss(0.0, 0.05), 0.0, 1.0) };
 
-    let vel = Vec3::new(-speed * cos(elev) * cos(az), speed * cos(elev) * sin(az), speed * sin(elev));
+    let vel = velocity(speed, elev, az);
     Release {
         family: intent.family,
         pos,
@@ -307,5 +381,6 @@ pub fn execute(inp: &ExecutionInput, rng: &mut Rng) -> Release {
         aimed: (aim_e, aim_a),
         actual: (elev, az),
         extreme_error: extreme,
+        planned,
     }
 }

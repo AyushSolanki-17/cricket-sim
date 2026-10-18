@@ -31,7 +31,7 @@ pub use types::*;
 
 use crate::commentary::line_for;
 use crate::content::Team;
-use crate::delivery::DeliveryFamily;
+use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, LineBand};
 use crate::fielding::FieldSetting;
 use crate::geometry::{inside_inner_circle, polar_to_world, world_to_ground, world_to_polar, ground_to_world, INNER_CIRCLE_RADIUS, PITCH_LENGTH, POPPING_CREASE};
 use crate::ground::Ground;
@@ -41,6 +41,7 @@ use crate::rng::hash_key;
 use crate::rules::state::Innings;
 use crate::sim::{Match, MatchSetup, Next, Resolved};
 use crate::tactics::{field_presets, Phase};
+use crate::tracking::DeliveryPreview;
 
 pub struct MatchSession {
     config: MatchConfig,
@@ -191,6 +192,7 @@ impl MatchSession {
             striker: inn.striker,
             striker_hand: self.m.setup.teams[inn.batting].player(inn.striker).bats,
             options: BowlingOptions {
+                menu: bowling_menu(prof, &repertoire),
                 repertoire,
                 presets,
                 max_outside_circle: rules.max_outside_circle_at(inn.over_index()),
@@ -281,23 +283,29 @@ impl MatchSession {
             }
         }
         if let DeliveryOrder::Plan { intent } = &orders.delivery {
-            let prof = self.m.setup.teams[inn.bowling].player(inn.bowler.expect("over in progress")).bowling.as_ref().expect("bowler");
-            let invalid = |reason: String| Err(CommandError::InvalidDelivery { reason });
-            if intent.family.is_pace() == prof.style.is_spin() {
-                return invalid(format!("{:?} is not a {} delivery", intent.family, if prof.style.is_spin() { "spin" } else { "pace" }));
+            self.validate_intent(intent)?;
+        }
+        Ok(())
+    }
+
+    fn validate_intent(&self, intent: &DeliveryIntent) -> Result<(), CommandError> {
+        let inn = self.m.current().expect("innings in progress");
+        let prof = self.m.setup.teams[inn.bowling].player(inn.bowler.expect("over in progress")).bowling.as_ref().expect("bowler");
+        let invalid = |reason: String| Err(CommandError::InvalidDelivery { reason });
+        if intent.family.is_pace() == prof.style.is_spin() {
+            return invalid(format!("{:?} is not a {} delivery", intent.family, if prof.style.is_spin() { "spin" } else { "pace" }));
+        }
+        if intent.family != DeliveryFamily::stock_for(prof.style) && !prof.repertoire.contains(&intent.family) {
+            return invalid(format!("{:?} is not in this bowler's repertoire", intent.family));
+        }
+        let ranges = [("length_m", intent.length_m, -1.0, 16.0), ("line_m", intent.line_m, -1.5, 1.5), ("crease", intent.crease, 0.0, 1.0), ("effort", intent.effort, 0.0, 1.0), ("flight", intent.flight, 0.0, 1.0)];
+        for (name, v, lo, hi) in ranges {
+            if !v.is_finite() || v < lo || v > hi {
+                return Err(CommandError::InvalidValue { field: name.into(), reason: format!("{v} is outside {lo}..{hi}") });
             }
-            if intent.family != DeliveryFamily::stock_for(prof.style) && !prof.repertoire.contains(&intent.family) {
-                return invalid(format!("{:?} is not in this bowler's repertoire", intent.family));
-            }
-            let ranges = [("length_m", intent.length_m, -1.0, 16.0), ("line_m", intent.line_m, -1.5, 1.5), ("crease", intent.crease, 0.0, 1.0), ("effort", intent.effort, 0.0, 1.0), ("flight", intent.flight, 0.0, 1.0)];
-            for (name, v, lo, hi) in ranges {
-                if !v.is_finite() || v < lo || v > hi {
-                    return Err(CommandError::InvalidValue { field: name.into(), reason: format!("{v} is outside {lo}..{hi}") });
-                }
-            }
-            if intent.label.len() > 80 {
-                return Err(CommandError::InvalidValue { field: "label".into(), reason: "longer than 80 characters".into() });
-            }
+        }
+        if intent.label.len() > 80 {
+            return Err(CommandError::InvalidValue { field: "label".into(), reason: "longer than 80 characters".into() });
         }
         Ok(())
     }
@@ -411,7 +419,7 @@ impl MatchSession {
         let commentary = line_for(&r.record, &teams[batting], &teams[bowling]);
         let score = score_line(&self.m, idx);
         let (over, bowler) = (r.record.over, r.record.bowler);
-        events.push(types::Event::Delivery { delivery: Box::new(DeliveryEvent { record: r.record, timeline: r.timeline, commentary, score: score.clone() }) });
+        events.push(types::Event::Delivery { delivery: Box::new(DeliveryEvent { record: r.record, timeline: r.timeline, tracking: r.tracking, commentary, score: score.clone() }) });
         if let Some(b) = r.new_batter {
             events.push(types::Event::BatterIn { innings: idx, batter: b, replaced: None });
             if self.human(batting) {
@@ -493,6 +501,29 @@ impl MatchSession {
         }
     }
 
+    /// The bowling side's plan as they imagine it: the path it takes from
+    /// release to the stumps if bowled with no error on the pitch they expect,
+    /// with any legality warnings. Allowed for a human bowling side while the
+    /// ball is theirs to plan. Pure: it changes nothing and draws no random
+    /// numbers, so it can be called on every change of a control.
+    pub fn preview_delivery(&self, team: TeamIndex, intent: &DeliveryIntent) -> Result<DeliveryPreview, CommandError> {
+        if self.is_complete() {
+            return Err(CommandError::MatchComplete);
+        }
+        if team > 1 {
+            return Err(CommandError::UnknownTeam { team });
+        }
+        if !self.human(team) {
+            return Err(CommandError::NotHumanControlled { team });
+        }
+        let planning = self.m.next() == Next::Delivery && self.awaiting_batter.is_none() && self.m.current().is_some_and(|inn| inn.bowling == team);
+        if !planning {
+            return Err(CommandError::NotExpected { expected: self.pending().iter().filter(|d| d.team() == team).map(|d| d.kind().to_string()).collect() });
+        }
+        self.validate_intent(intent)?;
+        Ok(self.m.preview_delivery(intent).expect("over in progress"))
+    }
+
     /// Resolve a field against the current striker, end and ground, with its legality.
     pub fn preview_field(&self, field: &FieldSetting) -> Option<FieldPreview> {
         let inn = self.m.current()?;
@@ -511,6 +542,20 @@ impl MatchSession {
             .collect();
         let check = self.m.check_field(field);
         Some(FieldPreview { legal: check.is_ok(), problem: check.err(), outside_circle: positions.iter().filter(|p| !p.inside_circle).count(), positions })
+    }
+
+    /// The field an AI-controlled bowling side will set for the next ball, so
+    /// it can be shown before the ball is bowled (resolve it with
+    /// [`Self::preview_field`]). `None` unless the next event is a delivery and
+    /// the bowling side is AI-controlled; a human side's field is their own
+    /// order. Pure: it changes nothing and draws no random numbers.
+    pub fn auto_field(&self) -> Option<FieldSetting> {
+        let inn = self.m.current()?;
+        let delivery_next = self.m.next() == Next::Delivery && self.awaiting_batter.is_none();
+        if !delivery_next || self.human(inn.bowling) {
+            return None;
+        }
+        Some(self.m.ai_field())
     }
 
     /// Convert a ground-frame point (e.g. where a fielder was dropped in an
@@ -611,3 +656,20 @@ fn score_line(m: &Match, idx: usize) -> ScoreLine {
 
 #[cfg(test)]
 mod tests;
+
+/// Named targets and settings for a bowler's plans.
+fn bowling_menu(prof: &crate::players::BowlingProfile, repertoire: &[DeliveryFamily]) -> BowlingMenu {
+    let spin = prof.style.is_spin();
+    let setting = |label: &str, value: f64| SettingChoice { label: label.into(), value };
+    BowlingMenu {
+        arm: prof.arm,
+        style: prof.style,
+        families: repertoire.iter().map(|&f| FamilyChoice { family: f, label: f.label(prof.style, prof.arm).into(), variation: f.is_variation() }).collect(),
+        lengths: LengthBand::ALL.iter().map(|&b| LengthChoice { band: b, label: b.name().into(), length_m: b.metres(spin) }).collect(),
+        lines: LineBand::ALL.iter().map(|&b| LineChoice { band: b, label: b.name().into(), line_m: b.metres() }).collect(),
+        creases: vec![setting("close to the stumps", 0.0), setting("natural", prof.action.natural_crease), setting("wide of the crease", 0.85)],
+        natural_crease: prof.action.natural_crease,
+        efforts: vec![setting("within themselves", 0.7), setting("stock", 0.95), setting("everything", 1.0)],
+        flights: if spin { vec![setting("flat and quick", 0.15), setting("stock", 0.5), setting("tossed up", 0.9)] } else { vec![] },
+    }
+}

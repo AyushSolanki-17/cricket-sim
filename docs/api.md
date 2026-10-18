@@ -48,6 +48,29 @@ intent fields are:
 The batter still chooses the actual shot. Aggression changes their appetite
 for risk, never the runs directly.
 
+### Planning a delivery
+
+Each `bowl` decision's `options.menu` names everything a captain would say,
+with the engine value behind it, for **this** bowler:
+
+| Field | Contents |
+|---|---|
+| `families` | The repertoire, with this bowler's names for each delivery (`"googly"`, `"carrom ball"`, `"off-cutter"`) and whether it's a disguised variation |
+| `lengths` | `LengthBand` → `length_m`: yorker, full, good length, back of a length, short, bouncer. A spinner's bands are fuller than a quick's |
+| `lines` | `LineBand` → `line_m`: wide outside off, outside off, fourth stump, off stump, middle, leg stump, at the pads |
+| `creases` | Close to the stumps, natural, wide of the crease; `natural_crease` is where this bowler is most accurate |
+| `efforts` / `flights` | Named settings; `flights` is empty for pace |
+
+`previewDelivery(team, intent)` returns the ball as the bowling side imagines
+it: no execution error, on the pitch they expect. It contains:
+- `track`: release to stumps;
+- `length`: the band where it pitches;
+- `line`: a description of the line at the stumps;
+- `back_foot_margin`: how far the back foot lands inside the return crease;
+- `warnings`: `wide`, `above_head`, `beamer`, `uses_bouncer`, `bouncer_limit`, `back_foot_no_ball`, `back_foot_risk`, `full_toss`.
+
+It's pure: no random draws, and no effect on state or the hash. It takes about 0.1 ms in WebAssembly. Only a human bowling side can call it, while the ball is theirs to plan (otherwise `not_human_controlled` or `not_expected`), and it validates the intent like `submit`.
+
 ## The loop
 
 ```ts
@@ -83,9 +106,10 @@ All events have a `type` field:
 | `innings_completed` | An innings ends |
 | `match_completed` | The match ends (includes `result` and `summary`) |
 
-A `delivery` event carries four things:
+A `delivery` event carries five things:
 - `record`: everything the simulation established about the ball — intent, actual release, flight, perception, shot, contact, fielding, running, rules decision.
 - `timeline`: everything needed to animate the ball (see below).
+- `tracking`: the ball from release to the stumps, `actual` and `intended` (see "Ball tracking").
 - `commentary`: one line, generated only from recorded facts.
 - `score`: the score after this ball.
 
@@ -112,9 +136,34 @@ A timeline contains:
 
 Playback speed, or skipping the animation entirely, cannot change the result.
 
+## Ball tracking
+
+`BallTrack` uses the **delivery frame**, which is the same for every ball and both ends:
+- `x`: metres from the striker's stumps towards the bowler;
+- `off`: metres from middle stump, with the striker's off side positive;
+- `z`: height;
+- `t`: seconds since release.
+
+A track contains:
+
+| Field | What it holds |
+|---|---|
+| `release`, `speed_kmh` | Release point and speed |
+| `pitched`, `pitched_line` | Where it pitched; `outside_off`, `in_line` or `outside_leg` |
+| `swing`, `deviation` | Lateral movement in the air, and off the pitch (off positive) |
+| `path` | Points every 10 ms plus each bounce, up to the stumps |
+| `stopped` | Where the bat (`bat`), `pad` or `body` interrupted it, and that point's line. Path points after it are the projection |
+| `stumps` | Line and height at the stumps; `verdict` is `hitting`, `clipping` (umpire's call) or `missing`; `projected` if it was stopped first |
+
+`tracking.intended` is the same bowler's aim from the same release point, with
+no execution error, on the pitch they expected. The difference between the
+two tracks is the story of the ball: a missed length, swing that did or didn't
+come, or seam off the pitch. LBW decisions use exactly the projection shown.
+
 **Field editors.** Field placements are batter-relative (`angle`, `dist`), so a field mirrors automatically for a left-hander:
 - `previewField(field)` resolves a field to ground coordinates and returns its legality with a reason.
 - `fieldSpot(x, y)` converts a dragged ground point into a batter-relative spot.
+- `autoField()` returns the `FieldSetting` an AI-controlled bowling side will set for the next ball, so a UI can show the field before it is bowled. It returns `null` unless a delivery is next and the bowling side is AI-controlled; a human side's field is their own order. It is pure: it changes nothing and draws no random numbers. Resolve it with `previewField`. Ring fielders then walk in 1.5 m as the ball is bowled, so a timeline starts slightly inside the set field.
 - `spotToGround(spot)` converts the other way.
 
 The engine stays the only judge of what's legal.
@@ -186,6 +235,8 @@ const step = await match.step();
 - **Finding the `.wasm`.** By default it's fetched from next to the package's JS (via `new URL(..., import.meta.url)`), which Next's bundler handles. If your setup serves it elsewhere, copy `packages/engine/wasm/cts_engine_bg.wasm` into `public/` and pass the URL: `EngineWorker.connect(worker, "/cts_engine_bg.wasm")`, or `initEngine(url)` on the main thread.
 - **Without a worker.** `MatchClient` runs on the main thread. A whole match takes about 100 ms, so this is fine for tools and tests.
 - **Bundled content.** `getCatalog()` returns the bundled squads, grounds and pitches; `catalogConfig({ seed, teams, controllers, ground?, pitch? })` builds a `MatchConfig` from them.
+  In a worker-based UI, use `await engine.catalog()` instead to read the same
+  bundled catalog without initializing WebAssembly on the main thread.
 
 ## Building
 

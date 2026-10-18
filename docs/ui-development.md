@@ -1,0 +1,284 @@
+# UI development
+
+## First increment: M0 and M1
+
+**Objective:** make the browser engine verifiable and let a player configure a
+human-vs-AI T20 and make the toss decision. This follows `ui-handoff.md`,
+`api.md` and `MASTER_SPEC.md` sections 17, 23 and 26.
+
+**Scope:** `apps/web`, root workspace scripts, and the TypeScript worker
+protocol. The live captain's desk is a minimal continuation screen so setup
+leads to a playable session using Auto. M2–M6 remain scheduled milestones;
+animated ground rendering, advanced decisions, analysis and saves are not
+claimed by this increment.
+
+**Contracts:** generated engine types remain authoritative. The additive
+`EngineWorker.catalog(): Promise<Catalog>` request reads bundled content in the
+worker. Preview sessions resolve squad players and their actual skills, rather
+than duplicating Rust player generation. The framework-independent
+`MatchController` serializes commands and steps, exposes immutable snapshots,
+reads the human team's view, and reports typed error reasons inline.
+Starting the match uses Next.js's native-history integration and an already
+loaded client screen so the transition works after disconnecting the network.
+
+**Invariants:** Rust, WASM bindings, generated contracts and content data are
+unchanged. Engine outcomes are never calculated in the UI. Seeds are safe,
+non-negative integers; team eligibility and duplicate-team validation remain
+with the engine. Every temporary session is disposed; the active session is
+disposed when leaving its route, and the worker terminates on provider unmount.
+
+**Design decisions:** clean tactical-board direction (the handoff default),
+local system fonts, small native controls, dark green surfaces and warm lime
+accents. The owner selected rating bars. Their accessible names expose the
+underlying value. BAT means bat control, BWL accuracy, and FLD catching; these
+are specific engine skills, not invented composite ratings. Bowling labels
+mirror `players.rs::bowling_label` thresholds.
+
+**Dependencies:** generated with stable `create-next-app`, then pinned to
+releases available at least two weeks before 18 October 2026. Next.js 16.3.8 and
+React 19.3.0 are pinned. Webpack is used in both dev and production. A build
+step copies WASM to a stable public URL. The engine package marks its worker
+entry as side-effectful so bundlers preserve its message listener.
+
+## Acceptance and verification
+
+M0 and M1 are complete. Verified on 18 October 2026:
+
+- `pnpm install --frozen-lockfile`: passed.
+- `pnpm web:build`: passed, including the automatic engine build and WASM copy.
+- `pnpm web:check`: clean ESLint and TypeScript; 14 unit tests passed.
+- `pnpm web:test:e2e`: 7 browser tests passed against `next dev`.
+- `PLAYWRIGHT_BASE_URL=http://localhost:3001 pnpm web:test:e2e`: the same
+  7 tests passed against `next build && next start`.
+- `pnpm engine:test`: 9 tests passed, including the new worker catalog request.
+- `cargo test --release`: 45 Rust tests passed.
+- `pnpm engine:check-types`: all 102 generated contracts are current.
+- Desktop (1440 px) and tablet (768 px) setup screenshots reviewed.
+
+M0 requires `/debug` to complete the real AI match using `run(1000)`, display
+the result and last ten deliveries, and load WASM in development and production
+without SSR errors. A repeat run must have the same state hash.
+
+M1 requires engine-provided catalog choices, both squads with roles, batting
+hands, bowling labels and rating bars, a human match starting through the toss,
+and engine configuration failures shown inline. Browser tests use seed 7 and
+accept recommendations through a full match, checking the exact result.
+That full-match test disconnects the network before starting. Separate tests
+exercise both toss choices and recovery from a failed WASM request.
+
+Run `pnpm web:check`, `pnpm web:test:e2e` against development and production,
+`pnpm engine:test`, and `cargo test --release`. Review desktop and tablet
+screenshots as well as the automated overflow check. Run instructions are in
+`apps/web/README.md`.
+
+## Second increment: M2
+
+### Toss presentation update (18 October 2026)
+
+After the engine reports its seeded toss winner, a team-controlled player calls
+heads or tails, sees a coin flip, and gets an explicit win/loss result before
+continuing. The existing engine remains authoritative for the winner and its
+50/50 odds; the displayed coin face is aligned with that result because the
+current API does not expose an independent coin face or accept a call. The call
+therefore changes neither the outcome nor the state hash. A toss winner then
+makes the existing bat/bowl election; a player who loses sees the result before
+the opponent's election is applied.
+
+**Objective:** make live matches watchable ball by ball while keeping the engine
+as the only authority. Scope is `apps/web` presentation, its controller and tests;
+no Rust, worker protocol, generated contracts or content changes were needed.
+The first increment's setup and toss checks remain part of the browser suite.
+
+**Architecture:** the framework-independent controller queues a step's events,
+pauses the queue for each delivery, and commits its score, commentary, trailing
+over events and team-scoped view after playback. The next worker step is only
+requested after that presentation finishes and playback is not paused. Speed
+and reduced-motion settings control a separate presentation clock. Simulation
+uses `run(1000)`, skips the animation queue, retains recorded events for the feed,
+and shows a batch summary. Simulate-to-end explicitly accepts the human side's
+recommendations as it encounters decisions. Simulate-innings accepts the same
+recommendations, runs one delivery per worker call and stops on the engine's
+innings-completed event. Errors do not consume a rejected command or reveal the
+opponent's next orders.
+
+**Ground:** a Canvas renderer projects the engine's fixed ground coordinates;
+end B remains at the top, +y to the left. The venue's boundary polygon, pitch
+length, popping creases and two-semicircle inner circle determine the ground
+geometry. Cached background drawing and a single RAF loop keep React out of
+per-frame updates. Unchanged paused/static scenes are not redrawn. Hidden-tab
+time is excluded on visibility changes. Fielders, keeper, bowler and both batters
+use the engine's tracks; ball height, bounce/contact markers and return throws
+use its timeline. Player initials and shapes have an accompanying text roster.
+Reduced motion and Skip retain the static trajectory of the resolved delivery.
+
+**Match information:** the compact scoreboard uses `live.score` or the last
+presented delivery score, plus exact batting/bowling cards and partnership data
+from the view. Overs, strike rate and economy are display formatting. The feed
+is newest-first and grouped by innings/over, with engine over summaries and
+shape/text cues for wickets, boundaries and extras. The "This over" strip uses
+adjudication rather than guessing from contact or flight. Playback provides
+Space to pause/resume outside interactive controls, 0.5×/1×/2×/4× and Skip,
+Skip-this-ball, next-decision, innings and full-match simulation.
+
+**Acceptance checks:** pure interpolation tests cover ends, midpoints, empty
+tracks, gaps, run legs, instant moves, bounce positions, ground orientation and
+throws. Fake-client tests cover queued events, rejection, pause/speed/skip,
+completion and disposal. Full real-WASM matches test every speed, Skip and
+batch mode for both human-vs-AI and AI-vs-AI; every animated ball is presented
+and all final state hashes equal `f769ac343044d941` for seed 7. Browser tests
+exercise the real worker, visible playback controls, scoreboard/commentary,
+reduced motion, offline completion, field rosters and tablet overflow.
+
+**Performance:** desktop and tablet screenshots reviewed. A 120-frame sample
+in local headless Chromium averaged 16.67 ms, with a maximum of 16.80 ms, both
+normally and with 4× CPU throttling in production. These are local measurements;
+a physical mid-range laptop has not been tested.
+
+**Verification on 18 October 2026:** `pnpm web:check` passed with clean lint,
+TypeScript and 38 unit/integration tests. All 10 Playwright checks passed in
+both development and the production build. `pnpm web:build`, the 9 engine
+package tests, and all 45 Rust tests passed. Desktop and tablet layouts were
+reviewed in development and production. M2 is implemented; the remaining
+performance validation is a physical mid-range device check.
+
+## Remaining milestone work
+
+M0–M2 are implemented and verified as documented above. M3 now has bowler and
+batter selection, editable delivery plans with a pitch map, batting intent
+sliders, legal field presets, and a draggable field editor backed by engine
+preview checks. Named custom field storage and direct fielder assignment still
+remain.
+
+M4 now has batting and bowling cards, extras, dismissals, fall of wickets,
+recorded pitch and hit maps, and a full-record ball inspector. Per-player chart
+filters and over charts remain. M5 autosaves replay-validated matches and can
+resume them from setup or the match URL; event history and playback tracks are
+not restored yet, and import/export is not implemented. M6 uses a light palette
+and supports reduced motion, focus-visible controls and keyboard-operable
+pitch/field editors. A theme switch and cricket glossary remain. Hot-seat,
+seasons, online play and sound stay outside this handoff's scope.
+
+## Human decisions and analysis update
+
+The live screen now exposes human decisions instead of requiring Auto for the
+whole match. A player can select an eligible bowler or incoming batter, set
+batting aggression and running intent, and submit a bowling family, side,
+effort, flight and pitch-map target. Bowling uses only engine-provided legal
+field presets. The field editor drags the nine editable placements, converts
+ground coordinates through `fieldSpot`, and checks every change with
+`previewField`; an illegal preview disables submission and displays the engine
+reason. Auto remains available for each decision, and Same again resubmits the
+previous plan. The shot itself remains engine-selected from the ball and the
+player's intent. Batting also has Defend, Rotate, Attack and Go big quick
+presets alongside the two sliders.
+
+Match analysis includes batting and bowling cards, extras, fall of wickets,
+recorded hit and pitch maps, and a per-delivery inspector that displays the
+complete engine record. Browser saves keep the engine's replay-validated
+`SavedMatch` plus the match id in local storage after each presented ball.
+Reloading the match URL or using Resume from setup loads the saved session and
+returns to its current view and pending decision. Historic playback tracks and
+commentary are not restored after reload; the engine save stores commands and
+state, not event history.
+
+The interface uses a light palette by default, preserves reduced-motion
+behavior, and exposes native labelled controls and keyboard-focusable pitch and
+field editors. The full milestone polish still has open work: named custom
+field storage, batter/bowler filters and over charts, restoring event history
+for resumed matches, a theme switch, and an in-product glossary. Current
+analysis charts summarize all delivered balls but do not yet offer per-player
+filters. M0–M2 remain as previously verified.
+
+**Verification on 18 October 2026:** `pnpm web:check` passed (38 tests).
+`pnpm web:test:e2e` passed all 10 tests after the analysis panel was changed to
+render on demand; the first run exposed a reduced-motion timeout while rendering
+the full analysis DOM on every delivery. Browser inspection confirmed custom
+human batting intent, bowler choice, delivery submission, pitch target controls,
+light appearance, and score preservation plus the same pending decision after
+reload. A manual fielder drag changed the engine preview from one to two
+fielders outside the circle, remained legal, and the custom delivery was
+accepted. The latest `pnpm web:build` passed. The dev server remains available
+at `http://localhost:3000`.
+
+## Bowling plan and ball tracking
+
+**Objective:** replace the click-anywhere pitch-map marker and the crease and
+effort sliders with captain's-language controls. Give bowlers a trajectory view
+from stumps to stumps, so they can adjust their line and length. The spec is
+in `ui-handoff.md`: the M3 bowling panel and §5a.
+
+**Engine contract (additive, API version 1):**
+- `options.menu` on every `bowl` decision: named deliveries, lengths, lines, crease positions, efforts and flights, with the values the engine uses;
+- `previewDelivery(team, intent)`: pure, about 0.1 ms;
+- `delivery.tracking`, with `actual` and `intended` tracks in the delivery frame.
+
+Outcomes are unchanged. Engine match logs are byte-identical to the previous
+commit, and the seed-7 state hash is still `f769ac343044d941`.
+
+**Bowling panel** (`components/panels/bowling-panel.tsx`):
+- **Choices:** quick plans with number keys, and Delivery and Field tabs. Delivery, side of the wicket, crease, effort and flight are named segmented buttons. A crease diagram shows the planned release point.
+- **Targets:** length is a radiogroup of zones on a pitch map. The bands are this bowler's lengths, and each boundary sits halfway between neighbouring bands. Line is a radiogroup of corridors on a front-on view of the stumps, mirrored for left-handers. Fine-tune nudges length by 0.25 m and line by 5 cm.
+- **Live preview:** the engine preview redraws on every change. It shows the planned path on the pitch map, a crossing marker on the stumps view, behind-the-bowler and side-on drawings, a readout, and warning text.
+- **History:** marks show this bowler's earlier balls in the match. Bold marks are balls to this batter and faint marks are balls to others. Shapes show the outcome: ✕ wicket, ■ boundary.
+- **Layout:** the sidebar widens while planning (see *Match cockpit layout*). At tablet width the panel takes the full width.
+
+**Ball tracking** (`components/tracking/ball-tracking.tsx`):
+- **Views:** pitch map, side-on, and a perspective camera high behind the bowler's arm. All are SVG with no 3-D library.
+- **Lines:** the actual ball is solid, the intended ball dotted, and the projection after a pad or bat interception dashed.
+- **Replay:** an animated slow-motion ball, which is off under reduced motion.
+- **Words:** the aimed-vs-bowled summary describes movement relative to the batter ("away" or "in"), for example "0.6 m fuller, 14 cm further to the off side".
+- **Pad and body impacts:** review panels for pitching, impact and wickets, plus the rules decision.
+- **Where it appears:** after every presented ball, in the *Ball tracking* tab of the match feed, and in the ball inspector. The ball currently being animated is never shown early.
+
+**Pure modules (unit-tested):**
+- `game/tracking.ts`: projections, zones, splitting the path at the interception, the delivery text;
+- `game/bowling-plan.ts`: menu choices ↔ `DeliveryIntent`, labels, quick plans.
+
+**Verification on 18 October 2026:**
+- `pnpm web:check`: clean lint and types; 51 unit tests.
+- `pnpm web:test:e2e`: 12 tests, including the new `bowling-plan.spec.ts`, against both `next dev` and `next build && next start`.
+- `cargo test --release`: 47 tests.
+- `pnpm engine:test`: 10 tests.
+- `pnpm engine:check-types`: current.
+- Reviewed screenshots: desktop at 1440 px, tablet at 768 px (no horizontal overflow), and an LBW replay (seed 3, in the inspector).
+
+**Not done:**
+- A batting-side equivalent, such as showing the batter the tracking of balls they faced.
+- History after a reload: resumed matches don't restore earlier events, so their marks are missing.
+- A colour-blind review of the track palette. Shape and dash cues are already in place.
+
+## Match desk layout
+
+**Objective:** a full-screen match that fits the viewport on desktop. The ground holds 60% of the width and never moves. The plan panel beside it holds every decision. Nothing scrolls except the commentary log.
+
+**Ground** (`components/match/match-stage.tsx`, `components/ground/`):
+- **Orientation:** the bowler's end is always at the bottom. The camera turns 180° when the striker is at end A (`bowlerAtBottomFlip`). It is a rotation, not a mirror, so off and leg stay true and an asymmetric ground keeps its real shape; only the end labels swap (`END A · STRIKER`, `END B · BOWLER`).
+- **Field before the ball:** while you plan, your field is drawn on the ground and can be dragged (or moved with arrow keys). Before an AI side's ball, its field comes from the engine's `autoField()`. The nine placed fielders are exactly where the engine resolves them. The keeper, bowler and batters are shown at nominal standing spots, because the keeper's real distance depends on the ball's pace.
+- **Boundary sizes:** a switch draws rope distances from the striker's stumps every 45°, straight first (`boundaryMarks`). The switch is remembered per viewer.
+- **Bar:** a one-line last-ball caption, *Ball tracking* (a dialog), and the switch. Playback controls sit under the ground.
+
+**Plan panel** (`components/panels/bowling-panel.tsx`):
+- **Tabs:**
+  - *Delivery*: quick plans; delivery, side, effort and crease.
+  - *Field*: preset or AI suggestion, keeper, legality, saved-field note.
+  - *Length & line*: the length picker beside the line picker and the predicted path.
+- **Fixed parts:** the header and the *Auto / Same again / Bowl this plan* bar never move. The chosen tab is kept from ball to ball.
+- **Field book** (`game/field-book.ts`, stored per match in `localStorage`): a field you change is saved when you bowl with it, for that bowler, batter and end. The next time they meet, the field returns. The lookup falls back to the same bowler and batter from either end, then the bowler from this end, then the bowler's latest field. A saved field that is illegal now (for example after the powerplay) is skipped in favour of the AI suggestion, then the presets. Untouched AI suggestions are not saved, so they keep adapting to the situation.
+- **Batting and selection decisions:** these use compact cards; commentary fills the space left over and hides itself when that is under 96 px.
+
+**Engine addition:**
+- `MatchSession::auto_field` (wasm `autoField`, TS `MatchApi.autoField`) is read-only.
+- It is covered by a Rust test: over 100 AI balls start from the previewed field, the state hash is unchanged, and a human side gets `null`. A package test covers it too.
+- No rules or simulation changed. The seed-7 match still ends "Deccan Thunder won 5 wickets (12 balls left)", and the AI-playback hash `f769ac343044d941` still matches.
+
+**Verification on 18 October 2026:**
+- **Rust and engine package:** `cargo test --release` passes 48 tests. `pnpm engine:test` passes 11. `pnpm engine:check-types` is up to date.
+- **Web unit tests and checks:** `pnpm lint` and `pnpm check:types` are clean, and 58 unit tests pass. New tests cover ground geometry, the field book, and the camera turn with its inverse.
+- **Layout audit:** six states (choose bowler; plan on each of its three tabs; ball in play; batting) at 1024×700, 1280×680, 1366×657, 1440×780, 1536×730, 1680×940, 1920×960 and 2560×1300. In every case there is no page scroll, no horizontal overflow and nothing off-screen.
+- **E2E:** `bowling-plan.spec.ts` (2 tests, including field saving) passes three times in a row. A full match played by accepting every decision ends with the same result.
+
+**Not done / known:**
+- Four e2e tests in `match.spec.ts` and `live-match.spec.ts` fail. The new toss-ceremony dialog (a separate change in `match-desk.tsx`) intercepts their clicks; they need to call the coin first.
+- Portrait tablets and phones use the stacked, scrolling layout.
+- The production build is not checked.
+

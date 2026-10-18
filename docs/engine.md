@@ -27,6 +27,12 @@ isolation and a change to one stage does not reshuffle another.
 | 13 | Running | `running.rs` | Both batters' run times vs pickup + throw + gather; decisions on noisy estimates of the return; fielder chooses an end; direct hits and overthrows |
 | 14 | Rules | `rules/` | Physical facts → legality (no-ball, wide, bouncer limit, beamer), runs and extras, which dismissals stand (free hit, no-ball, wide), strike rotation |
 
+Every ball also produces ball tracking (`tracking.rs`): the actual path from
+release to the stumps, and the intended path (the same aim with no execution
+error, on the pitch the bowler expected). `previewDelivery` flies a plan the
+same way before the ball, so planning, replay and LBW projection all come from
+one model. Neither draws random numbers, so neither affects outcomes.
+
 Nothing in that chain picks an outcome directly. A wicket is the end of a physical sequence such as a misread variation that leads to an edge that carries to a fielder who holds the catch.
 
 ## Coordinates

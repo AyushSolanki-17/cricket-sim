@@ -7,6 +7,7 @@
 //! their `type`.
 
 use cts_engine::math::Vec2;
+use cts_engine::delivery::DeliveryIntent;
 use cts_engine::session::{Command, FieldSpot, MatchConfig, MatchSession, Perspective, SavedMatch, SessionError, API_VERSION};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -110,11 +111,26 @@ impl Session {
         Ok(to_js(&self.inner.view(p)))
     }
 
+    /// The bowling side's `DeliveryIntent` as they imagine it, bowled with no
+    /// error: a `DeliveryPreview`. Pure. Throws `CommandError`.
+    #[wasm_bindgen(js_name = previewDelivery)]
+    pub fn preview_delivery(&self, team: usize, intent: JsValue) -> Result<JsValue, JsValue> {
+        let intent: DeliveryIntent = from_js(intent, "DeliveryIntent")?;
+        self.inner.preview_delivery(team, &intent).map(|p| to_js(&p)).map_err(|e| to_js(&e))
+    }
+
     /// Resolve a `FieldSetting` for the current batter: `FieldPreview`, or `null` between innings.
     #[wasm_bindgen(js_name = previewField)]
     pub fn preview_field(&self, field: JsValue) -> Result<JsValue, JsValue> {
         let field = from_js(field, "FieldSetting")?;
         Ok(to_js(&self.inner.preview_field(&field)))
+    }
+
+    /// The field an AI bowling side will set for the next ball: `FieldSetting`,
+    /// or `null` when no AI ball is next. Pure.
+    #[wasm_bindgen(js_name = autoField)]
+    pub fn auto_field(&self) -> JsValue {
+        to_js(&self.inner.auto_field())
     }
 
     /// Ground-frame point → batter-frame `FieldSpot` (or `null`).

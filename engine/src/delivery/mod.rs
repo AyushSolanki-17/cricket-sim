@@ -171,6 +171,8 @@ pub enum LengthBand {
 }
 
 impl LengthBand {
+    pub const ALL: [LengthBand; 6] = [LengthBand::Yorker, LengthBand::Full, LengthBand::Good, LengthBand::BackOfLength, LengthBand::Short, LengthBand::Bouncer];
+
     pub fn metres(self, spin: bool) -> f64 {
         use LengthBand::*;
         match (self, spin) {
@@ -213,6 +215,50 @@ impl LengthBand {
             BackOfLength => "back of a length",
             Short => "short",
             Bouncer => "bouncer",
+        }
+    }
+}
+
+/// Named lines, as the ball passes the striker's stumps.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LineBand {
+    WideOutsideOff,
+    OutsideOff,
+    FourthStump,
+    OffStump,
+    Middle,
+    LegStump,
+    Pads,
+}
+
+impl LineBand {
+    pub const ALL: [LineBand; 7] = [LineBand::WideOutsideOff, LineBand::OutsideOff, LineBand::FourthStump, LineBand::OffStump, LineBand::Middle, LineBand::LegStump, LineBand::Pads];
+
+    /// Off side positive, metres from middle stump.
+    pub fn metres(self) -> f64 {
+        use LineBand::*;
+        match self {
+            WideOutsideOff => line::WIDE_OFF,
+            OutsideOff => line::OUTSIDE_OFF,
+            FourthStump => line::FOURTH_STUMP,
+            OffStump => line::OFF_STUMP,
+            Middle => line::MIDDLE,
+            LegStump => line::LEG_STUMP,
+            Pads => line::PADS,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        use LineBand::*;
+        match self {
+            WideOutsideOff => "wide outside off",
+            OutsideOff => "outside off",
+            FourthStump => "fourth stump",
+            OffStump => "off stump",
+            Middle => "middle stump",
+            LegStump => "leg stump",
+            Pads => "at the pads",
         }
     }
 }

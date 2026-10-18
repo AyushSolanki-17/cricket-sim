@@ -5,6 +5,10 @@
   "scripts": {
     "engine:build": "pnpm --filter @cricket-sim/engine build",
     "engine:test": "pnpm --filter @cricket-sim/engine test",
-    "engine:check-types": "pnpm --filter @cricket-sim/engine check:types"
+    "engine:check-types": "pnpm --filter @cricket-sim/engine check:types",
+    "web:dev": "pnpm --filter @cricket-sim/web dev",
+    "web:build": "pnpm --filter @cricket-sim/web build",
+    "web:check": "pnpm --filter @cricket-sim/web lint && pnpm --filter @cricket-sim/web check:types && pnpm --filter @cricket-sim/web test",
+    "web:test:e2e": "pnpm --filter @cricket-sim/web test:e2e"
   }
 }

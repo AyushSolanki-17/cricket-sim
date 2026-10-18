@@ -11,7 +11,7 @@
  * ```
  */
 
-import { CommandRejected, MatchClient, SessionFailed, initEngine } from "./index.js";
+import { CommandRejected, MatchClient, SessionFailed, getCatalog, initEngine } from "./index.js";
 import type { Request, Response, WireError } from "./protocol.js";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -42,6 +42,9 @@ async function handle(req: Request): Promise<unknown> {
       sessions.set(id, MatchClient.create(req.config as never));
       return id;
     }
+    case "catalog":
+      await initEngine();
+      return getCatalog();
     case "load": {
       await initEngine();
       const id = nextSession++;

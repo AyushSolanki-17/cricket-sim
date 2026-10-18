@@ -218,3 +218,144 @@ fn humans_can_change_the_batting_order_and_set_custom_fields() {
     }
     assert!(swapped && custom_used && s.is_complete());
 }
+
+#[test]
+fn every_delivery_is_tracked_from_release_to_the_stumps() {
+    use crate::rules::DismissalKind;
+    use crate::tracking::{Interceptor, StumpsVerdict};
+    let mut s = MatchSession::new(config([Controller::Ai, Controller::Ai], 5)).unwrap();
+    let events = play_out(&mut s);
+    let mut lbws = 0;
+    for e in &events {
+        let Event::Delivery { delivery } = e else { continue };
+        let (rec, tr) = (&delivery.record, &delivery.tracking);
+        for track in [&tr.actual, &tr.intended] {
+            assert!(track.release.x > 16.0 && track.release.z > 1.5, "{:?}", track.release);
+            assert!(track.path.windows(2).all(|w| w[1].t > w[0].t && w[1].x < w[0].x));
+            assert!(track.path.len() > 40);
+        }
+        // The actual track is the recorded flight.
+        assert_eq!(tr.actual.pitched.map(|p| p.x), rec.flight.pitched_at.filter(|x| *x > 0.0));
+        assert_eq!(tr.actual.stumps.map(|s| s.off), rec.flight.line_at_stumps);
+        // The intended track lands on the target.
+        if rec.intent.length_m > 0.5 {
+            let p = tr.intended.pitched.expect("intended to pitch");
+            assert!((p.x - rec.intent.length_m).abs() < 0.1, "aimed {} landed {}", rec.intent.length_m, p.x);
+            assert!((tr.intended.stumps.unwrap().off - rec.intent.line_m).abs() < 0.02);
+        }
+        assert_eq!(tr.actual.stopped.is_some_and(|i| i.by == Interceptor::Bat), rec.contact.kind.touched_bat());
+        match rec.facts.dismissal.map(|d| d.kind) {
+            Some(DismissalKind::Lbw) => {
+                lbws += 1;
+                let stumps = tr.actual.stumps.unwrap();
+                assert!(stumps.projected && stumps.verdict != StumpsVerdict::Missing);
+                assert_eq!(tr.actual.stopped.unwrap().by, Interceptor::Pad);
+            }
+            Some(DismissalKind::Bowled) if !rec.contact.kind.touched_bat() => assert_ne!(tr.actual.stumps.unwrap().verdict, StumpsVerdict::Missing),
+            _ => {}
+        }
+    }
+    assert!(lbws > 0 || events.iter().filter(|e| matches!(e, Event::Delivery { .. })).count() > 200);
+}
+
+#[test]
+fn delivery_previews_are_pure_and_private_to_the_bowling_side() {
+    use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, SideOfWicket};
+    use crate::tracking::PlanWarning;
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 11)).unwrap();
+    // Play to the first ball the human side bowls.
+    let (team, menu) = loop {
+        let step = s.step();
+        if let Some(Decision::Bowl { team, options, .. }) = step.waiting.iter().find(|d| d.kind() == "bowl") {
+            break (*team, options.menu.clone());
+        }
+        for d in &step.waiting {
+            s.submit(auto_answer(d)).unwrap();
+        }
+    };
+    assert_eq!(menu.lengths.len(), 6);
+    assert_eq!(menu.lines.len(), 7);
+    assert_eq!(menu.flights.is_empty(), !menu.style.is_spin());
+    let yorker = menu.lengths.iter().find(|l| l.band == LengthBand::Yorker).unwrap().length_m;
+    let intent = |length_m: f64, line_m: f64, crease: f64| DeliveryIntent {
+        family: DeliveryFamily::stock_for(menu.style),
+        side: SideOfWicket::Over,
+        crease,
+        length_m,
+        line_m,
+        effort: 0.95,
+        flight: 0.5,
+        label: "test".into(),
+    };
+    let hash = s.state_hash();
+    let pending = s.pending();
+    let a = s.preview_delivery(team, &intent(yorker, 0.0, 0.3)).unwrap();
+    let b = s.preview_delivery(team, &intent(yorker, 0.0, 0.3)).unwrap();
+    assert_eq!(a, b);
+    assert_eq!(a.length, Some(LengthBand::Yorker));
+    assert!((a.track.pitched.unwrap().x - yorker).abs() < 0.1);
+    assert!(a.warnings.is_empty(), "{:?}", a.warnings);
+    assert_eq!(s.state_hash(), hash);
+    assert_eq!(s.pending(), pending);
+
+    // Wider on the crease changes the angle in, not the target.
+    let wide = s.preview_delivery(team, &intent(yorker, 0.0, 0.85)).unwrap();
+    assert!(wide.track.release.off.abs() > a.track.release.off.abs());
+    assert!((wide.track.stumps.unwrap().off - a.track.stumps.unwrap().off).abs() < 0.02);
+    assert!(s.preview_delivery(team, &intent(6.0, 1.2, 0.3)).unwrap().warnings.contains(&PlanWarning::Wide));
+
+    // Only the human bowling side, and only with a valid plan.
+    assert!(matches!(s.preview_delivery(1 - team, &intent(6.0, 0.0, 0.3)), Err(CommandError::NotHumanControlled { .. })));
+    assert!(matches!(s.preview_delivery(team, &intent(30.0, 0.0, 0.3)), Err(CommandError::InvalidValue { .. })));
+
+    // Bowling exactly the previewed plan.
+    let bowl = Command::Bowl { team, orders: BowlingOrders { field: FieldOrder::Auto, delivery: DeliveryOrder::Plan { intent: intent(yorker, 0.0, 0.3) } } };
+    s.submit(bowl).unwrap();
+    let step = s.step();
+    let tracked = step.events.iter().find_map(|e| if let Event::Delivery { delivery } = e { Some(&delivery.tracking) } else { None }).unwrap();
+    assert!((tracked.intended.pitched.unwrap().x - yorker).abs() < 0.1);
+}
+
+#[test]
+fn the_ai_field_is_previewed_before_the_ball_and_then_set() {
+    // Before each AI ball, the previewed field is where the fielders set up
+    // (ring fielders then walk in 1.5 m as the ball is bowled).
+    let mut s = MatchSession::new(config([Controller::Ai, Controller::Ai], 5)).unwrap();
+    let mut checked = 0;
+    for _ in 0..400 {
+        let hash = s.state_hash();
+        let preview = s.auto_field().map(|field| s.preview_field(&field).unwrap());
+        assert_eq!(s.state_hash(), hash, "previewing changes nothing");
+        let step = s.step();
+        let delivery = step.events.iter().find_map(|e| match e {
+            Event::Delivery { delivery } => Some(delivery),
+            _ => None,
+        });
+        if let (Some(preview), Some(delivery)) = (preview, delivery) {
+            assert!(preview.legal && preview.positions.len() == 9);
+            for spot in &preview.positions {
+                let found = delivery.timeline.fielders.iter().any(|f| f.position == spot.name && (f.start.x - spot.ground.x).hypot(f.start.y - spot.ground.y) <= 1.51);
+                assert!(found, "{} does not start where it was previewed", spot.name);
+            }
+            checked += 1;
+        }
+        if step.complete {
+            break;
+        }
+    }
+    assert!(checked > 100, "only {checked} balls checked");
+
+    // A human bowling side's field is its own order: nothing is previewed.
+    let mut human = MatchSession::new(config([Controller::Human, Controller::Human], 5)).unwrap();
+    for _ in 0..50 {
+        let step = human.step();
+        if step.waiting.iter().any(|d| matches!(d, Decision::Bowl { .. })) {
+            assert!(human.auto_field().is_none());
+            return;
+        }
+        for d in &step.waiting {
+            human.submit(auto_answer(d)).unwrap();
+        }
+    }
+    panic!("no bowling decision reached");
+}
