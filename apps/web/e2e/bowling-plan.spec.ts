@@ -15,6 +15,8 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await page.getByLabel("Match seed", { exact: true }).fill("7");
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await bowlFirst(page);
+  // Before the first ball, while the bowler is chosen, a field is already on the ground.
+  await expect(page.getByRole("group", { name: /^Suggested field for the next over/ })).toBeVisible();
   const panel = page.getByRole("region", { name: "Bowling plan" });
   for (let i = 0; i < 10 && !(await panel.isVisible()); i++) {
     const auto = page.getByRole("button", { name: /^Auto/ });
@@ -23,11 +25,17 @@ test("a human bowls from named targets with a live planned path and ball trackin
   }
   await expect(panel).toBeVisible();
 
-  // The field for the first ball is on the ground before anything is bowled.
+  // The field is set on the ground and nowhere else; the Field tab only has the keeper.
   await expect(page.getByRole("group", { name: /^Your field for this ball/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(9);
+  await panel.getByRole("tab", { name: "Field" }).click();
+  await expect(panel.getByRole("checkbox", { name: "Keeper up" })).toBeVisible();
+  await expect(panel.getByRole("combobox")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /^Move / })).toHaveCount(0);
+  await panel.getByRole("tab", { name: "Delivery" }).click();
 
   // Named targets, not a free marker: a quick plan fills the controls in.
+  await panel.locator(".quick-plan-details > summary").click();
   await panel.getByRole("button", { name: /Wide yorker/ }).click();
   await panel.getByRole("tab", { name: "Length & line" }).click();
   await expect(panel.getByRole("radiogroup", { name: /^Length/ }).getByRole("radio", { name: /^yorker/ })).toHaveAttribute("aria-checked", "true");
@@ -74,7 +82,6 @@ test("a field the captain moves is saved and comes back for the same bowler and 
   const fielder = page.getByRole("button", { name: /^Move / }).first();
   await fielder.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(panel.getByRole("combobox")).toHaveValue("mine");
   await expect(panel.locator(".plan-summary")).toContainText("custom");
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await panel.getByRole("button", { name: "Bowl this plan" }).click();
@@ -82,7 +89,7 @@ test("a field the captain moves is saved and comes back for the same bowler and 
   // Next ball: whether the strike rotated or not, this bowler's saved field is back.
   await expect(panel.getByRole("button", { name: "Bowl this plan" })).toBeEnabled();
   await expect(panel.getByRole("tab", { name: "Field" })).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("combobox")).toHaveValue("mine");
+  await expect(page.getByRole("group", { name: /^Your field for this ball/ })).toBeVisible();
   await expect(panel.locator(".plan-summary")).toContainText("custom");
   // Saved for this bowler, batter and end, so it survives a reload too.
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem("cricket-sim.field-book.v1") ?? "{}"));

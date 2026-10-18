@@ -228,7 +228,13 @@ impl Match {
 
     pub fn ai_field(&self) -> FieldSetting {
         let inn = self.current().expect("innings in progress");
-        let bowler = self.setup.teams[inn.bowling].player(inn.bowler.expect("over in progress"));
+        self.ai_field_for(inn.bowler.expect("over in progress"))
+    }
+
+    /// The field the AI would set for `bowler` against the current striker.
+    pub fn ai_field_for(&self, bowler: PlayerId) -> FieldSetting {
+        let inn = self.current().expect("innings in progress");
+        let bowler = self.setup.teams[inn.bowling].player(bowler);
         let hand = self.setup.teams[inn.batting].player(inn.striker).bats;
         let zones = self.zones.get(&inn.striker).copied().unwrap_or_default();
         let rope = |a: f64| self.rope(a);

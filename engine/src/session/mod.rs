@@ -544,18 +544,25 @@ impl MatchSession {
         Some(FieldPreview { legal: check.is_ok(), problem: check.err(), outside_circle: positions.iter().filter(|p| !p.inside_circle).count(), positions })
     }
 
-    /// The field an AI-controlled bowling side will set for the next ball, so
-    /// it can be shown before the ball is bowled (resolve it with
-    /// [`Self::preview_field`]). `None` unless the next event is a delivery and
-    /// the bowling side is AI-controlled; a human side's field is their own
-    /// order. Pure: it changes nothing and draws no random numbers.
+    /// The field the AI expects for the next ball, so it can be shown before
+    /// the ball is bowled (resolve it with [`Self::preview_field`]):
+    /// - before an AI side's ball, the field it will set;
+    /// - while a bowler is chosen for the next over, the AI's field for the
+    ///   bowler it recommends (a suggestion for a human side).
+    ///
+    /// `None` otherwise: a human side's field for a ball is their own order,
+    /// and after a wicket the incoming striker is not known yet. Pure: it
+    /// changes nothing and draws no random numbers.
     pub fn auto_field(&self) -> Option<FieldSetting> {
         let inn = self.m.current()?;
-        let delivery_next = self.m.next() == Next::Delivery && self.awaiting_batter.is_none();
-        if !delivery_next || self.human(inn.bowling) {
+        if self.awaiting_batter.is_some() {
             return None;
         }
-        Some(self.m.ai_field())
+        match self.m.next() {
+            Next::Delivery if !self.human(inn.bowling) => Some(self.m.ai_field()),
+            Next::Bowler => Some(self.m.ai_field_for(self.m.ai_bowler())),
+            _ => None,
+        }
     }
 
     /// Convert a ground-frame point (e.g. where a fielder was dropped in an

@@ -6,6 +6,7 @@ import type {
   Command,
   Decision,
   DeliveryEvent,
+  Event,
   MatchView,
 } from "@cricket-sim/engine";
 import type { MatchController } from "@/engine/controller";
@@ -49,6 +50,7 @@ export function LiveDecisionPanel({
   controller,
   view,
   events,
+  commentaryEvents,
   auto,
   fieldDesk,
   planTab,
@@ -61,6 +63,7 @@ export function LiveDecisionPanel({
   controller: MatchController;
   view: MatchView;
   events: readonly DeliveryEvent[];
+  commentaryEvents: readonly Event[];
   auto: React.ReactNode;
   fieldDesk: FieldDesk;
   planTab: PlanTab;
@@ -109,7 +112,7 @@ export function LiveDecisionPanel({
 
   if (decision.type === "bat") return <BattingPanel key={decision.striker} decision={decision} disabled={disabled} submit={submit} auto={auto} />;
   // Keyed by batter too, so the field follows the strike as it rotates.
-  return <BowlingPanel key={`${decision.bowler}-${decision.striker}`} decision={decision} disabled={disabled} submit={submit} controller={controller} view={view} events={events} auto={auto} fieldDesk={fieldDesk} tab={planTab} onTab={onPlanTab} />;
+  return <BowlingPanel key={`${decision.bowler}-${decision.striker}`} decision={decision} disabled={disabled} submit={submit} controller={controller} view={view} events={events} commentaryEvents={commentaryEvents} fieldDesk={fieldDesk} tab={planTab} onTab={onPlanTab} />;
 }
 
 function BattingPanel({

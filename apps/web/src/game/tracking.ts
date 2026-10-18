@@ -33,12 +33,18 @@ export function sideProjector(width: number, height: number, xMin = -0.6, xMax =
   return (x: number, z: number): Point => [(xMax - x) * along, height - 10 - z * up];
 }
 
-/** Front-on at the striker's stumps, from the bowler's end. */
-export function stumpsProjector(hand: Handedness, width: number, height: number, offMin = -0.45, offMax = 1, zMax = 1.6) {
+/**
+ * Front-on at the striker's stumps, from the bowler's end. True proportions by
+ * default; `stretch` fills the width, widening the line corridors for a
+ * control while heights keep their own scale.
+ */
+export function stumpsProjector(hand: Handedness, width: number, height: number, offMin = -0.45, offMax = 1, zMax = 1.6, stretch = false) {
   const sign = offSign(hand);
-  const scale = Math.min(width / (offMax - offMin), (height - 16) / zMax);
-  const centre = width / 2 - sign * ((offMax + offMin) / 2) * scale;
-  return (off: number, z: number): Point => [centre + sign * off * scale, height - 12 - z * scale];
+  const up = (height - 16) / zMax;
+  const across = stretch ? width / (offMax - offMin) : Math.min(width / (offMax - offMin), up);
+  const zScale = stretch ? up : across;
+  const centre = width / 2 - sign * ((offMax + offMin) / 2) * across;
+  return (off: number, z: number): Point => [centre + sign * off * across, height - 12 - z * zScale];
 }
 
 /**

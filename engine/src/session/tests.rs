@@ -345,13 +345,30 @@ fn the_ai_field_is_previewed_before_the_ball_and_then_set() {
     }
     assert!(checked > 100, "only {checked} balls checked");
 
-    // A human bowling side's field is its own order: nothing is previewed.
+    // A human side: while choosing the opening bowler a field is suggested,
+    // for the bowler the AI recommends; once the ball is theirs to plan, the
+    // field is their own order and nothing is previewed.
     let mut human = MatchSession::new(config([Controller::Human, Controller::Human], 5)).unwrap();
+    let mut suggested = false;
     for _ in 0..50 {
         let step = human.step();
-        if step.waiting.iter().any(|d| matches!(d, Decision::Bowl { .. })) {
-            assert!(human.auto_field().is_none());
-            return;
+        for d in &step.waiting {
+            match d {
+                Decision::ChooseBowler { recommended, .. } => {
+                    let hash = human.state_hash();
+                    let field = human.auto_field().expect("a field for the recommended bowler");
+                    assert_eq!(field, human.m.ai_field_for(*recommended));
+                    assert!(human.preview_field(&field).unwrap().legal);
+                    assert_eq!(human.state_hash(), hash);
+                    suggested = true;
+                }
+                Decision::Bowl { .. } => {
+                    assert!(suggested, "a field was suggested before the first ball");
+                    assert!(human.auto_field().is_none());
+                    return;
+                }
+                _ => {}
+            }
         }
         for d in &step.waiting {
             human.submit(auto_answer(d)).unwrap();
