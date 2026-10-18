@@ -1,0 +1,23 @@
+{
+  "name": "Arabian Sea Mariners",
+  "short": "MAR",
+  "players": [
+    { "name": "Aarav Kulkarni", "bats": "Right", "batting": "aggressive_opener", "batting_tier": 80, "fielding_tier": 70 },
+    { "name": "Liam Fairbrother", "bats": "Left", "overseas": true, "batting": "aggressive_opener", "batting_tier": 82, "fielding_tier": 72 },
+    { "name": "Rohan Deshmukh", "bats": "Right", "batting": "anchor", "batting_tier": 81, "fielding_tier": 68 },
+    { "name": "Kieran Achterberg", "bats": "Right", "overseas": true, "batting": "power_hitter", "batting_tier": 78, "fielding_tier": 66 },
+    { "name": "Siddharth Iyer", "bats": "Left", "keeper": true, "batting": "accumulator", "batting_tier": 74, "fielding_tier": 72 },
+    { "name": "Dev Malhotra", "bats": "Right", "batting": "finisher", "batting_tier": 76, "fielding_tier": 74,
+      "bowling": { "arm": "Right", "archetype": "part_time_medium", "tier": 50 } },
+    { "name": "Jayden Marsh-Clarke", "bats": "Right", "overseas": true, "batting": "all_rounder", "batting_tier": 68, "fielding_tier": 76,
+      "bowling": { "arm": "Right", "archetype": "death_specialist", "tier": 72 } },
+    { "name": "Harsh Vardhan Joshi", "bats": "Left", "batting": "tailender", "batting_tier": 40, "fielding_tier": 60,
+      "bowling": { "arm": "Left", "archetype": "finger_spinner", "tier": 74 } },
+    { "name": "Tanvir Sheikh", "bats": "Right", "batting": "tailender", "batting_tier": 35, "fielding_tier": 58,
+      "bowling": { "arm": "Right", "archetype": "wrist_spinner", "tier": 80 } },
+    { "name": "Nikhil Pawar", "bats": "Right", "batting": "tailender", "batting_tier": 28, "fielding_tier": 62,
+      "bowling": { "arm": "Right", "archetype": "swing_new_ball", "tier": 78 } },
+    { "name": "Mitchell Haldane", "bats": "Right", "overseas": true, "batting": "tailender", "batting_tier": 25, "fielding_tier": 64,
+      "bowling": { "arm": "Left", "archetype": "express_pace", "tier": 84 } }
+  ]
+}

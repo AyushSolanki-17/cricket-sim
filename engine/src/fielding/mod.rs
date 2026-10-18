@@ -1,0 +1,294 @@
+//! Field placement, interception, catching and throwing (MASTER_SPEC §11).
+//!
+//! Every fielding outcome is a race against the actual ball trajectory: each
+//! fielder reacts, accelerates and runs towards points on the ball's path,
+//! and the first one who can get there in time — standing or diving, with a
+//! reach that depends on the ball's height — makes the play. Catch and
+//! pickup success then depend on how hard that particular chance was.
+
+use crate::ballistics::HitPath;
+use crate::geometry::{inside_inner_circle, polar_to_world, world_to_polar, Handedness, POPPING_CREASE};
+use crate::math::{clamp, exp, sqrt, Vec2, Vec3};
+use crate::players::{n, FieldingSkills, Physical, PlayerId};
+use crate::rng::Rng;
+use serde::{Deserialize, Serialize};
+
+/// A named fielding position in the batter frame. `dist <= 0` means "on the
+/// rope": it is resolved against the ground to a few metres inside the boundary.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Placement {
+    pub name: String,
+    pub angle: f64,
+    pub dist: f64,
+}
+
+pub fn position(name: &str) -> Placement {
+    let (angle, dist) = match name {
+        "slip" => (167.0, 19.0),
+        "second slip" => (161.0, 20.0),
+        "gully" => (140.0, 19.0),
+        "point" => (100.0, 24.0),
+        "backward point" => (118.0, 24.0),
+        "cover" => (65.0, 26.0),
+        "extra cover" => (42.0, 27.0),
+        "mid-off" => (14.0, 26.0),
+        "mid-on" => (-14.0, 26.0),
+        "midwicket" => (-55.0, 25.0),
+        "square leg" => (-95.0, 23.0),
+        "backward square" => (-118.0, 24.0),
+        "short fine leg" => (-150.0, 16.0),
+        "short third" => (140.0, 32.0),
+        "short leg" => (-80.0, 6.5),
+        "silly point" => (80.0, 6.5),
+        "leg slip" => (-165.0, 17.0),
+        "third man" => (145.0, 0.0),
+        "deep point" => (100.0, 0.0),
+        "deep cover" => (62.0, 0.0),
+        "long-off" => (12.0, 0.0),
+        "long-on" => (-12.0, 0.0),
+        "cow corner" => (-38.0, 0.0),
+        "deep midwicket" => (-60.0, 0.0),
+        "deep square" => (-95.0, 0.0),
+        "deep backward square" => (-122.0, 0.0),
+        "fine leg" => (-155.0, 0.0),
+        other => panic!("unknown fielding position {other:?}"),
+    };
+    Placement { name: name.to_string(), angle, dist }
+}
+
+const NAMED: &[&str] = &[
+    "slip", "gully", "point", "backward point", "cover", "extra cover", "mid-off", "mid-on", "midwicket", "square leg", "backward square", "short fine leg",
+    "short third", "third man", "deep point", "deep cover", "long-off", "long-on", "cow corner", "deep midwicket", "deep square", "deep backward square", "fine leg",
+];
+
+/// The standard position nearest to a batter-frame angle, on the rope or in the ring.
+pub fn nearest_position(angle: f64, deep: bool) -> Placement {
+    NAMED
+        .iter()
+        .map(|n| position(n))
+        .filter(|p| (p.dist <= 0.0) == deep && (deep || p.dist > 15.0))
+        .min_by(|a, b| {
+            let d = |p: &Placement| ((p.angle - angle + 540.0) % 360.0 - 180.0).abs();
+            d(a).total_cmp(&d(b))
+        })
+        .expect("named positions")
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FieldSetting {
+    pub name: String,
+    pub keeper_up: bool,
+    /// The nine fielders other than the bowler and wicketkeeper.
+    pub fielders: Vec<Placement>,
+}
+
+impl FieldSetting {
+    pub fn from_names(name: &str, keeper_up: bool, names: &[&str]) -> FieldSetting {
+        FieldSetting { name: name.into(), keeper_up, fielders: names.iter().map(|n| position(n)).collect() }
+    }
+
+    /// Resolve to world positions for this batter and ground.
+    pub fn world_positions(&self, hand: Handedness, rope: &dyn Fn(f64) -> f64) -> Vec<Vec2> {
+        self.fielders
+            .iter()
+            .map(|p| {
+                let d = if p.dist <= 0.0 { rope(p.angle) - 3.5 } else { p.dist };
+                polar_to_world(p.angle, d, hand)
+            })
+            .collect()
+    }
+
+    /// Check fielding restrictions (MASTER_SPEC §11.1): fielders outside the
+    /// 30-yard circle, and at most two behind square on the leg side.
+    pub fn check(&self, hand: Handedness, rope: &dyn Fn(f64) -> f64, max_outside: usize, max_behind_square_leg: usize) -> Result<(), String> {
+        if self.fielders.len() != 9 {
+            return Err(format!("{} fielders placed, expected 9", self.fielders.len()));
+        }
+        let pos = self.world_positions(hand, rope);
+        let outside = pos.iter().filter(|p| !inside_inner_circle(**p)).count();
+        if outside > max_outside {
+            return Err(format!("{outside} fielders outside the circle, at most {max_outside} allowed"));
+        }
+        let behind_leg = pos.iter().filter(|p| p.x < POPPING_CREASE && world_to_polar(**p, hand).0 < 0.0).count();
+        if behind_leg > max_behind_square_leg {
+            return Err(format!("{behind_leg} fielders behind square on the leg side, at most {max_behind_square_leg} allowed"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Fielder<'a> {
+    pub id: PlayerId,
+    pub label: String,
+    pub pos: Vec2,
+    pub skills: &'a FieldingSkills,
+    pub physical: &'a Physical,
+    pub is_keeper: bool,
+    /// Extra delay before this fielder can move (e.g. just fumbled).
+    pub delay: f64,
+}
+
+impl Fielder<'_> {
+    pub fn reaction(&self) -> f64 {
+        0.30 - 0.12 * n(self.skills.reaction) - 0.05 * n(self.skills.anticipation) + self.delay
+    }
+}
+
+/// Time to cover `d` metres from a standstill with constant acceleration up to `vmax`.
+pub fn time_to_cover(d: f64, accel: f64, vmax: f64) -> f64 {
+    if d <= 0.0 {
+        return 0.0;
+    }
+    let d_acc = vmax * vmax / (2.0 * accel);
+    if d <= d_acc {
+        sqrt(2.0 * d / accel)
+    } else {
+        vmax / accel + (d - d_acc) / vmax
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InterceptKind {
+    Catch,
+    Ground,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Interception {
+    pub fielder: usize,
+    pub t: f64,
+    pub ball: Vec3,
+    pub ball_speed: f64,
+    pub kind: InterceptKind,
+    pub dive: bool,
+    /// Distance the fielder had to run.
+    pub run: f64,
+    /// Spare time on arrival, seconds (≈0 for a desperate effort).
+    pub margin: f64,
+}
+
+/// Standing and diving reach for a ball at height `z`.
+fn reach(z: f64) -> Option<(f64, f64)> {
+    match z {
+        z if z <= 0.25 => Some((0.55, 1.7)),
+        z if z <= 1.7 => Some((0.75, 1.9)),
+        z if z <= 2.2 => Some((0.75, 0.9)),
+        z if z <= 2.9 => Some((0.35, 0.35)),
+        _ => None,
+    }
+}
+
+/// The first fielder able to reach the ball, scanning the path from `t_from`.
+pub fn find_interception(path: &HitPath, fielders: &[Fielder], exclude: &[usize], t_from: f64) -> Option<Interception> {
+    let t0 = path.samples[0].t;
+    let mut best: Option<Interception> = None;
+    for (i, f) in fielders.iter().enumerate() {
+        if exclude.contains(&i) {
+            continue;
+        }
+        let react = f.reaction();
+        let vmax = f.physical.sprint_ms;
+        let acc = f.physical.accel_ms2;
+        let mut standing: Option<Interception> = None;
+        let mut dive: Option<Interception> = None;
+        for s in path.samples.iter().filter(|s| s.t >= t_from) {
+            if best.as_ref().is_some_and(|b| s.t >= b.t) {
+                break;
+            }
+            let Some((r_stand, r_dive)) = reach(s.pos.z) else { continue };
+            let avail = s.t - t0 - react;
+            if avail <= 0.0 {
+                continue;
+            }
+            let d = s.pos.xy().dist(f.pos);
+            let kind = if s.airborne { InterceptKind::Catch } else { InterceptKind::Ground };
+            let need = time_to_cover(d - r_stand, acc, vmax);
+            if need <= avail {
+                standing = Some(Interception { fielder: i, t: s.t, ball: s.pos, ball_speed: s.vel.len(), kind, dive: false, run: (d - r_stand).max(0.0), margin: avail - need });
+                break;
+            }
+            if dive.is_none() && time_to_cover(d - r_dive, acc, vmax) <= avail {
+                dive = Some(Interception { fielder: i, t: s.t, ball: s.pos, ball_speed: s.vel.len(), kind, dive: true, run: (d - r_dive).max(0.0), margin: 0.0 });
+            }
+            // Only keep looking for a standing take shortly after a diving chance.
+            if dive.is_some_and(|d| s.t - d.t > 0.5) {
+                break;
+            }
+        }
+        let cand = match (standing, dive) {
+            // A dive only beats a later standing take for a catch that would otherwise land.
+            (Some(s), Some(d)) if d.kind == InterceptKind::Catch && s.kind == InterceptKind::Ground => d,
+            (Some(s), _) => s,
+            (None, Some(d)) => d,
+            (None, None) => continue,
+        };
+        if best.as_ref().is_none_or(|b| cand.t < b.t) {
+            best = Some(cand);
+        }
+    }
+    best
+}
+
+/// Probability a catching chance is held.
+pub fn catch_probability(ic: &Interception, f: &Fielder, near_rope: bool) -> f64 {
+    let skill = if f.is_keeper { n(f.skills.keeping) } else { n(f.skills.catching) };
+    let speed = clamp((ic.ball_speed - 15.0) / 25.0, 0.0, 1.0);
+    let run = clamp(ic.run / 20.0, 0.0, 1.0);
+    let height = if ic.ball.z < 0.35 || ic.ball.z > 2.1 { 0.25 } else { 0.0 };
+    let tight = if ic.dive { 0.45 } else { clamp(0.2 - ic.margin, 0.0, 0.2) };
+    let rope = if near_rope { 0.15 } else { 0.0 };
+    let difficulty = 0.25 * speed + 0.2 * run + height + tight + rope;
+    clamp((0.975 - 0.05 * (1.0 - skill)) * (1.0 - difficulty * (1.05 - 0.55 * skill)), 0.02, 0.99)
+}
+
+/// Probability of a clean pick-up or stop on the ground.
+pub fn pickup_probability(ic: &Interception, f: &Fielder) -> f64 {
+    let skill = if f.is_keeper { n(f.skills.keeping) } else { n(f.skills.ground) };
+    let speed = clamp((ic.ball_speed - 8.0) / 25.0, 0.0, 1.0);
+    let dive = if ic.dive { 0.3 } else { 0.0 };
+    clamp(0.995 - (0.02 + 0.15 * speed + dive) * (1.1 - 0.7 * skill), 0.2, 0.998)
+}
+
+/// Seconds from holding the ball to it arriving at `target`, and whether it can
+/// be a direct-hit attempt.
+pub fn throw_time(f: &Fielder, from: Vec2, target: Vec2) -> f64 {
+    let d = from.dist(target);
+    let release = 0.42 - 0.18 * n(f.skills.throw_power) - 0.05 * n(f.skills.anticipation);
+    let speed = (22.0 + 12.0 * n(f.skills.throw_power)) * (1.0 - clamp((d - 40.0) / 220.0, 0.0, 0.35));
+    release + d / speed
+}
+
+pub fn direct_hit_probability(f: &Fielder, dist: f64) -> f64 {
+    (0.12 + 0.35 * n(f.skills.throw_accuracy)) * exp(-dist / 22.0)
+}
+
+/// Random small deflection after a fumble or drop: a slow ball near the fielder.
+pub fn spill_velocity(rng: &mut Rng, incoming: Vec3) -> Vec3 {
+    let sp = clamp(incoming.len() * rng.uniform(0.05, 0.2), 0.5, 5.0);
+    let a = rng.uniform(0.0, crate::math::TAU);
+    Vec3::new(sp * crate::math::cos(a), sp * crate::math::sin(a), 0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cover_time_is_monotonic_and_realistic() {
+        assert!(time_to_cover(0.0, 4.5, 8.0) == 0.0);
+        let t20 = time_to_cover(20.0, 4.5, 8.0);
+        assert!(t20 > 3.0 && t20 < 3.6, "{t20}");
+        assert!(time_to_cover(30.0, 4.5, 8.0) > t20);
+    }
+
+    #[test]
+    fn restriction_check_counts_outside_circle() {
+        let rope = |_: f64| 70.0;
+        let pp = FieldSetting::from_names("pp", false, &["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "third man", "fine leg"]);
+        assert!(pp.check(Handedness::Right, &rope, 2, 2).is_ok());
+        let bad = FieldSetting::from_names("bad", false, &["point", "cover", "mid-off", "mid-on", "midwicket", "deep point", "third man", "fine leg", "long-on"]);
+        assert!(bad.check(Handedness::Right, &rope, 2, 2).is_err());
+        assert!(bad.check(Handedness::Left, &rope, 5, 2).is_ok());
+    }
+}

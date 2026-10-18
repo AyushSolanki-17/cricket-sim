@@ -1,0 +1,418 @@
+//! Headless runner: play one match with commentary, or run a batch and print
+//! the aggregate statistics used to calibrate the engine.
+//!
+//! ```text
+//! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground harbour|garden] [--quiet] [--json FILE]
+//! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...]
+//! ```
+
+use cts_engine::batting::contact::ContactKind;
+use cts_engine::batting::Shot;
+use cts_engine::commentary::line_for;
+use cts_engine::content::TeamSpec;
+use cts_engine::environment::Weather;
+use cts_engine::ground::{Ground, GroundSpec};
+use cts_engine::pitch::PitchProfile;
+use cts_engine::rules::Ruleset;
+use cts_engine::scorecard::innings_card;
+use cts_engine::sim::{Match, MatchResult, MatchSetup};
+use cts_engine::tactics::Phase;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::Instant;
+
+struct Args {
+    cmd: String,
+    seed: u64,
+    n: u32,
+    pitch: String,
+    ground: String,
+    quiet: bool,
+    explore: bool,
+    json: Option<PathBuf>,
+    data: PathBuf,
+}
+
+fn parse() -> Result<Args, String> {
+    let mut it = std::env::args().skip(1);
+    let mut a = Args {
+        cmd: it.next().unwrap_or_else(|| "play".into()),
+        seed: 1,
+        n: 200,
+        pitch: "flat".into(),
+        ground: "harbour".into(),
+        quiet: false,
+        explore: false,
+        json: None,
+        data: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+    };
+    while let Some(flag) = it.next() {
+        let mut val = || it.next().ok_or(format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--seed" => a.seed = val()?.parse().map_err(|e| format!("--seed: {e}"))?,
+            "--n" => a.n = val()?.parse().map_err(|e| format!("--n: {e}"))?,
+            "--pitch" => a.pitch = val()?,
+            "--ground" => a.ground = val()?,
+            "--json" => a.json = Some(PathBuf::from(val()?)),
+            "--data" => a.data = PathBuf::from(val()?),
+            "--quiet" => a.quiet = true,
+            "--explore" => a.explore = true,
+            other => return Err(format!("unknown flag {other}")),
+        }
+    }
+    Ok(a)
+}
+
+fn load<T: serde::de::DeserializeOwned>(path: PathBuf) -> Result<T, String> {
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn setup(a: &Args, seed: u64) -> Result<MatchSetup, String> {
+    let t1: TeamSpec = load(a.data.join("teams/mariners.json"))?;
+    let t2: TeamSpec = load(a.data.join("teams/thunder.json"))?;
+    let gfile = match a.ground.as_str() {
+        "harbour" => "harbour_oval",
+        "garden" => "garden_park",
+        g => return Err(format!("unknown ground {g}")),
+    };
+    let gspec: GroundSpec = load(a.data.join(format!("grounds/{gfile}.json")))?;
+    let pitch = PitchProfile::by_key(&a.pitch).ok_or(format!("unknown pitch {}", a.pitch))?;
+    Ok(MatchSetup { seed, rules: Ruleset::ipl(), teams: [t1.build(0)?, t2.build(1)?], ground: Ground::from_spec(&gspec), pitch, weather: Weather::default(), batting_policy: Default::default() })
+}
+
+fn play(a: &Args) -> Result<(), String> {
+    let mut s = setup(a, a.seed)?;
+    if a.explore {
+        s.batting_policy = cts_engine::sim::BattingPolicy::Explore;
+    }
+    let mut m = Match::new(s)?;
+    let t0 = Instant::now();
+    let result = m.play();
+    let elapsed = t0.elapsed();
+    let teams = &m.setup.teams;
+    println!("{} v {} at {} — {}, seed {}", teams[0].name, teams[1].name, m.setup.ground.name, m.setup.pitch.name, a.seed);
+    println!("{} won the toss; {} batted first.\n", teams[m.toss_winner].name, teams[m.batting_first].name);
+    for (i, inn) in m.innings.iter().enumerate() {
+        let (bat, bowl) = (&teams[inn.batting], &teams[inn.bowling]);
+        if !a.quiet {
+            println!("── {} innings ──", bat.name);
+            let mut last_over = u32::MAX;
+            for r in m.records.iter().filter(|r| r.innings == i) {
+                if r.over != last_over {
+                    let b = bowl.player(r.bowler);
+                    println!("  Over {} — {} ({})", r.over + 1, b.name, b.bowling_label());
+                    last_over = r.over;
+                }
+                println!("    {}", line_for(r, bat, bowl));
+            }
+            println!();
+        }
+        println!("{}", innings_card(inn, bat, bowl));
+    }
+    match result {
+        MatchResult::Won { winner, margin } => println!("{} won by {margin}.", teams[winner].name),
+        MatchResult::Tie => println!("Match tied (super over not yet modelled)."),
+    }
+    let (w, f) = m.pitch.max_wear();
+    println!("Pitch at the end: peak wear {:.2}, footmarks {:.2}. Ball: rough side {:.2}, shine {:.2}.", w, f, m.ball.rough, m.ball.shine);
+    println!("Simulated {} deliveries in {:.0} ms.", m.records.len(), elapsed.as_secs_f64() * 1000.0);
+    if let Some(path) = &a.json {
+        let text = serde_json::to_string_pretty(&m.records).map_err(|e| e.to_string())?;
+        std::fs::write(path, text).map_err(|e| e.to_string())?;
+        println!("Wrote event log to {}", path.display());
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct Agg {
+    first: Vec<f64>,
+    second: Vec<f64>,
+    wickets: Vec<f64>,
+    chase_wins: u32,
+    ties: u32,
+    phase_runs: BTreeMap<&'static str, (f64, f64)>,
+    legal: f64,
+    dots: f64,
+    fours: f64,
+    sixes: f64,
+    wides: f64,
+    no_balls: f64,
+    dismissals: BTreeMap<String, u32>,
+    contact: BTreeMap<&'static str, u32>,
+    deliveries: f64,
+    leaves: f64,
+    pace_speed: (f64, f64),
+    swing: (f64, f64),
+    turn: (f64, f64),
+    seam: (f64, f64),
+    yorker_hits: (f64, f64),
+    caught_chances: (f64, f64),
+    shots: BTreeMap<String, [f64; 6]>,
+}
+
+fn mean(v: &[f64]) -> f64 {
+    v.iter().sum::<f64>() / v.len().max(1) as f64
+}
+fn sd(v: &[f64]) -> f64 {
+    let m = mean(v);
+    (v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / (v.len().max(2) - 1) as f64).sqrt()
+}
+
+fn batch(a: &Args) -> Result<(), String> {
+    let mut g = Agg::default();
+    let t0 = Instant::now();
+    for i in 0..a.n {
+        let mut m = Match::new(setup(a, a.seed.wrapping_mul(1_000_003).wrapping_add(i as u64))?)?;
+        let res = m.play();
+        g.first.push(m.innings[0].runs as f64);
+        g.second.push(m.innings[1].runs as f64);
+        g.wickets.push(m.innings[0].wickets as f64);
+        g.wickets.push(m.innings[1].wickets as f64);
+        match res {
+            MatchResult::Won { winner, .. } if winner == m.innings[1].batting => g.chase_wins += 1,
+            MatchResult::Tie => g.ties += 1,
+            _ => {}
+        }
+        for inn in &m.innings {
+            g.wides += inn.extras.wides as f64;
+            g.no_balls += inn.extras.no_balls as f64;
+            for b in &inn.batters {
+                g.fours += b.fours as f64;
+                g.sixes += b.sixes as f64;
+                if let Some(w) = b.out {
+                    *g.dismissals.entry(format!("{:?}", w.kind)).or_default() += 1;
+                }
+            }
+        }
+        for r in &m.records {
+            let teams = &m.setup.teams;
+            let bowler = teams[m.innings[r.innings].bowling].player(r.bowler);
+            let prof = bowler.bowling.as_ref().unwrap();
+            let phase = match Phase::of(&m.setup.rules, r.over) {
+                Phase::Powerplay => "1 powerplay (1-6)",
+                Phase::Middle => "2 middle (7-16)",
+                Phase::Death => "3 death (17-20)",
+            };
+            let e = g.phase_runs.entry(phase).or_default();
+            e.0 += r.adjudication.total_runs() as f64;
+            e.1 += r.adjudication.legal as u32 as f64;
+            g.deliveries += 1.0;
+            if r.adjudication.legal {
+                g.legal += 1.0;
+                if r.adjudication.total_runs() == 0 {
+                    g.dots += 1.0;
+                }
+            }
+            if r.decision.shot == Shot::Leave {
+                g.leaves += 1.0;
+            }
+            let k = match r.contact.kind {
+                ContactKind::Middle => "middled",
+                ContactKind::OutsideEdge | ContactKind::InsideEdge => "edged (in/out)",
+                ContactKind::TopEdge | ContactKind::BottomEdge => "edged (top/bottom)",
+                ContactKind::Glove => "gloved",
+                ContactKind::Miss => "missed",
+                ContactKind::NoShot => "no shot",
+            };
+            *g.contact.entry(k).or_default() += 1;
+            let e = g.shots.entry(format!("{:?}", r.decision.shot)).or_default();
+            e[0] += 1.0;
+            match r.contact.kind {
+                ContactKind::Middle => e[1] += 1.0,
+                ContactKind::Miss => e[3] += 1.0,
+                ContactKind::NoShot => {}
+                _ => e[2] += 1.0,
+            }
+            e[4] += r.adjudication.batter_runs as f64;
+            e[5] += r.adjudication.wicket.is_some() as u32 as f64;
+            if prof.style.is_spin() {
+                g.turn.0 += r.flight.pitch_movement.abs();
+                g.turn.1 += 1.0;
+            } else {
+                g.pace_speed.0 += r.release.speed_kmh;
+                g.pace_speed.1 += 1.0;
+                g.swing.0 += r.flight.air_movement.abs();
+                g.swing.1 += 1.0;
+                g.seam.0 += r.flight.pitch_movement.abs();
+                g.seam.1 += 1.0;
+                if r.intent.length_m < 2.0 {
+                    g.yorker_hits.1 += 1.0;
+                    if r.flight.pitched_at.is_some_and(|p| (0.4..=2.2).contains(&p)) {
+                        g.yorker_hits.0 += 1.0;
+                    }
+                }
+            }
+            for f in &r.fielding {
+                use cts_engine::events::FieldingEventKind::*;
+                match f.kind {
+                    Caught => {
+                        g.caught_chances.0 += 1.0;
+                        g.caught_chances.1 += 1.0
+                    }
+                    Dropped => g.caught_chances.1 += 1.0,
+                    _ => {}
+                }
+            }
+        }
+    }
+    let secs = t0.elapsed().as_secs_f64();
+    let inns = 2.0 * a.n as f64;
+    println!("{} matches ({} pitch, {} ground) in {:.1}s — {:.1} ms/match\n", a.n, a.pitch, a.ground, secs, 1000.0 * secs / a.n as f64);
+    println!("1st innings: mean {:.1}, sd {:.1}, min {:.0}, max {:.0}", mean(&g.first), sd(&g.first), g.first.iter().cloned().fold(f64::MAX, f64::min), g.first.iter().cloned().fold(0.0, f64::max));
+    println!("2nd innings: mean {:.1}   chasing side won {:.0}%  ties {}", mean(&g.second), 100.0 * g.chase_wins as f64 / a.n as f64, g.ties);
+    println!("wickets per innings: {:.2}", mean(&g.wickets));
+    println!("per innings: 4s {:.1}, 6s {:.1}, wides {:.1}, no-balls {:.2}", g.fours / inns, g.sixes / inns, g.wides / inns, g.no_balls / inns);
+    println!("dot balls {:.1}% of legal deliveries, leaves {:.1}% of deliveries", 100.0 * g.dots / g.legal, 100.0 * g.leaves / g.deliveries);
+    println!("\nrun rate by phase:");
+    for (p, (r, b)) in &g.phase_runs {
+        println!("  {p:<20} {:.2} rpo", 6.0 * r / b.max(1.0));
+    }
+    let outs: u32 = g.dismissals.values().sum();
+    println!("\ndismissals:");
+    for (k, v) in &g.dismissals {
+        println!("  {k:<10} {:>5.1}%", 100.0 * *v as f64 / outs as f64);
+    }
+    println!("\ncontact outcomes (all deliveries):");
+    for (k, v) in &g.contact {
+        println!("  {k:<20} {:>5.1}%", 100.0 * *v as f64 / g.deliveries);
+    }
+    println!("\nshots: {:<16} {:>6} {:>8} {:>7} {:>7} {:>7} {:>7}", "", "share", "middled", "edged", "missed", "runs/b", "out%");
+    for (k, e) in &g.shots {
+        println!("       {k:<16} {:>5.1}% {:>7.0}% {:>6.0}% {:>6.0}% {:>7.2} {:>6.1}%", 100.0 * e[0] / g.deliveries, 100.0 * e[1] / e[0], 100.0 * e[2] / e[0], 100.0 * e[3] / e[0], e[4] / e[0], 100.0 * e[5] / e[0]);
+    }
+    println!("\nphysics:");
+    println!("  pace release speed   {:.1} km/h", g.pace_speed.0 / g.pace_speed.1);
+    println!("  pace |swing| in air  {:.1} cm   |seam| off pitch {:.1} cm", 100.0 * g.swing.0 / g.swing.1, 100.0 * g.seam.0 / g.seam.1);
+    println!("  spin |movement| off pitch {:.1} cm", 100.0 * g.turn.0 / g.turn.1.max(1.0));
+    println!("  yorkers landing 0.4–2.2 m: {:.0}% of attempts", 100.0 * g.yorker_hits.0 / g.yorker_hits.1.max(1.0));
+    println!("  catches held {:.0}% of chances", 100.0 * g.caught_chances.0 / g.caught_chances.1.max(1.0));
+    Ok(())
+}
+
+/// Bowl many deliveries at a fixed intent with no batter and report where they land.
+fn probe(a: &Args) -> Result<(), String> {
+    use cts_engine::ball::BallCondition;
+    use cts_engine::ballistics::{simulate_delivery, Atmosphere, Surface};
+    use cts_engine::delivery::execution::{bounce_ball, execute, ExecutionInput, Rhythm};
+    use cts_engine::delivery::{line, DeliveryFamily, DeliveryIntent, LengthBand, SideOfWicket};
+    use cts_engine::geometry::{y_to_off, End, Handedness};
+    use cts_engine::pitch::PitchSurface;
+    use cts_engine::rng::Rng;
+    let s = setup(a, a.seed)?;
+    let w = &s.weather;
+    let atm = Atmosphere { rho: w.air_density(), wind: w.wind_world(End::A), cloud: w.cloud_cover };
+    let pitch = PitchSurface::new(s.pitch.clone(), 9);
+    let ball = BallCondition::new_white();
+    let cases: Vec<(&str, &str, DeliveryFamily, LengthBand, f64)> = vec![
+        ("Mitchell Haldane", "yorker", DeliveryFamily::SeamUp, LengthBand::Yorker, line::MIDDLE),
+        ("Mitchell Haldane", "good length", DeliveryFamily::SeamUp, LengthBand::Good, line::FOURTH_STUMP),
+        ("Mitchell Haldane", "bouncer", DeliveryFamily::SeamUp, LengthBand::Bouncer, line::MIDDLE),
+        ("Nikhil Pawar", "outswinger full", DeliveryFamily::Outswinger, LengthBand::Full, line::FOURTH_STUMP),
+        ("Jayden Marsh-Clarke", "knuckle ball", DeliveryFamily::KnuckleBall, LengthBand::Good, line::OFF_STUMP),
+        ("Tanvir Sheikh", "leg-break", DeliveryFamily::StockSpin, LengthBand::Good, line::OFF_STUMP),
+        ("Tanvir Sheikh", "googly", DeliveryFamily::WrongUn, LengthBand::Good, line::OFF_STUMP),
+        ("Harsh Vardhan Joshi", "orthodox", DeliveryFamily::StockSpin, LengthBand::Good, line::OFF_STUMP),
+    ];
+    let team = &s.teams[0];
+    println!("{:<22} {:<16} {:>7} {:>13} {:>13} {:>8} {:>8} {:>6}", "bowler", "intent", "km/h", "length m", "line@stumps", "air cm", "pitch cm", "NB%");
+    for (who, label, fam, band, ln) in cases {
+        let p = team.players.iter().find(|p| p.name == who).ok_or(format!("no {who}"))?;
+        let prof = p.bowling.as_ref().unwrap();
+        let spin = prof.style.is_spin();
+        let intent = DeliveryIntent { family: fam, side: SideOfWicket::Over, crease: prof.action.natural_crease, length_m: band.metres(spin), line_m: ln, effort: 1.0, flight: 0.5, label: label.into() };
+        let (mut lens, mut lines, mut speeds, mut air, mut pm) = (vec![], vec![], vec![], vec![], vec![]);
+        let mut nb = 0;
+        for i in 0..a.n {
+            let mut rng = Rng::from_seed(1000 + i as u64);
+            let rhythm = Rhythm::draw(prof, &mut rng);
+            let inp = ExecutionInput { profile: prof, temperament: p.mental.temperament, intent: &intent, batter_hand: Handedness::Right, ball: &ball, atm: &atm, expected_surface: pitch.nominal_props(), fatigue: 0.0, pressure: 0.2, rhythm };
+            let rel = execute(&inp, &mut rng);
+            nb += rel.front_foot_no_ball as u32;
+            let path = simulate_delivery(rel.pos, rel.vel, rel.aero(&ball, atm.cloud), &atm, bounce_ball(&ball), &mut Surface::Actual { pitch: &pitch, end: End::A, rng: &mut rng }, -1.0, 0.001);
+            speeds.push(rel.speed_kmh);
+            if let Some(b) = path.first_bounce() {
+                lens.push(b.pos.x);
+                let proj = rel.pos.y + rel.vel.y / rel.vel.x * (b.pos.x - rel.pos.x);
+                air.push(100.0 * y_to_off(b.pos.y - proj, Handedness::Right));
+                if let Some(st) = path.at_x(0.0) {
+                    let proj2 = b.pos.y + b.vel_in.y / b.vel_in.x * (0.0 - b.pos.x);
+                    if b.pos.x > 0.0 {
+                        pm.push(100.0 * y_to_off(st.pos.y - proj2, Handedness::Right));
+                    }
+                }
+            }
+            if let Some(st) = path.at_x(0.0) {
+                lines.push(y_to_off(st.pos.y, Handedness::Right));
+            }
+        }
+        println!("{:<22} {:<16} {:>7.1} {:>6.2}±{:<5.2} {:>6.2}±{:<5.2} {:>8.1} {:>8.1} {:>6.1}", who, label, mean(&speeds), mean(&lens), sd(&lens), mean(&lines), sd(&lines), mean(&air), mean(&pm), 100.0 * nb as f64 / a.n as f64);
+    }
+    Ok(())
+}
+
+/// Generate shot knowledge: innings with random shot selection, every delivery
+/// recorded against the *true* ball it was played at, across all pitches and grounds.
+fn learn(a: &Args) -> Result<(), String> {
+    use cts_engine::batting::knowledge::{ShotKnowledge, LEN_NAMES, LINE_NAMES};
+    use cts_engine::rules::DismissalKind;
+    use cts_engine::sim::BattingPolicy;
+    let mut k = ShotKnowledge::empty();
+    let t0 = Instant::now();
+    let pitches = ["flat", "turner", "green", "bouncy"];
+    let grounds = ["harbour", "garden"];
+    for i in 0..a.n {
+        let mut args = Args { cmd: a.cmd.clone(), seed: a.seed, n: a.n, pitch: pitches[i as usize % 4].into(), ground: grounds[(i as usize / 4) % 2].into(), quiet: true, explore: true, json: None, data: a.data.clone() };
+        args.seed = a.seed.wrapping_mul(7_919).wrapping_add(i as u64);
+        let mut s = setup(&args, args.seed)?;
+        s.batting_policy = BattingPolicy::Explore;
+        let mut m = Match::new(s)?;
+        m.play();
+        for r in &m.records {
+            let bowler = m.setup.teams[m.innings[r.innings].bowling].player(r.bowler);
+            let spin = bowler.bowling.as_ref().unwrap().style.is_spin();
+            let len = r.flight.pitched_at.filter(|&p| p > 0.0).unwrap_or(0.0) * if spin { 1.4 } else { 1.0 };
+            let Some(line) = r.flight.line_at_stumps else { continue };
+            let out = r.adjudication.wicket.is_some_and(|w| w.batter == r.striker && w.kind != DismissalKind::RunOut);
+            let runs = r.adjudication.total_runs() as f64 - r.adjudication.extras.no_balls as f64;
+            k.record(spin, len, line, r.decision.shot, runs, out);
+        }
+    }
+    let path = a.data.join("knowledge/shots.json");
+    std::fs::write(&path, serde_json::to_string(&k).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let total: f64 = k.cells.iter().map(|c| c.n).sum();
+    println!("Learned from {total} deliveries in {:.1}s -> {}", t0.elapsed().as_secs_f64(), path.display());
+    // A readable slice of the table: pace, good length, on the stumps.
+    for (spin, len, line) in [(false, 2, 2), (false, 0, 2), (false, 4, 2), (true, 2, 2), (true, 1, 1)] {
+        println!("\n{} / {} / {}:", if spin { "spin" } else { "pace" }, LEN_NAMES[len], LINE_NAMES[line]);
+        let mut rows: Vec<(String, f64, f64, f64)> = cts_engine::batting::SHOTS
+            .iter()
+            .map(|s| {
+                let c = k.cell(spin, len, line, s.shot);
+                (s.name.to_string(), c.n, c.runs / c.n.max(1.0), c.outs / c.n.max(1.0))
+            })
+            .filter(|r| r.1 >= 15.0)
+            .collect();
+        rows.sort_by(|a, b| (b.2 - 25.0 * b.3).total_cmp(&(a.2 - 25.0 * a.3)));
+        for (name, cnt, runs, out) in rows.iter().take(8) {
+            println!("  {name:<28} n={cnt:<6.0} runs/ball {runs:>5.2}  out {:>5.1}%", 100.0 * out);
+        }
+    }
+    println!("\nRebuild to embed the new table: cargo build --release");
+    Ok(())
+}
+
+fn main() {
+    let result = parse().and_then(|a| match a.cmd.as_str() {
+        "play" => play(&a),
+        "batch" => batch(&a),
+        "probe" => probe(&a),
+        "learn" => learn(&a),
+        c => Err(format!("unknown command {c} (expected play or batch)")),
+    });
+    if let Err(e) = result {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}

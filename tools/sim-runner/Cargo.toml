@@ -1,0 +1,10 @@
+[package]
+name = "sim-runner"
+description = "Headless match runner for playing, inspecting and calibrating the engine"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cts-engine = { path = "../../engine" }
+serde_json.workspace = true
+serde.workspace = true
