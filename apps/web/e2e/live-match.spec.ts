@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { callToss } from "./toss";
 
 async function watchMatch(page: Page) {
   await page.goto("/new");
@@ -13,6 +14,7 @@ test("simulate innings stops after the current innings", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await callToss(page);
   await page.getByRole("button", { name: /^Bat first/ }).click();
   await expect(page.getByRole("button", { name: "Simulate innings" })).toBeEnabled();
   await page.getByRole("button", { name: "Simulate innings" }).click();
