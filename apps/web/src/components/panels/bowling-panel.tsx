@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import type { BowlingMenu, Command, Decision, DeliveryEvent, DeliveryPreview, FieldPreview, FieldSetting, Handedness, LengthBand, LineBand, MatchView, PlanWarning, TrackPoint, Vec2 } from "@cricket-sim/engine";
+import type { BowlingMenu, BowlingOrders, Command, Decision, DeliveryEvent, DeliveryPreview, Event, FieldPreview, FieldSetting, Handedness, LengthBand, LineBand, MatchView, PlanWarning, TrackPoint, Vec2 } from "@cricket-sim/engine";
 import type { MatchController } from "@/engine/controller";
 import { LENGTH_NUDGE, LINE_NUDGE, defaultPlan, intentFromPlan, lengthMetres, lineMetres, planFromIntent, quickPlans, type BowlingPlan } from "@/game/bowling-plan";
 import { deliveryKind } from "@/game/delivery-label";
 import { errorText } from "@/game/format";
 import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
 import { PitchSurface, TrackDrawing, TrackOverlay, ViewSwitch, type TrackView } from "@/components/tracking/ball-tracking";
+import { createPortal } from "react-dom";
 import type { GroundCamera } from "@/components/ground/draw-ground";
-import { FieldOverlay } from "@/components/ground/field-overlay";
-import { fieldPeople } from "@/components/ground/ground-view";
+import { FieldOverlay, fieldPeople } from "@/components/ground/field-overlay";
+import { CommentaryFeed } from "@/components/match/commentary-feed";
+import { useElementSize } from "@/components/use-element-size";
 
 type BowlDecision = Extract<Decision, { type: "bowl" }>;
 
@@ -39,6 +40,16 @@ function Segmented<T extends string | number>({ label, short, options, value, on
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function ControlSlider({ label, value, step = 0.01, onChange, disabled, low, high }: { label: string; value: number; step?: number; onChange(value: number): void; disabled: boolean; low: string; high: string }) {
+  return (
+    <label className="plan-slider">
+      <span><strong>{label}</strong><output>{Math.round(value * 100)}%</output></span>
+      <input type="range" min="0" max="1" step={step} value={value} disabled={disabled} aria-label={label} onChange={(event) => onChange(Number(event.target.value))} />
+      <small><span>{low}</span><span>{high}</span></small>
+    </label>
   );
 }
 
@@ -73,18 +84,23 @@ function HistoryMark({ at, mark }: { at: Point; mark: History }) {
 }
 
 function LengthPicker({ menu, hand, plan, preview, history, onPick, disabled }: { menu: BowlingMenu; hand: Handedness; plan: BowlingPlan; preview: DeliveryPreview | null; history: History[]; onPick(band: LengthBand): void; disabled: boolean }) {
-  const [width, height] = [170, 340];
-  const project = pitchProjector(hand, width, height);
+  // Drawn at the card's size and zoomed to where balls pitch, not the whole pitch.
+  const [surface, size] = useElementSize<HTMLDivElement>();
+  const height = Math.max(80, size?.height ?? 340);
+  const width = Math.max(70, Math.min(size?.width ?? 170, 240, height * 0.7));
   const values = menu.lengths.map((choice) => choice.length_m);
   const last = values.at(-1) ?? 12;
-  const bands = zones(menu.lengths, (choice) => choice.length_m, 0, last + (last - (values.at(-2) ?? last - 2)));
+  const reach = last + (last - (values.at(-2) ?? last - 2));
+  const project = pitchProjector(hand, width, height, -0.6, reach + 1.2);
+  const bands = zones(menu.lengths, (choice) => choice.length_m, 0, reach);
   const order = bands.map((zone) => zone.item.band);
   const [left] = project(0, PITCH_HALF_WIDTH);
   const [right] = project(0, -PITCH_HALF_WIDTH);
   return (
     <div className="picker">
       <span className="picker-title">Length</span>
-      <svg className="length-picker" viewBox={`0 0 ${width} ${height}`} role="radiogroup" aria-label="Length: where the ball pitches" aria-disabled={disabled}>
+      <div className="picker-surface" ref={surface}>
+      <svg className="length-picker" viewBox={`0 0 ${width} ${height}`} style={{ width, height }} role="radiogroup" aria-label="Length: where the ball pitches" aria-disabled={disabled}>
         <PitchSurface project={project} width={width} height={height} />
         {bands.map((zone) => {
           const selected = zone.item.band === plan.length;
@@ -110,6 +126,7 @@ function LengthPicker({ menu, hand, plan, preview, history, onPick, disabled }: 
         {history.map((mark, index) => <HistoryMark key={index} at={project(mark.point.x, mark.point.off)} mark={mark} />)}
         {preview && <TrackOverlay layer={{ track: preview.track, kind: "plan" }} project={(p) => project(p.x, p.off)} animate={false} />}
       </svg>
+      </div>
       <span className="picker-caption">{lengthMetres(menu, plan).toFixed(2)} m from the stumps</span>
     </div>
   );
@@ -126,9 +143,12 @@ const SHORT_LINES: Record<LineBand, string> = {
 };
 
 function LinePicker({ menu, hand, plan, preview, history, onPick, disabled }: { menu: BowlingMenu; hand: Handedness; plan: BowlingPlan; preview: DeliveryPreview | null; history: History[]; onPick(band: LineBand): void; disabled: boolean }) {
-  const [width, height] = [230, 200];
+  // Drawn at the card's size and stretched across, so each line corridor is wider.
+  const [surface, size] = useElementSize<HTMLDivElement>();
+  const width = Math.max(120, size?.width ?? 230);
+  const height = Math.max(60, Math.min(size?.height ?? 200, width * 0.75));
   const [offMin, offMax, zMax] = [-0.45, 1, 1.2];
-  const project = stumpsProjector(hand, width, height, offMin, offMax, zMax);
+  const project = stumpsProjector(hand, width, height, offMin, offMax, zMax, true);
   const bands = zones(menu.lines, (choice) => choice.line_m, offMin, offMax);
   const order = [...bands].reverse().map((zone) => zone.item.band);
   const keys = offSign(hand) < 0 ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
@@ -138,7 +158,8 @@ function LinePicker({ menu, hand, plan, preview, history, onPick, disabled }: { 
   return (
     <div className="picker">
       <span className="picker-title">Line at the stumps</span>
-      <svg className="line-picker" viewBox={`0 0 ${width} ${height}`} role="radiogroup" aria-label="Line: where the ball passes the stumps" aria-disabled={disabled}>
+      <div className="picker-surface" ref={surface}>
+      <svg className="line-picker" viewBox={`0 0 ${width} ${height}`} style={{ width, height }} role="radiogroup" aria-label="Line: where the ball passes the stumps" aria-disabled={disabled}>
         <rect className="sky" x={0} y={0} width={width} height={height} />
         <rect className="pitch-surface" x={0} y={ground} width={width} height={height - ground} />
         {bands.map((zone) => {
@@ -175,6 +196,7 @@ function LinePicker({ menu, hand, plan, preview, history, onPick, disabled }: { 
           </circle>
         )}
       </svg>
+      </div>
       <span className="picker-caption">{(() => { const m = lineMetres(menu, plan); return `${Math.round(Math.abs(m) * 100)} cm ${m >= 0 ? "off" : "leg"} side of middle`; })()}</span>
     </div>
   );
@@ -198,7 +220,7 @@ function playerOf(view: MatchView, id: number) {
 
 /** Where the captain's field is drawn and edited, and the fields they have saved. */
 export type FieldDesk = {
-  /** The ground's field layer, where this plan's field is drawn. */
+  /** The main ground's field layer: the only place the field is set. */
   slot: HTMLElement | null;
   camera: GroundCamera | null;
   /** Saved fields for this bowler, batter and end, best first. */
@@ -206,11 +228,12 @@ export type FieldDesk = {
   save(field: FieldSetting): void;
 };
 
-export type PlanTab = "delivery" | "field" | "aim";
+export type PlanTab = "delivery" | "field" | "aim" | "commentary";
 const PLAN_TABS: Array<[PlanTab, string]> = [
   ["delivery", "Delivery"],
   ["field", "Field"],
   ["aim", "Length & line"],
+  ["commentary", "Commentary"],
 ];
 
 type FieldSource = "saved" | "ai" | "preset" | "custom";
@@ -220,7 +243,7 @@ function customName(name: string): string {
   return `${name.split(" · custom")[0]} · custom`;
 }
 
-export function BowlingPanel({ decision, disabled, submit, controller, view, events, auto, fieldDesk, tab, onTab }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; auto: React.ReactNode; fieldDesk: FieldDesk; tab: PlanTab; onTab(tab: PlanTab): void }) {
+export function BowlingPanel({ decision, disabled, submit, controller, view, events, commentaryEvents, fieldDesk, tab, onTab }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; commentaryEvents: readonly Event[]; fieldDesk: FieldDesk; tab: PlanTab; onTab(tab: PlanTab): void }) {
   const { options } = decision;
   const menu = options.menu;
   const spin = menu.flights.length > 0;
@@ -275,6 +298,20 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
   }, [controller, field]);
   const fieldResolved = fieldPreview && fieldPreview.field === field ? fieldPreview.preview : null;
   const fieldLegal = fieldResolved ? fieldResolved.legal : null;
+  let spellDeliveries = 0;
+  const currentInnings = view.innings.length - 1;
+  for (const event of [...events].reverse()) {
+    if (event.record.innings !== currentInnings || event.record.bowler !== decision.bowler) break;
+    spellDeliveries++;
+  }
+  const ballCondition = view.live?.ball;
+  const effortName = menu.efforts.find((option) => Math.abs(option.value - plan.effort) < 0.006)?.label ?? "Custom";
+  const creaseName = menu.creases.find((option) => Math.abs(option.value - plan.crease) < 0.006)?.label ?? "Custom";
+  const ballMetrics = ballCondition ? [
+    { label: "Shine", value: ballCondition.shine, effect: "Swing" },
+    { label: "Roughness", value: ballCondition.rough, effect: "Swing" },
+    { label: "Moisture", value: ballCondition.wetness, effect: "Grip" },
+  ] : [];
 
   useEffect(() => {
     let live = true;
@@ -308,10 +345,12 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
   const update = (patch: Partial<BowlingPlan>) => setPlan((current) => ({ ...current, ...patch }));
   const bowler = playerOf(view, decision.bowler);
   const striker = playerOf(view, decision.striker);
-  function send() {
+  // Every order uses the field on the ground: it is the only place it is set.
+  function bowl(delivery: BowlingOrders["delivery"]) {
     if (choice && choice.source !== "ai") fieldDesk.save(choice.field);
-    submit({ type: "bowl", team: decision.team, orders: { field: field ? { type: "set", field } : { type: "auto" }, delivery: { type: "plan", intent } } });
+    submit({ type: "bowl", team: decision.team, orders: { field: field ? { type: "set", field } : { type: "auto" }, delivery } });
   }
+  const send = () => bowl({ type: "plan", intent });
   function quickKeys(event: React.KeyboardEvent) {
     const target = event.target as HTMLElement;
     if (target.closest("input, select, textarea, [role=button]") || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -328,12 +367,6 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
       field: { ...current.field, name: customName(current.field.name), fielders: current.field.fielders.map((placement, i) => (i === index ? { ...placement, angle: spot.angle, dist: spot.dist } : placement)) },
     });
   }
-  function pickField(value: string) {
-    if (value === "ai" && aiField) setChoice({ field: aiField, source: "ai" });
-    const preset = value.startsWith("preset:") ? options.presets[Number(value.slice(7))] : undefined;
-    if (preset) setChoice({ field: preset, source: "preset" });
-  }
-  const fieldValue = !choice ? "" : choice.source === "ai" ? "ai" : choice.source === "preset" ? `preset:${options.presets.indexOf(choice.field)}` : "mine";
   const stumps = preview?.track.stumps;
   const fine = (label: string, patch: Partial<BowlingPlan>) => (
     <button type="button" disabled={disabled} onClick={() => update(patch)}>{label}</button>
@@ -361,39 +394,67 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
 
       {tab === "delivery" && (
         <div role="tabpanel" id="plan-delivery" aria-labelledby="plan-tab-delivery" className="plan-tab plan-delivery">
-          <div className="quick-plans" aria-label="Quick plans">
-            {quick.map((item, index) => (
-              <button key={item.key} type="button" title={item.label} disabled={disabled} onClick={() => setPlan(item.plan)}>
-                <kbd>{index + 1}</kbd> <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="plan-options">
-            <Segmented
-              label="Delivery"
-              disabled={disabled}
-              value={plan.family}
-              onChange={(family) => update({ family })}
-              options={menu.families.map((choice) => ({ value: choice.family, label: choice.label, hint: choice.variation ? "variation" : undefined }))}
-            />
-            <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
-            <Segmented label="Effort" disabled={disabled} value={plan.effort} onChange={(effort) => update({ effort })} options={menu.efforts.map((choice) => ({ value: choice.value, label: choice.label }))} />
-            <Segmented label="On the crease" short="Crease" disabled={disabled} value={plan.crease} onChange={(crease) => update({ crease })} options={menu.creases.map((choice) => ({ value: choice.value, label: choice.label }))} />
-            {spin && <Segmented label="Flight" disabled={disabled} value={plan.flight} onChange={(flight) => update({ flight })} options={menu.flights.map((choice) => ({ value: choice.value, label: choice.label }))} />}
+          <details className="quick-plan-details">
+            <summary>Quick plans <span>{quick.length} available · number keys 1–{quick.length}</span></summary>
+            <div className="quick-plans" aria-label="Quick plans">
+              {quick.map((item, index) => (
+                <button key={item.key} type="button" title={item.label} disabled={disabled} onClick={() => setPlan(item.plan)}>
+                  <kbd>{index + 1}</kbd> <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </details>
+          <div className="delivery-layout">
+            <div className="delivery-controls">
+              <fieldset className="delivery-family-control">
+                <legend>Delivery type</legend>
+                <div className="family-options">
+                  {menu.families.map((choice) => (
+                    <button key={choice.family} type="button" disabled={disabled} aria-pressed={plan.family === choice.family} onClick={() => update({ family: choice.family })}>
+                      {choice.label}{choice.variation && <small>variation</small>}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="release-angle-control">
+                <legend>Release angle</legend>
+                <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
+                <ControlSlider label="Crease position" value={plan.crease} onChange={(crease) => update({ crease })} disabled={disabled} low="Close to stumps" high="Wide of crease" />
+                <p className="control-hint">{creaseName} · natural: {menu.natural_crease.toFixed(2)} · wide releases carry back-foot risk.</p>
+              </fieldset>
+              <div className="effort-flight-control">
+                <ControlSlider label="Effort" value={plan.effort} onChange={(effort) => update({ effort })} disabled={disabled} low="Ease off" high="Full effort" />
+                <p className="fatigue-hint">{effortName} · current spell {Math.floor(spellDeliveries / 6)}.{spellDeliveries % 6} overs. Fatigue affects execution automatically.</p>
+                {spin && <Segmented label="Flight" disabled={disabled} value={plan.flight} onChange={(flight) => update({ flight })} options={menu.flights.map((choice) => ({ value: choice.value, label: choice.label }))} />}
+              </div>
+            </div>
+            <aside className="delivery-context" aria-label="Delivery and ball context">
+              <section className="delivery-readout" aria-live="polite">
+                <p className="eyebrow">CURRENT PLAN</p>
+                <strong>{intent.label}</strong>
+                <span>{plan.side === "Over" ? "Over" : "Around"} the wicket · {creaseName} · {effortName} ({Math.round(plan.effort * 100)}%)</span>
+                {preview ? <p className="delivery-estimate">
+                  {Math.round(preview.track.speed_kmh)} km/h · {preview.track.pitched ? `${preview.track.pitched.x.toFixed(1)} m pitch` : "full toss"} · {preview.line} · {preview.track.stumps ? verdictText[preview.track.stumps.verdict].toLowerCase() : "checking stumps"}
+                  {Math.abs(preview.track.swing) >= 0.01 ? ` · ${Math.round(Math.abs(preview.track.swing) * 100)} cm swing` : ""}
+                  {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${Math.round(Math.abs(preview.track.deviation) * 100)} cm ${spin ? "turn" : "seam"}` : ""}
+                </p> : <p className="delivery-estimate">{previewError ?? "Calculating the planned delivery…"}</p>}
+                {preview?.warnings.length ? <ul className="plan-warnings">{preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}</ul> : null}
+                <small>Plan preview only · execution and outcome are engine-resolved.</small>
+              </section>
+              {ballCondition && <section className="ball-condition" aria-label="Ball condition">
+                <div className="ball-condition-heading"><strong>Ball condition</strong><span>{ballCondition.legal_deliveries} legal deliveries</span></div>
+                <div className="ball-metrics">
+                  {ballMetrics.map((metric) => <label key={metric.label} title={`Affects ${metric.effect}`}>{metric.label}<meter min={0} max={1} value={metric.value} />{Math.round(metric.value * 100)}%</label>)}
+                </div>
+                <p>Shine and roughness affect swing; moisture affects grip. The engine resolves seam and turn.</p>
+              </section>}
+            </aside>
           </div>
         </div>
       )}
 
       {tab === "field" && (
         <div role="tabpanel" id="plan-field" aria-labelledby="plan-tab-field" className="plan-tab plan-field-tab">
-          <label className="field-select">
-            <span>Field</span>
-            <select value={fieldValue} disabled={disabled} onChange={(event) => pickField(event.target.value)}>
-              {(choice?.source === "saved" || choice?.source === "custom") && <option value="mine">{choice.source === "saved" ? "Your saved field" : "Your field"}: {choice.field.name}</option>}
-              {aiField && <option value="ai">AI suggestion: {aiField.name}</option>}
-              {options.presets.map((item, index) => <option key={`${item.name}-${index}`} value={`preset:${index}`}>{item.name}</option>)}
-            </select>
-          </label>
           {choice && (
             <label className="keeper-toggle">
               <input type="checkbox" disabled={disabled} checked={choice.field.keeper_up} onChange={(event) => setChoice({ source: "custom", field: { ...choice.field, keeper_up: event.target.checked, name: customName(choice.field.name) } })} /> Keeper up
@@ -402,7 +463,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
           <p className={`field-status${fieldLegal === false ? " illegal" : ""}`} role="status">
             {fieldResolved ? (fieldResolved.legal ? `Legal · ${fieldResolved.outside_circle} outside the circle (at most ${options.max_outside_circle}).` : fieldResolved.problem ?? "Illegal field") : "Checking the field…"}
           </p>
-          <p className="plan-caption">Drag a fielder on the ground to move them, or focus one and use the arrow keys.</p>
+          <p className="plan-caption">Set the field on the ground: drag a fielder, or focus one and use the arrow keys. Fielders stay inside the boundary.</p>
           <p className="plan-caption">
             {savedInUse
               ? `Your saved field for ${bowler?.name ?? "this bowler"} is back in place.`
@@ -458,13 +519,21 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
         </div>
       )}
 
+      {tab === "commentary" && (
+        <div role="tabpanel" id="plan-commentary" aria-labelledby="plan-tab-commentary" className="plan-tab plan-commentary">
+          <CommentaryFeed events={commentaryEvents} />
+        </div>
+      )}
+
       <div className="decision-actions plan-actions">
         <p className="plan-summary" title={intent.label}>
           <strong>{intent.label}</strong>
           <span>{field ? field.name : "AI field"}{fieldLegal === false ? " · illegal" : ""}</span>
         </p>
-        {auto}
-        {decision.previous && <button disabled={disabled} onClick={() => submit({ type: "bowl", team: decision.team, orders: decision.previous! })}>Same again</button>}
+        <button className="auto-button" disabled={disabled || fieldLegal === false} onClick={() => bowl(decision.recommended.delivery)}>
+          Auto <span aria-hidden="true">→</span>
+        </button>
+        {decision.previous && <button disabled={disabled || fieldLegal === false} onClick={() => bowl(decision.previous!.delivery)}>Same again</button>}
         <button className="primary decision-submit" disabled={disabled || fieldLegal === false} onClick={send}>Bowl this plan</button>
       </div>
       {fieldDesk.slot && fieldDesk.camera && fieldResolved && createPortal(
@@ -474,7 +543,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
           positions={fieldResolved.positions}
           players={players}
           people={fieldPeople(view)}
-          strikerEnd={view.live?.striker_end ?? "B"}
+          strikerEnd={view.live?.striker_end ?? "A"}
           keeperUp={choice?.field.keeper_up ?? false}
           editable={!disabled}
           onMove={(index, ground) => void moveFielder(index, ground)}

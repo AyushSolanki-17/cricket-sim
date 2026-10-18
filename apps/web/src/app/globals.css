@@ -1495,9 +1495,6 @@ summary {
   .ground-heading > span:last-child {
     font-size: 8px;
   }
-  .field-positions ul {
-    grid-template-columns: 1fr;
-  }
   .scorecard-columns,
   .analysis-charts,
   .ball-inspector {
@@ -1566,7 +1563,6 @@ kbd {
   color: var(--accent);
 }
 .plan-body,
-.plan-options,
 .plan-heading p {
   margin: 0;
   color: var(--muted);
@@ -1633,14 +1629,23 @@ kbd {
   font-size: 11px;
   color: var(--muted);
 }
-.length-picker {
-  width: 170px;
-  height: 340px;
-}
-.line-picker {
+/* The pickers draw at the size of their surface (see useElementSize). */
+.picker-surface {
+  position: relative;
   width: 100%;
-  max-width: 300px;
-  height: auto;
+  min-height: 200px;
+  overflow: hidden;
+}
+.plan-length .picker-surface {
+  min-height: 300px;
+}
+.picker-surface > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  max-width: none;
+  transform: translate(-50%, -50%);
 }
 .zone {
   cursor: pointer;
@@ -2221,13 +2226,6 @@ body:has(.live-match) .site-footer {
   dominant-baseline: middle;
   pointer-events: none;
 }
-.field-marker .field-name {
-  font: 8px monospace;
-  fill: #dfe7d6;
-  paint-order: stroke;
-  stroke: #111d18;
-  stroke-width: 3px;
-}
 .field-overlay.editable .fielder {
   cursor: grab;
 }
@@ -2368,7 +2366,7 @@ body:has(.live-match) .site-footer {
   margin: 0;
   gap: 8px;
 }
-/* The plan panel: header, three tabs, and an action bar that never moves. */
+/* The plan panel: tabs and an action bar that never moves. */
 .bowling-panel,
 .captain-panel > .bowling-panel {
   display: flex;
@@ -2376,19 +2374,98 @@ body:has(.live-match) .site-footer {
   gap: 8px;
 }
 .plan-tabs {
+  display: flex;
   flex: none;
   margin: 0;
 }
 .plan-tabs button {
-  padding: 7px 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 8px;
   font-size: 13px;
 }
+.plan-commentary { flex: 1; overflow: hidden; }
+.plan-commentary .commentary-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--raised);
+}
+.plan-commentary .commentary-scroll { flex: 1; min-height: 0; max-height: none; }
 .plan-tab {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
 }
+.quick-plan-details {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--raised);
+}
+.quick-plan-details > summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.quick-plan-details > summary span { color: var(--muted); font-weight: 400; }
+.quick-plan-details[open] > summary { border-bottom: 1px solid var(--border); }
+.quick-plan-details .quick-plans { margin: 0; padding: 7px; }
+.delivery-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr);
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.delivery-controls,
+.delivery-context { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.delivery-family-control,
+.effort-flight-control {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.delivery-family-control > legend { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.family-options { display: flex; flex-wrap: wrap; gap: 5px; }
+.family-options button {
+  display: grid;
+  gap: 1px;
+  padding: 6px 9px;
+  font-size: 11px;
+}
+.family-options button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+.family-options button[aria-pressed="true"] small { color: #e7efe2; }
+.family-options button small { color: var(--muted); font-size: 9px; }
+.effort-flight-control { display: grid; gap: 8px; }
+.effort-flight-control .plan-field legend { margin: 0 0 4px; }
+.effort-flight-control .plan-field .segmented { margin: 0; }
+.delivery-readout,
+.ball-condition {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--raised);
+}
+.delivery-readout { display: flex; flex-direction: column; gap: 4px; }
+.delivery-readout .eyebrow { margin: 0; font-size: 9px; }
+.delivery-readout > strong { font: 17px/1.2 Georgia, serif; }
+.delivery-readout > span,
+.delivery-readout > small { color: var(--muted); font-size: 10px; }
+.delivery-readout .delivery-estimate { margin: 2px 0; font-size: 11px; line-height: 1.4; }
+.delivery-readout .plan-warnings { margin: 0; padding-left: 16px; font-size: 10px; }
+.delivery-context .ball-condition { background: transparent; }
 .plan-field-tab {
   gap: 8px;
 }
@@ -2456,27 +2533,57 @@ body:has(.live-match) .site-footer {
   padding: 3px 7px;
   font-size: 11px;
 }
-.plan-options {
+.release-angle-control {
   display: grid;
-  gap: 6px;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  margin: 0;
+  padding: 7px 9px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
 }
-.plan-options .plan-field legend {
-  float: left;
-  width: 52px;
-  margin: 6px 0 0;
+.release-angle-control > legend {
+  padding: 0 4px;
+  color: var(--muted);
   font-size: 11px;
-  line-height: 1.2;
 }
-.plan-options .plan-field .segmented {
-  margin-left: 56px;
+.release-angle-control .plan-field {
+  padding: 0;
+  border: 0;
 }
-.plan-options .segmented button {
-  padding: 4px 8px;
+.release-angle-control .plan-field legend { display: none; }
+.release-angle-control .plan-field .segmented { margin-left: 0; }
+.plan-slider {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
 }
-.plan-options .segmented button small {
-  display: inline;
-  margin-left: 4px;
+.plan-slider > span,
+.plan-slider > small {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
+.plan-slider output { color: var(--muted); font: 10px monospace; }
+.plan-slider input { width: 100%; margin: 0; accent-color: var(--accent); }
+.plan-slider small { color: var(--muted); font-size: 9px; }
+.control-hint,
+.fatigue-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.3;
+}
+.ball-condition {
+  padding: 7px 9px;
+}
+.ball-condition-heading { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; }
+.ball-condition-heading span { color: var(--muted); }
+.ball-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 5px; }
+.ball-metrics label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 5px; color: var(--muted); font-size: 9px; }
+.ball-metrics meter { grid-column: 1; width: 100%; height: 6px; }
+.ball-metrics label > :last-child { grid-column: 2; grid-row: 1 / span 2; font: 9px monospace; }
+.ball-condition > p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.3; }
 .plan-card {
   display: flex;
   flex-direction: column;
@@ -2495,13 +2602,6 @@ body:has(.live-match) .site-footer {
 }
 .plan-card .picker {
   width: 100%;
-}
-.plan-length .length-picker {
-  width: 120px;
-  height: 240px;
-}
-.plan-card .line-picker {
-  width: 180px;
 }
 .nudges {
   display: flex;
@@ -2728,7 +2828,7 @@ body:has(.live-match) .site-footer {
     padding: 10px 14px 0;
     pointer-events: none;
   }
-  /* Legend and fielder list float over the ground's empty corners. */
+  /* Keep the legend out of the playing area. */
   .stage-body .ground-footer {
     position: absolute;
     left: 0;
@@ -2740,12 +2840,6 @@ body:has(.live-match) .site-footer {
   }
   .stage-body .ground-footer > * {
     pointer-events: auto;
-  }
-  .stage-body .ground-legend {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    padding: 10px 14px;
   }
   .stage-body .field-positions {
     padding: 10px 14px;
@@ -2760,6 +2854,12 @@ body:has(.live-match) .site-footer {
     max-height: 180px;
     overflow-y: auto;
     margin: 6px 0 0;
+  }
+  .stage-body .ground-legend {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 10px 14px;
   }
   /* The decision panel never pushes its actions off screen. */
   .captain-panel {
@@ -2816,8 +2916,10 @@ body:has(.live-match) .site-footer {
     flex-direction: column;
     align-items: center;
   }
-  .plan-length .length-picker,
-  .plan-line .line-picker,
+  .plan-card .picker-surface {
+    flex: 1 1 0;
+    min-height: 0;
+  }
   .plan-preview .track-drawing {
     flex: 1 1 0;
     min-height: 0;
@@ -2856,6 +2958,9 @@ body:has(.live-match) .site-footer {
   .plan-heading p {
     display: none;
   }
+}
+@container plan (max-width: 560px) {
+  .delivery-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
 }
 /* Short panels keep every quick plan on two rows; the full name is in the tooltip. */
 @container plan (max-height: 560px) {

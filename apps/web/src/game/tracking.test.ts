@@ -91,3 +91,19 @@ describe("describeDelivery", () => {
     expect(lines[1]).toBe("Landed where it was aimed.");
   });
 });
+
+describe("stretched stumps view", () => {
+  it("fills the width across the line range and keeps its own height scale", () => {
+    const stretched = stumpsProjector("Right", 600, 200, -0.45, 1, 1.2, true);
+    const [wideOff] = stretched(1, 0);
+    const [wideLeg] = stretched(-0.45, 0);
+    expect(Math.abs(wideOff - wideLeg)).toBeCloseTo(600);
+    const [, ground] = stretched(0, 0);
+    const [, top] = stretched(0, 1.2);
+    expect(ground - top).toBeCloseTo(184);
+    // The default view keeps true proportions.
+    const [trueOff] = stumpsProjector("Right", 600, 200, -0.45, 1, 1.2)(1, 0);
+    const [trueLeg] = stumpsProjector("Right", 600, 200, -0.45, 1, 1.2)(-0.45, 0);
+    expect(Math.abs(trueOff - trueLeg)).toBeLessThan(600);
+  });
+});

@@ -239,6 +239,7 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
                 controller={controller}
                 view={view}
                 events={deliveries}
+                commentaryEvents={state.events}
                 submit={(command) => void controller.advance(command)}
                 auto={auto}
                 fieldDesk={fieldDesk}

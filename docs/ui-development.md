@@ -172,6 +172,16 @@ previous plan. The shot itself remains engine-selected from the ball and the
 player's intent. Batting also has Defend, Rotate, Attack and Go big quick
 presets alongside the two sliders.
 
+**Bowling panel update (19 October 2026):** commentary has its own plan tab
+while the player is bowling. Delivery uses a collapsed quick-plan list, grouped
+delivery and release controls, and an engine-backed live estimate beside the
+ball condition. Effort and crease position use sliders, with side and crease
+grouped under release angle. The panel displays
+the engine's live ball shine, roughness and moisture values. It also shows
+deliveries in the current bowler's spell as workload context; the API does not
+expose a numeric fatigue value, seam angle or editable ball condition, so
+fatigue, swing, seam and turn remain engine-resolved.
+
 Match analysis includes batting and bowling cards, extras, fall of wickets,
 recorded hit and pitch maps, and a per-delivery inspector that displays the
 complete engine record. Browser saves keep the engine's replay-validated
@@ -253,21 +263,28 @@ commit, and the seed-7 state hash is still `f769ac343044d941`.
 
 **Ground** (`components/match/match-stage.tsx`, `components/ground/`):
 - **Orientation:** the bowler's end is always at the bottom. The camera turns 180° when the striker is at end A (`bowlerAtBottomFlip`). It is a rotation, not a mirror, so off and leg stay true and an asymmetric ground keeps its real shape; only the end labels swap (`END A · STRIKER`, `END B · BOWLER`).
-- **Field before the ball:** while you plan, your field is drawn on the ground and can be dragged (or moved with arrow keys). Before an AI side's ball, its field comes from the engine's `autoField()`. The nine placed fielders are exactly where the engine resolves them. The keeper, bowler and batters are shown at nominal standing spots, because the keeper's real distance depends on the ball's pace.
+- **The field is set on the ground only.** Before every ball where a field is known, it is drawn on the main ground:
+  - while you plan a ball, your field, which you edit by dragging fielders or with the arrow keys; drags stay inside the rope;
+  - before an AI side's ball, the field it will set;
+  - while a bowler is chosen (start of the match and of each over), the field the AI suggests for the recommended bowler.
+
+  During playback, the engine's fielder tracks animate as before. The *Player positions* list appears once a ball has been bowled.
+- **No position names on the ground.** Positions move, so markers show only player initials when known. The position name is in each marker's tooltip and accessible label.
 - **Boundary sizes:** a switch draws rope distances from the striker's stumps every 45°, straight first (`boundaryMarks`). The switch is remembered per viewer.
 - **Bar:** a one-line last-ball caption, *Ball tracking* (a dialog), and the switch. Playback controls sit under the ground.
 
 **Plan panel** (`components/panels/bowling-panel.tsx`):
 - **Tabs:**
   - *Delivery*: quick plans; delivery, side, effort and crease.
-  - *Field*: preset or AI suggestion, keeper, legality, saved-field note.
-  - *Length & line*: the length picker beside the line picker and the predicted path.
+  - *Field*: *Keeper up*, the field's legality, and the saved-field note. There is no field picker; the field is set on the ground.
+  - *Length & line*: the length picker beside the line picker and the predicted path. Both pickers draw at the size of their card (`useElementSize`). The length picker is zoomed to where balls pitch (about 0–13 m), not the whole pitch. The line picker is stretched across its card (`stumpsProjector(..., stretch)`), so each corridor is wider. The predicted path keeps true proportions and is only scaled, so swing, turn and bounce are not distorted.
 - **Fixed parts:** the header and the *Auto / Same again / Bowl this plan* bar never move. The chosen tab is kept from ball to ball.
+- **One field for every order:** *Auto* bowls the AI's delivery, and *Same again* the previous delivery, both with the field on the ground. What is shown is always what is set.
 - **Field book** (`game/field-book.ts`, stored per match in `localStorage`): a field you change is saved when you bowl with it, for that bowler, batter and end. The next time they meet, the field returns. The lookup falls back to the same bowler and batter from either end, then the bowler from this end, then the bowler's latest field. A saved field that is illegal now (for example after the powerplay) is skipped in favour of the AI suggestion, then the presets. Untouched AI suggestions are not saved, so they keep adapting to the situation.
 - **Batting and selection decisions:** these use compact cards; commentary fills the space left over and hides itself when that is under 96 px.
 
 **Engine addition:**
-- `MatchSession::auto_field` (wasm `autoField`, TS `MatchApi.autoField`) is read-only.
+- `MatchSession::auto_field` (wasm `autoField`, TS `MatchApi.autoField`) is read-only. Before an AI side's ball it returns the field that side will set. While a bowler is being chosen, it returns the AI's field for the recommended bowler (`Match::ai_field_for`). It returns `null` when a human side is about to plan, or after a wicket before the new batter is in.
 - It is covered by a Rust test: over 100 AI balls start from the previewed field, the state hash is unchanged, and a human side gets `null`. A package test covers it too.
 - No rules or simulation changed. The seed-7 match still ends "Deccan Thunder won 5 wickets (12 balls left)", and the AI-playback hash `f769ac343044d941` still matches.
 

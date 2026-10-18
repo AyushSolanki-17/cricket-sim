@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { End, FielderPosition, Player, Vec2, VenueView } from "@cricket-sim/engine";
+import type { End, FielderPosition, MatchView, Player, Vec2, VenueView } from "@cricket-sim/engine";
 import { bowlingEnd, stumpsAt } from "@/game/ground-geometry";
 import type { GroundCamera } from "./draw-ground";
 
@@ -11,6 +11,20 @@ export type FieldPeople = {
   bowler?: Player;
   keeper?: Player;
 };
+
+export function fieldPeople(view: MatchView): FieldPeople {
+  const live = view.live;
+  if (!live) return {};
+  const batting = view.teams[live.batting]?.players ?? [];
+  const bowling = view.teams[live.bowling]?.players ?? [];
+  const find = (players: Player[], id: number | null) => players.find((player) => player.id === id);
+  return {
+    striker: find(batting, live.striker),
+    nonStriker: find(batting, live.non_striker),
+    bowler: find(bowling, live.bowler),
+    keeper: bowling.find((player) => player.role === "WicketKeeper"),
+  };
+}
 
 function initials(name: string): string {
   return name
@@ -23,34 +37,63 @@ function initials(name: string): string {
 /** Metres a keyboard nudge moves a fielder on screen. */
 const NUDGE = 3;
 
-type Box = { x: number; y: number; w: number; h: number };
-const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+function inside(point: Vec2, polygon: readonly Vec2[]): boolean {
+  let result = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i]!;
+    const b = polygon[j]!;
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) result = !result;
+  }
+  return result;
+}
 
-/**
- * Where to put each fielder's name: on the side away from the bat, and not
- * at all where it would collide with another name or marker (the full name is
- * still in the marker's tooltip and the player list).
- */
-function labelSpots(markers: Vec2[], names: string[], from: Vec2): Array<Vec2 | null> {
-  const taken: Box[] = markers.map((p) => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 }));
-  return markers.map((p, index) => {
-    const dx = p.x - from.x;
-    const dy = p.y - from.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const at = { x: p.x + (dx / length) * 18, y: p.y + (dy / length) * 15 };
-    const w = (names[index]?.length ?? 0) * 4.9 + 4;
-    const box = { x: at.x - w / 2, y: at.y - 5, w, h: 10 };
-    if (taken.some((other, other_index) => other_index !== index && overlaps(box, other))) return null;
-    taken.push(box);
-    return at;
-  });
+/** Keep the full marker just inside the rope when a fielder is moved. */
+function withinBoundary(point: Vec2, polygon: readonly Vec2[], inset: number): Vec2 {
+  if (polygon.length < 3) return point;
+  let nearest = polygon[0]!;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  let edgeIndex = 0;
+  for (let i = 0; i < polygon.length; i++) {
+    const start = polygon[i]!;
+    const end = polygon[(i + 1) % polygon.length]!;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+    const candidate = { x: start.x + t * dx, y: start.y + t * dy };
+    const distance = (candidate.x - point.x) ** 2 + (candidate.y - point.y) ** 2;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      nearest = candidate;
+      edgeIndex = i;
+    }
+  }
+  if (inside(point, polygon) && bestDistance >= inset * inset) return point;
+  const start = polygon[edgeIndex]!;
+  const end = polygon[(edgeIndex + 1) % polygon.length]!;
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const orientation = polygon.reduce((sum, p, i) => {
+    const next = polygon[(i + 1) % polygon.length]!;
+    return sum + p.x * next.y - next.x * p.y;
+  }, 0);
+  const sign = orientation >= 0 ? 1 : -1;
+  const length = Math.hypot(dx, dy) || 1;
+  const inward = { x: (-dy / length) * sign, y: (dx / length) * sign };
+  let offset = inset;
+  for (let attempt = 0; attempt < 8; attempt++, offset /= 2) {
+    const candidate = { x: nearest.x + inward.x * offset, y: nearest.y + inward.y * offset };
+    if (inside(candidate, polygon)) return candidate;
+  }
+  return inside(point, polygon) ? point : nearest;
 }
 
 /**
- * The field set for the next ball, drawn over the ground. The nine placed
+ * The field for the next ball, drawn over the ground. The nine placed
  * fielders are where the engine resolves them; the keeper, bowler and batters
- * are shown at their nominal standing spots. Editable fielders can be dragged,
- * or moved with the arrow keys.
+ * appear at nominal spots. Position names are not drawn, since positions
+ * move; they are in each marker's tooltip and accessible label. Editable
+ * fielders can be dragged or moved with the arrow keys.
  */
 export function FieldOverlay({
   camera,
@@ -89,15 +132,23 @@ export function FieldOverlay({
   ];
 
   const points = positions.map((position, index) => (dragging?.index === index ? dragging.at : camera.point(position.ground)));
-  const labels = labelSpots(points, positions.map((position) => position.name), camera.point(striker));
+
+  function boundedPixel(pixel: Vec2): Vec2 {
+    const ground = withinBoundary(camera.ground(pixel), venue.boundary, 10 / camera.scale);
+    return camera.point(ground);
+  }
 
   function drop(index: number, pixel: Vec2) {
-    setDrag({ index, at: pixel, from: positions });
-    onMove?.(index, camera.ground(pixel));
+    const bounded = boundedPixel(pixel);
+    setDrag({ index, at: bounded, from: positions });
+    onMove?.(index, camera.ground(bounded));
   }
   function pixelOf(event: React.PointerEvent<SVGSVGElement>): Vec2 {
     const box = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+    return {
+      x: ((event.clientX - box.left) * camera.width) / box.width,
+      y: ((event.clientY - box.top) * camera.height) / box.height,
+    };
   }
 
   return (
@@ -106,7 +157,7 @@ export function FieldOverlay({
       viewBox={`0 0 ${camera.width} ${camera.height}`}
       role="group"
       aria-label={label}
-      onPointerMove={(event) => dragging && setDrag({ ...dragging, at: pixelOf(event) })}
+      onPointerMove={(event) => dragging && setDrag({ ...dragging, at: boundedPixel(pixelOf(event)) })}
       onPointerUp={(event) => dragging && drop(dragging.index, pixelOf(event))}
       onPointerCancel={() => setDrag(null)}
     >
@@ -156,8 +207,7 @@ export function FieldOverlay({
           >
             <title>{name}</title>
             <circle cx={p.x} cy={p.y} r={8} />
-            <text x={p.x} y={p.y + 0.5}>{who ? initials(who.name) : position.name.slice(0, 2)}</text>
-            {labels[index] && <text className="field-name" x={labels[index].x} y={labels[index].y}>{position.name}</text>}
+            {who && <text x={p.x} y={p.y + 0.5}>{initials(who.name)}</text>}
           </g>
         );
       })}

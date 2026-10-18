@@ -1,33 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { End, FieldPreview, FieldSetting, MatchView, Player } from "@cricket-sim/engine";
+import type { End, FieldPreview, FieldSetting, MatchView } from "@cricket-sim/engine";
 import type { MatchController, MatchState } from "@/engine/controller";
 import { bowlerAtBottomFlip, boundaryMarks, stumpsAt } from "@/game/ground-geometry";
 import { drawBoundaryMarks, drawDelivery, drawStaticGround, groundCamera, type GroundCamera } from "./draw-ground";
-import { FieldOverlay, type FieldPeople } from "./field-overlay";
+import { FieldOverlay, fieldPeople } from "./field-overlay";
 
 /** The end the striker is at for what the ground is showing. */
 export function shownStrikerEnd(state: MatchState, view: MatchView): End {
   if (state.status === "presenting" && state.delivery) return state.delivery.timeline.striker_end;
-  return view.live?.striker_end ?? state.delivery?.timeline.striker_end ?? "B";
+  // Every innings starts with the striker at end A.
+  return view.live?.striker_end ?? state.delivery?.timeline.striker_end ?? "A";
 }
 
 /** The batters, bowler and keeper for the next ball. */
-export function fieldPeople(view: MatchView): FieldPeople {
-  const live = view.live;
-  if (!live) return {};
-  const batting = view.teams[live.batting]?.players ?? [];
-  const bowling = view.teams[live.bowling]?.players ?? [];
-  const find = (players: Player[], id: number | null) => players.find((player) => player.id === id);
-  return {
-    striker: find(batting, live.striker),
-    nonStriker: find(batting, live.non_striker),
-    bowler: find(bowling, live.bowler),
-    keeper: bowling.find((player) => player.role === "WicketKeeper"),
-  };
-}
-
 export function GroundView({
   controller,
   state,
@@ -40,7 +27,7 @@ export function GroundView({
   controller: MatchController;
   state: MatchState;
   view: MatchView;
-  /** The captain is planning: their field is drawn into the field slot. */
+  /** The captain is planning: their field is drawn, and edited, in the field slot. */
   planning: boolean;
   showBoundary: boolean;
   onCamera(camera: GroundCamera): void;
@@ -63,11 +50,12 @@ export function GroundView({
   const flipped = bowlerAtBottomFlip(strikerEnd);
   const awaiting = state.status === "awaiting";
 
-  // Before an AI side's ball, fetch the field it is about to set.
+  // Before a ball the ground shows the field: the captain's plan (drawn into
+  // the field slot by the plan panel), or the field the engine expects.
   useEffect(() => {
     if (!awaiting || planning) return;
     let live = true;
-    // Optional context: if it cannot be resolved, the ground simply shows the last ball.
+    // Optional context: if it cannot be resolved, the ground shows the last ball.
     void controller
       .autoField()
       .then(async (setting) => {
@@ -122,7 +110,6 @@ export function GroundView({
         const current = controller.getSnapshot();
         const hide = hideDelivery.current && current.status !== "presenting";
         if (dirty || current !== lastState || time !== lastTime || hide !== lastHide) {
-          // The canvas is empty while the stage shows another view.
           if (background.width > 0 && background.height > 0) {
             context!.clearRect(0, 0, camera.width, camera.height);
             context!.drawImage(
@@ -175,7 +162,9 @@ export function GroundView({
 
   const delivery = state.delivery;
   const fielders = delivery?.timeline.fielders ?? [];
-  const people = fieldPeople(view);
+  // While a bowler is chosen, the suggested field is for the recommended one.
+  const choosing = view.waiting[0]?.type === "choose_bowler" ? view.waiting[0] : undefined;
+  const people = choosing ? { ...fieldPeople(view), bowler: players.get(choosing.recommended) } : fieldPeople(view);
   return (
     <section className="ground-panel" aria-label="Live ground view">
       <div className="ground-heading">
@@ -184,9 +173,11 @@ export function GroundView({
             ? state.paused
               ? "PLAYBACK PAUSED"
               : "BALL IN PLAY"
-            : fieldShown
-              ? "FIELD SET FOR THE NEXT BALL"
-              : "TACTICAL VIEW"}
+            : autoField && choosing
+              ? "SUGGESTED FIELD FOR THE NEXT OVER"
+              : fieldShown
+                ? "FIELD SET FOR THE NEXT BALL"
+                : "TACTICAL VIEW"}
         </span>
       </div>
       <div className="ground-stage">
@@ -210,21 +201,23 @@ export function GroundView({
             strikerEnd={strikerEnd}
             keeperUp={autoField.setting.keeper_up}
             editable={false}
-            label={`Field set for the next ball: ${autoField.setting.name}`}
+            label={`${choosing ? "Suggested field for the next over" : "Field set for the next ball"}: ${autoField.setting.name}`}
           />
         )}
       </div>
       <div className="ground-footer">
-        <details className="field-positions">
-          <summary>Player positions · {fielders.length} fielders</summary>
-          <ul>
-            {fielders.map((track) => (
-              <li key={track.player}>
-                {players.get(track.player)?.name}: {track.position}
-              </li>
-            ))}
-          </ul>
-        </details>
+        {fielders.length > 0 && (
+          <details className="field-positions">
+            <summary>Player positions · {fielders.length} fielders</summary>
+            <ul>
+              {fielders.map((track) => (
+                <li key={track.player}>
+                  {players.get(track.player)?.name}: {track.position}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <div className="ground-legend">
           <span>● Fielder</span>
           <span>■ Keeper</span>
