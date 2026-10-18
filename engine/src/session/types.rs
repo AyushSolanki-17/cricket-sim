@@ -6,7 +6,7 @@
 //! `snake_case`, matching the event records.
 
 use crate::content::TeamSpec;
-use crate::delivery::{DeliveryFamily, DeliveryIntent};
+use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, LineBand};
 use crate::environment::Weather;
 use crate::events::DeliveryRecord;
 use crate::fielding::FieldSetting;
@@ -14,12 +14,13 @@ use crate::geometry::{End, Handedness};
 use crate::ground::GroundSpec;
 use crate::math::Vec2;
 use crate::pitch::PitchProfile;
-use crate::players::{Player, PlayerId};
+use crate::players::{BowlingArm, BowlingStyle, Player, PlayerId};
 use crate::rules::state::Innings;
 use crate::rules::Ruleset;
 use crate::sim::MatchResult;
 use crate::tactics::Phase;
 use crate::timeline::Timeline;
+use crate::tracking::DeliveryTracking;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -140,6 +141,8 @@ pub struct BowlerOption {
 pub struct BowlingOptions {
     /// Deliveries this bowler can bowl.
     pub repertoire: Vec<DeliveryFamily>,
+    /// Named targets and settings for this bowler's plans.
+    pub menu: BowlingMenu,
     /// Named fields that are legal for this ball.
     pub presets: Vec<FieldSetting>,
     pub max_outside_circle: usize,
@@ -147,6 +150,61 @@ pub struct BowlingOptions {
     /// Short-pitched deliveries still allowed this over.
     pub bouncers_left: u32,
     pub free_hit: bool,
+}
+
+/// The vocabulary for planning a delivery: every target and setting a captain
+/// would name, with the engine value it stands for. Lengths are this kind of
+/// bowler's lengths (a spinner's good length is fuller than a quick's).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BowlingMenu {
+    pub arm: BowlingArm,
+    pub style: BowlingStyle,
+    /// The repertoire, named as this bowler's deliveries are called ("googly", "off-cutter").
+    pub families: Vec<FamilyChoice>,
+    pub lengths: Vec<LengthChoice>,
+    pub lines: Vec<LineChoice>,
+    /// From tight to the stumps to wide of the crease, including where this bowler naturally delivers from.
+    pub creases: Vec<SettingChoice>,
+    /// The bowler's natural crease position; bowling away from it costs accuracy.
+    pub natural_crease: f64,
+    pub efforts: Vec<SettingChoice>,
+    /// Spinners only; empty for pace.
+    pub flights: Vec<SettingChoice>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FamilyChoice {
+    pub family: DeliveryFamily,
+    pub label: String,
+    /// Disguised: the batter has to read it out of the hand.
+    pub variation: bool,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LengthChoice {
+    pub band: LengthBand,
+    pub label: String,
+    /// Metres from the striker's stumps.
+    pub length_m: f64,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LineChoice {
+    pub band: LineBand,
+    pub label: String,
+    /// At the stumps, off side positive.
+    pub line_m: f64,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SettingChoice {
+    pub label: String,
+    pub value: f64,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -299,6 +357,8 @@ pub struct ScoreLine {
 pub struct DeliveryEvent {
     pub record: DeliveryRecord,
     pub timeline: Timeline,
+    /// Release to the stumps, as bowled and as intended, for ball-tracking views.
+    pub tracking: DeliveryTracking,
     /// One line of commentary, generated only from recorded facts.
     pub commentary: String,
     pub score: ScoreLine,

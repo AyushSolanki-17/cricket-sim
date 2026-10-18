@@ -17,6 +17,14 @@ const fakeWorker = Object.assign(page, { postMessage: (data) => deliver(scope, d
 
 const { EngineWorker } = await import("../dist/worker-client.js");
 
+test("catalog crosses the worker boundary", async () => {
+  const engine = await EngineWorker.connect(fakeWorker);
+  const catalog = await engine.catalog();
+  assert.deepEqual(catalog.teams.map((team) => team.short), ["MAR", "DEC"]);
+  assert.ok(catalog.grounds.length >= 2);
+  assert.ok(catalog.pitches.some((pitch) => pitch.key === "flat"));
+});
+
 test("a match runs through the worker client with structured-cloned data", async () => {
   const engine = await EngineWorker.connect(fakeWorker);
   const match = await engine.create(catalogConfig({ seed: 5, teams: ["MAR", "DEC"], controllers: ["human", "ai"] }));

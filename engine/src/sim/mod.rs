@@ -28,7 +28,8 @@ use crate::rules::state::Innings;
 use crate::rules::Ruleset;
 use crate::tactics::{batting_intent, choose_bowler, choose_field, eligible_bowlers, plan_delivery, sector_of, ScoringZones, Situation};
 use crate::timeline::Timeline;
-use delivery::{resolve_delivery, DeliveryContext, DeliveryOrders};
+use crate::tracking::{DeliveryPreview, DeliveryTracking};
+use delivery::{preview_delivery, resolve_delivery, DeliveryContext, DeliveryOrders, PlanInput};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -91,6 +92,7 @@ struct OverState {
 pub struct Resolved {
     pub record: DeliveryRecord,
     pub timeline: Timeline,
+    pub tracking: DeliveryTracking,
     /// A new batter walked in (after a wicket).
     pub new_batter: Option<PlayerId>,
     pub over_complete: bool,
@@ -241,6 +243,25 @@ impl Match {
         plan_delivery(&Situation::from(&self.setup.rules, inn), bowler, striker, self.ball.shine, &mut rng)
     }
 
+    /// The current bowler's plan as they imagine it: bowled with no error on
+    /// the pitch they expect. `None` between overs. Changes nothing.
+    pub fn preview_delivery(&self, intent: &DeliveryIntent) -> Option<DeliveryPreview> {
+        let over = self.over?;
+        let inn = self.current()?;
+        Some(preview_delivery(&PlanInput {
+            rules: &self.setup.rules,
+            bowler: self.setup.teams[inn.bowling].player(inn.bowler?),
+            striker: self.setup.teams[inn.batting].player(inn.striker),
+            intent,
+            pitch: &self.pitch,
+            weather: &self.setup.weather,
+            ball: &self.ball,
+            striker_end: over.striker_end,
+            fatigue: over.fatigue,
+            bouncers_left: self.setup.rules.bouncers_per_over.saturating_sub(inn.over_bouncers),
+        }))
+    }
+
     /// AI batting intent and running appetite for the next ball.
     pub fn ai_batting(&self) -> (BattingIntent, f64) {
         let inn = self.current().expect("innings in progress");
@@ -365,6 +386,7 @@ impl Match {
         Resolved {
             record: rec,
             timeline: outcome.timeline,
+            tracking: outcome.tracking,
             new_batter: if applied.innings_complete { None } else { applied.new_batter },
             over_complete: applied.over_complete,
             innings_complete: applied.innings_complete,

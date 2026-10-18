@@ -27,6 +27,8 @@ import type {
   CommandError,
   Controller,
   Decision,
+  DeliveryIntent,
+  DeliveryPreview,
   FieldPreview,
   FieldSetting,
   FieldSpot,
@@ -155,7 +157,9 @@ export interface MatchApi {
   step(): Step;
   run(maxDeliveries?: number): Step;
   view(perspective?: Perspective): MatchView;
+  previewDelivery(team: number, intent: DeliveryIntent): DeliveryPreview;
   previewField(field: FieldSetting): FieldPreview | null;
+  autoField(): FieldSetting | null;
   fieldSpot(x: number, y: number): FieldSpot | null;
   spotToGround(spot: FieldSpot): Vec2 | null;
   save(): SavedMatch;
@@ -230,8 +234,26 @@ export class MatchClient implements MatchApi {
     return this.s.view(perspective) as MatchView;
   }
 
+  /**
+   * The bowling side's plan as they imagine it: release to stumps with no
+   * execution error, on the pitch they expect, plus legality warnings. Pure;
+   * safe to call on every control change. Throws `CommandRejected`.
+   */
+  previewDelivery(team: number, intent: DeliveryIntent): DeliveryPreview {
+    try {
+      return this.s.previewDelivery(team, intent) as DeliveryPreview;
+    } catch (e) {
+      throw isTyped(e) ? new CommandRejected(e as CommandError) : e;
+    }
+  }
+
   previewField(field: FieldSetting): FieldPreview | null {
     return this.s.previewField(field) as FieldPreview | null;
+  }
+
+  /** The field an AI bowling side will set for the next ball, or `null`. Pure. */
+  autoField(): FieldSetting | null {
+    return this.s.autoField() as FieldSetting | null;
   }
 
   fieldSpot(x: number, y: number): FieldSpot | null {

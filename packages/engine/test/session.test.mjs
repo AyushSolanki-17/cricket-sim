@@ -130,3 +130,61 @@ test("save, JSON round trip and load reproduce the match exactly", () => {
   assert.deepEqual(b.view().innings, a.view().innings);
   assert.throws(() => MatchClient.load({ ...saved, state_hash: "0".repeat(16) }), (e) => e instanceof SessionFailed && e.error.type === "replay_diverged");
 });
+
+test("bowling menus, delivery previews and ball tracking", () => {
+  const match = MatchClient.create(config(["human", "ai"], 4));
+  let decision;
+  for (let i = 0; i < 400 && !decision; i++) {
+    const step = match.step();
+    decision = step.waiting.find((d) => d.type === "bowl");
+    if (!decision) for (const d of step.waiting) match.submit(recommended(d));
+  }
+  assert.ok(decision, "the human side gets to bowl");
+  const { menu } = decision.options;
+  assert.equal(menu.lengths.length, 6);
+  assert.ok(menu.families.every((f) => typeof f.label === "string" && f.label.length > 0));
+  const good = menu.lengths.find((l) => l.band === "Good");
+  const off = menu.lines.find((l) => l.band === "OffStump");
+  const intent = {
+    family: menu.families[0].family,
+    side: "Over",
+    crease: menu.natural_crease,
+    length_m: good.length_m,
+    line_m: off.line_m,
+    effort: 0.95,
+    flight: 0.5,
+    label: "good length on off stump",
+  };
+  const hash = match.stateHash();
+  const preview = match.previewDelivery(decision.team, intent);
+  assert.equal(match.stateHash(), hash);
+  assert.equal(preview.length, "Good");
+  assert.ok(Math.abs(preview.track.pitched.x - good.length_m) < 0.1);
+  assert.ok(preview.track.path.length > 40 && preview.track.stumps.verdict !== undefined);
+  assert.throws(() => match.previewDelivery(1 - decision.team, intent), (e) => e instanceof CommandRejected && e.error.type === "not_human_controlled");
+
+  match.submit({ type: "bowl", team: decision.team, orders: { field: { type: "auto" }, delivery: { type: "plan", intent } } });
+  const delivery = match.step().events.find((e) => e.type === "delivery").delivery;
+  const { actual, intended } = delivery.tracking;
+  assert.ok(Math.abs(intended.pitched.x - good.length_m) < 0.1);
+  assert.equal(actual.speed_kmh > 60, true);
+  assert.ok(actual.path[0].x > 16 && actual.path.at(-1).x < 0.01);
+  match.dispose();
+});
+
+test("the AI's field is previewed before its ball", () => {
+  const match = MatchClient.create(config(["ai", "ai"]));
+  let previewed = 0;
+  for (let i = 0; i < 40; i++) {
+    const setting = match.autoField();
+    if (setting) {
+      const field = match.previewField(setting);
+      assert.equal(field.positions.length, 9);
+      assert.ok(field.legal);
+      previewed++;
+    }
+    if (match.step().complete) break;
+  }
+  assert.ok(previewed > 20);
+  match.dispose();
+});

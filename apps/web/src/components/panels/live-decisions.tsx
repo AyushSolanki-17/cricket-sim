@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import type {
+  BattingOrders,
+  Command,
+  Decision,
+  DeliveryEvent,
+  MatchView,
+} from "@cricket-sim/engine";
+import type { MatchController } from "@/engine/controller";
+import { BowlingPanel, type FieldDesk, type PlanTab } from "./bowling-panel";
+
+function IntentSlider({
+  label,
+  low,
+  high,
+  value,
+  onChange,
+}: {
+  label: string;
+  low: string;
+  high: string;
+  value: number;
+  onChange(value: number): void;
+}) {
+  return (
+    <label className="intent-slider">
+      <span>{label}</span>
+      <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.05"
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        aria-label={label}
+      />
+      <small><span>{low}</span><span>{high}</span></small>
+    </label>
+  );
+}
+
+export function LiveDecisionPanel({
+  decision,
+  teamPlayers,
+  disabled,
+  submit,
+  controller,
+  view,
+  events,
+  auto,
+  fieldDesk,
+  planTab,
+  onPlanTab,
+}: {
+  decision: Exclude<Decision, { type: "toss" }>;
+  teamPlayers: Array<{ id: number; name: string }>;
+  disabled: boolean;
+  submit(command: Command): void;
+  controller: MatchController;
+  view: MatchView;
+  events: readonly DeliveryEvent[];
+  auto: React.ReactNode;
+  fieldDesk: FieldDesk;
+  planTab: PlanTab;
+  onPlanTab(tab: PlanTab): void;
+}) {
+  if (decision.type === "choose_bowler")
+    return (
+      <section className="decision-panel" aria-label="Choose a bowler">
+        <p className="eyebrow">YOUR NEXT DECISION</p>
+        <h2>Choose your next bowler</h2>
+        <div className="choice-list">
+          {decision.eligible.map((bowler) => (
+            <button
+              key={bowler.player}
+              disabled={disabled}
+              className={bowler.player === decision.recommended ? "primary" : ""}
+              onClick={() => submit({ type: "choose_bowler", team: decision.team, bowler: bowler.player })}
+            >
+              <strong>{bowler.name}</strong>
+              <span>{bowler.style} · {bowler.overs_left} ov · {bowler.wickets} wkt{bowler.wickets === 1 ? "" : "s"}</span>
+              {bowler.player === decision.recommended && <small>Recommended</small>}
+            </button>
+          ))}
+        </div>
+        <div className="decision-actions">{auto}</div>
+      </section>
+    );
+
+  if (decision.type === "choose_batter")
+    return (
+      <section className="decision-panel" aria-label="Choose a batter">
+        <p className="eyebrow">YOUR NEXT DECISION</p>
+        <h2>Send in the next batter</h2>
+        <div className="choice-list">
+          {[decision.incoming, ...decision.candidates.filter((id) => id !== decision.incoming)].map((id) => {
+            const player = teamPlayers.find((candidate) => candidate.id === id);
+            return <button key={id} disabled={disabled} className={id === decision.incoming ? "primary" : ""} onClick={() => submit({ type: "choose_batter", team: decision.team, batter: id })}>
+              <strong>{player?.name ?? `Player ${id}`}</strong>
+              {id === decision.incoming && <small>Next in order</small>}
+            </button>;
+          })}
+        </div>
+        <div className="decision-actions">{auto}</div>
+      </section>
+    );
+
+  if (decision.type === "bat") return <BattingPanel key={decision.striker} decision={decision} disabled={disabled} submit={submit} auto={auto} />;
+  // Keyed by batter too, so the field follows the strike as it rotates.
+  return <BowlingPanel key={`${decision.bowler}-${decision.striker}`} decision={decision} disabled={disabled} submit={submit} controller={controller} view={view} events={events} auto={auto} fieldDesk={fieldDesk} tab={planTab} onTab={onPlanTab} />;
+}
+
+function BattingPanel({
+  decision,
+  disabled,
+  submit,
+  auto,
+}: {
+  decision: Extract<Decision, { type: "bat" }>;
+  disabled: boolean;
+  submit(command: Command): void;
+  auto: React.ReactNode;
+}) {
+  const [aggression, setAggression] = useState(decision.previous?.aggression ?? decision.recommended.aggression ?? 0.5);
+  const [running, setRunning] = useState(decision.previous?.running ?? decision.recommended.running ?? 0.5);
+  function send(orders: BattingOrders) { submit({ type: "bat", team: decision.team, orders }); }
+  return <section className="decision-panel" aria-label="Batting intent">
+    <p className="eyebrow">YOUR NEXT DECISION</p><h2>Set batting intent</h2>
+    <p>The engine picks the shot; you set the risk and the running.</p>
+    <IntentSlider label="Aggression" low="Defend" high="Attack" value={aggression} onChange={setAggression} />
+    <IntentSlider label="Running" low="Safe" high="Aggressive" value={running} onChange={setRunning} />
+    <div className="button-row batting-presets" aria-label="Quick batting intents">
+      <button disabled={disabled} onClick={() => { setAggression(0.15); setRunning(0.15); }}>Defend</button>
+      <button disabled={disabled} onClick={() => { setAggression(0.35); setRunning(0.65); }}>Rotate</button>
+      <button disabled={disabled} onClick={() => { setAggression(0.75); setRunning(0.55); }}>Attack</button>
+      <button disabled={disabled} onClick={() => { setAggression(1); setRunning(0.85); }}>Go big</button>
+    </div>
+    <div className="decision-actions">
+      {auto}
+      {decision.previous && <button disabled={disabled} onClick={() => send(decision.previous!)}>Same again</button>}
+      <button className="primary decision-submit" disabled={disabled} onClick={() => send({ aggression, running })}>Play with this intent</button>
+    </div>
+  </section>;
+}

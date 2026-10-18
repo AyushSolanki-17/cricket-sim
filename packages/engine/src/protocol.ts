@@ -6,6 +6,7 @@ export type MatchMethod = keyof MatchApi;
 
 export type Request =
   | { id: number; op: "init"; wasm?: string }
+  | { id: number; op: "catalog" }
   | { id: number; op: "create"; config: unknown }
   | { id: number; op: "load"; saved: unknown }
   | { id: number; op: "call"; session: number; method: MatchMethod; args: unknown[] }

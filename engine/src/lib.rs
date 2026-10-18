@@ -25,6 +25,7 @@ pub mod session;
 pub mod sim;
 pub mod tactics;
 pub mod timeline;
+pub mod tracking;
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Bumped whenever simulation behaviour changes; recorded in every replay.

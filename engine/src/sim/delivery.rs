@@ -13,14 +13,15 @@ use crate::ball::BallCondition;
 use crate::ballistics::{simulate_delivery, simulate_hit, Atmosphere, DeliveryPath, HitPath, PathSample, Surface};
 use crate::batting::contact::{resolve as resolve_contact, ContactInput, ContactKind};
 use crate::batting::decision::{decide, BattingIntent, DecisionInput, FielderSpot};
-use crate::delivery::DeliveryIntent;
+use crate::delivery::{line, DeliveryIntent, LengthBand};
 use crate::fielding::FieldSetting;
 use crate::timeline::{MoveAction, Timeline, Trace};
+use crate::tracking::{self, stumps_verdict, DeliveryPreview, DeliveryTracking, Interceptor, PlanWarning, StumpsVerdict};
 use crate::batting::knowledge::ShotKnowledge;
 use crate::batting::perception::{perceive, PerceptionInput};
 use crate::batting::{spec, Footwork, Shot};
 use crate::content::Team;
-use crate::delivery::execution::{bounce_ball, execute, ExecutionInput, Rhythm};
+use crate::delivery::execution::{bounce_ball, execute, plan, ExecutionInput, Release, Rhythm};
 use crate::environment::Weather;
 use crate::events::*;
 use crate::fielding::{catch_probability, direct_hit_probability, find_interception, pickup_probability, spill_velocity, throw_time, time_to_cover, Fielder, InterceptKind};
@@ -74,6 +75,7 @@ pub struct Wear {
 pub struct DeliveryOutcome {
     pub record: DeliveryRecord,
     pub timeline: Timeline,
+    pub tracking: DeliveryTracking,
     pub run_out_end: Option<RunEnd>,
     pub wear: Wear,
 }
@@ -264,7 +266,107 @@ fn played_on(hit: &HitPath) -> bool {
 }
 
 fn hits_stumps(path: &DeliveryPath) -> bool {
-    path.at_x(0.0).is_some_and(|s| s.pos.y.abs() <= WICKET_HALF_WIDTH + BALL_RADIUS && s.pos.z <= BAIL_TOP + 0.5 * BALL_RADIUS)
+    path.at_x(0.0).is_some_and(|s| stumps_verdict(&s) != StumpsVerdict::Missing)
+}
+
+/// Legality facts that follow from the ball's flight alone.
+struct FlightFacts {
+    beamer: bool,
+    short_pitched: bool,
+    above_head: bool,
+    wide_line: Option<WideReason>,
+}
+
+fn flight_facts(path: &DeliveryPath, hand: Handedness, height: f64, rules: &Ruleset) -> FlightFacts {
+    let h = height;
+    let at_crease = path.at_x(POPPING_CREASE);
+    let pitched_before_crease = path.first_bounce().is_some_and(|b| b.pos.x >= POPPING_CREASE);
+    let crease_z = at_crease.map(|s| s.pos.z).unwrap_or(0.0);
+    let crease_off = at_crease.map(|s| y_to_off(s.pos.y, hand)).unwrap_or(0.0);
+    FlightFacts {
+        beamer: !pitched_before_crease && crease_z > 0.53 * h,
+        short_pitched: pitched_before_crease && crease_z > 0.80 * h,
+        above_head: pitched_before_crease && crease_z > h + 0.05,
+        wide_line: if crease_off > rules.off_side_wide_line {
+            Some(WideReason::OffSide)
+        } else if crease_off < -(WICKET_HALF_WIDTH + BALL_RADIUS + 0.02) {
+            Some(WideReason::DownLeg)
+        } else {
+            None
+        },
+    }
+}
+
+/// A release flown as the bowler aimed it, over the pitch they expect.
+fn fly_intended(r: &Release, inp: &ExecutionInput) -> DeliveryPath {
+    simulate_delivery(r.pos, r.planned.vel, r.planned_aero(inp.ball, inp.atm.cloud), inp.atm, bounce_ball(inp.ball), &mut Surface::Expected(inp.expected_surface), -0.5, 0.002)
+}
+
+/// Everything needed to preview a planned delivery.
+pub struct PlanInput<'a> {
+    pub rules: &'a Ruleset,
+    pub bowler: &'a Player,
+    pub striker: &'a Player,
+    pub intent: &'a DeliveryIntent,
+    pub pitch: &'a PitchSurface,
+    pub weather: &'a Weather,
+    pub ball: &'a BallCondition,
+    pub striker_end: End,
+    pub fatigue: f64,
+    pub bouncers_left: u32,
+}
+
+/// What a planned delivery does if bowled exactly as meant, on the pitch the
+/// bowler expects. Pure: no random draws, no state.
+pub fn preview_delivery(p: &PlanInput) -> DeliveryPreview {
+    let prof = p.bowler.bowling.as_ref().expect("previewed bowler can bowl");
+    let hand = p.striker.bats;
+    let atm = Atmosphere { rho: p.weather.air_density(), wind: p.weather.wind_world(p.striker_end), cloud: p.weather.cloud_cover };
+    let inp = ExecutionInput {
+        profile: prof,
+        temperament: p.bowler.mental.temperament,
+        intent: p.intent,
+        batter_hand: hand,
+        ball: p.ball,
+        atm: &atm,
+        expected_surface: p.pitch.nominal_props(),
+        fatigue: p.fatigue,
+        pressure: 0.0,
+        rhythm: Rhythm::default(),
+    };
+    let release = plan(&inp);
+    let path = fly_intended(&release, &inp);
+    let track = tracking::track(&path, release.pos, release.vel, hand, None);
+    let ff = flight_facts(&path, hand, p.striker.physical.height_m, p.rules);
+    let back_foot_margin = RETURN_CREASE_HALF - release.back_foot_lateral.abs();
+    let mut warnings = Vec::new();
+    if ff.wide_line.is_some() {
+        warnings.push(PlanWarning::Wide);
+    }
+    if ff.above_head {
+        warnings.push(PlanWarning::AboveHead);
+    }
+    if ff.beamer {
+        warnings.push(PlanWarning::Beamer);
+    }
+    if ff.short_pitched {
+        warnings.push(if p.bouncers_left == 0 { PlanWarning::BouncerLimit } else { PlanWarning::UsesBouncer });
+    }
+    if release.back_foot_no_ball {
+        warnings.push(PlanWarning::BackFootNoBall);
+    } else if back_foot_margin < 0.08 {
+        warnings.push(PlanWarning::BackFootRisk);
+    }
+    if track.pitched.is_none() {
+        warnings.push(PlanWarning::FullToss);
+    }
+    DeliveryPreview {
+        length: track.pitched.map(|b| LengthBand::classify(b.x, prof.style.is_spin())),
+        line: line::describe(track.stumps.map(|s| s.off).unwrap_or(p.intent.line_m)).to_string(),
+        back_foot_margin,
+        warnings,
+        track,
+    }
 }
 
 /// Where the batter's legs and body are for this shot, and whether the ball hits them.
@@ -304,9 +406,9 @@ fn lbw(path: &DeliveryPath, impact: &PathSample, hand: Handedness, shot_attempte
     if off < -edge || (off > edge && shot_attempted) {
         return false;
     }
-    match path.at_x(0.0) {
-        Some(s) if s.pos.y.abs() <= WICKET_HALF_WIDTH && s.pos.z <= STUMP_HEIGHT => true,
-        Some(_) if hits_stumps(path) => rng.chance(0.5),
+    match path.at_x(0.0).map(|s| stumps_verdict(&s)) {
+        Some(StumpsVerdict::Hitting) => true,
+        Some(StumpsVerdict::Clipping) => rng.chance(0.5),
         _ => false,
     }
 }
@@ -333,21 +435,19 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
 
     // 2. Execution and true flight.
     let bowler_pressure = 0.25 + if sit.phase == Phase::Death { 0.35 } else { 0.0 };
-    let release = execute(
-        &ExecutionInput {
-            profile: prof,
-            temperament: bowler.mental.temperament,
-            intent,
-            batter_hand: hand,
-            ball: ctx.ball,
-            atm: &atm,
-            expected_surface: nominal,
-            fatigue: ctx.fatigue,
-            pressure: bowler_pressure,
-            rhythm: ctx.rhythm,
-        },
-        &mut key(Stream::Execution, 0),
-    );
+    let exec = ExecutionInput {
+        profile: prof,
+        temperament: bowler.mental.temperament,
+        intent,
+        batter_hand: hand,
+        ball: ctx.ball,
+        atm: &atm,
+        expected_surface: nominal,
+        fatigue: ctx.fatigue,
+        pressure: bowler_pressure,
+        rhythm: ctx.rhythm,
+    };
+    let release = execute(&exec, &mut key(Stream::Execution, 0));
     let mut prng = key(Stream::Pitch, 0);
     let aero = release.aero(ctx.ball, atm.cloud);
     let path = simulate_delivery(release.pos, release.vel, aero, &atm, bounce_ball(ctx.ball), &mut Surface::Actual { pitch: ctx.pitch, end: ctx.striker_end, rng: &mut prng }, -22.0, 0.001);
@@ -380,23 +480,14 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
 
     // 4. Legality geometry.
     let h = striker.physical.height_m;
-    let at_crease = path.at_x(POPPING_CREASE);
-    let pitched_before_crease = path.first_bounce().is_some_and(|b| b.pos.x >= POPPING_CREASE);
-    let crease_z = at_crease.map(|s| s.pos.z).unwrap_or(0.0);
-    let crease_off = at_crease.map(|s| y_to_off(s.pos.y, hand)).unwrap_or(0.0);
+    let ff = flight_facts(&path, hand, h, rules);
     let mut facts = DeliveryFacts {
         front_foot_no_ball: release.front_foot_no_ball,
         back_foot_no_ball: release.back_foot_no_ball,
-        beamer: !pitched_before_crease && crease_z > 0.53 * h,
-        short_pitched: pitched_before_crease && crease_z > 0.80 * h,
-        above_head: pitched_before_crease && crease_z > h + 0.05,
-        wide_line: if crease_off > rules.off_side_wide_line {
-            Some(WideReason::OffSide)
-        } else if crease_off < -(WICKET_HALF_WIDTH + BALL_RADIUS + 0.02) {
-            Some(WideReason::DownLeg)
-        } else {
-            None
-        },
+        beamer: ff.beamer,
+        short_pitched: ff.short_pitched,
+        above_head: ff.above_head,
+        wide_line: ff.wide_line,
         bat_contact: contact.kind.touched_bat(),
         shot_attempted,
         ..Default::default()
@@ -424,8 +515,10 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     let mut runs_possible = true;
     let t_contact = contact.ball_at_plane.map(|s| s.t).unwrap_or_else(|| path.last().t);
     let mut striker_delay = if spec(decision.shot).attacking { 0.55 } else { 0.3 };
+    let mut stopped = None;
 
     if let Some(exit) = contact.exit {
+        stopped = Some((PathSample { t: exit.t, pos: exit.pos, vel: exit.vel }, Interceptor::Bat));
         delivery_keys(&mut trace, exit.t);
         trace.contact(exit.t, exit.pos, contact.kind);
         let hit = simulate_hit(exit.pos, exit.vel, exit.t, &atm, &ctx.ground.outfield, gv, 0.01);
@@ -456,7 +549,8 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         if let Some(c) = contact.ball_at_plane.filter(|_| contact.kind == ContactKind::Miss) {
             trace.contact(c.t, c.pos, ContactKind::Miss);
         }
-        if let Some((impact, _pad)) = body {
+        if let Some((impact, pad)) = body {
+            stopped = Some((impact, if pad { Interceptor::Pad } else { Interceptor::Body }));
             delivery_keys(&mut trace, impact.t);
             facts.hit_person = true;
             if lbw(&path, &impact, hand, shot_attempted, &mut frng) {
@@ -578,19 +672,8 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
 
     // 8. Record.
     let bounce = path.first_bounce().filter(|b| b.pos.x > -0.5);
-    let start_dir = release.vel.xy();
-    let air = bounce.map(|b| {
-        let proj = release.pos.y + start_dir.y / start_dir.x * (b.pos.x - release.pos.x);
-        y_to_off(b.pos.y - proj, hand)
-    });
+    let (air, pitch_move) = tracking::movement(&path, release.pos, release.vel, hand);
     let at_stumps = path.at_x(0.0);
-    let pitch_move = match (bounce, at_stumps) {
-        (Some(b), Some(s)) if b.pos.x > 0.0 => {
-            let proj = b.pos.y + b.vel_in.y / b.vel_in.x * (0.0 - b.pos.x);
-            y_to_off(s.pos.y - proj, hand)
-        }
-        _ => 0.0,
-    };
     let rec = DeliveryRecord {
         innings: ctx.innings_index,
         seq: ctx.seq,
@@ -650,5 +733,9 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         score_after: (0, 0, 0),
     };
     let impacts = path.bounces.iter().filter(|b| b.pos.x > -1.0 && b.pos.x < PITCH_LENGTH).map(|b| (b.pos.xy(), -b.vel_in.z)).collect();
-    DeliveryOutcome { record: rec, timeline: trace.finish(), run_out_end, wear: Wear { pitch_impacts: impacts, footmark_side: release.pos.y, outfield_contacts: st.contacts } }
+    let tracking = DeliveryTracking {
+        actual: tracking::track(&path, release.pos, release.vel, hand, stopped),
+        intended: tracking::track(&fly_intended(&release, &exec), release.pos, release.planned.vel, hand, None),
+    };
+    DeliveryOutcome { record: rec, timeline: trace.finish(), tracking, run_out_end, wear: Wear { pitch_impacts: impacts, footmark_side: release.pos.y, outfield_contacts: st.contacts } }
 }

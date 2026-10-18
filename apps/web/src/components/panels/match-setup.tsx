@@ -1,0 +1,196 @@
+"use client";
+
+import { useState } from "react";
+import { useGame } from "@/components/game-provider";
+import { Squad } from "./squad";
+import { createConfig, randomSeed } from "@/game/config";
+import type { Setup } from "@/game/config";
+import { errorText } from "@/game/format";
+
+export function MatchSetup() {
+  const { runtime, start, savedMatch, resume } = useGame();
+  const [setup, setSetup] = useState<Setup>(() => ({
+    team: runtime.catalog.teams[0]!.short,
+    opponent: runtime.catalog.teams[1]!.short,
+    controller: "human",
+    ground: runtime.catalog.grounds[0]!.name,
+    pitch: runtime.catalog.pitches[0]!.key,
+    seed: randomSeed(),
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const catalog = runtime.catalog;
+  const squad = runtime.squads.find((team) => team.short === setup.team);
+  const opposition = runtime.squads.find(
+    (team) => team.short === setup.opponent,
+  );
+  function update<K extends keyof Setup>(key: K, value: Setup[K]) {
+    setSetup((current) => ({ ...current, [key]: value }));
+    setError(null);
+  }
+
+  return (
+    <main id="main" className="page-shell">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">THE PAVILION / EXHIBITION MATCH</p>
+          <h1>
+            Your match. <em>Your call.</em>
+          </h1>
+          <p>
+            Choose your side. Read the conditions. Take the captain’s armband.
+          </p>
+        </div>
+        <span className="format-badge">
+          T20<span>20 OVERS · 11 A SIDE</span>
+        </span>
+      </div>
+      <form
+        className="setup-panel"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            const id = await start(createConfig(catalog, setup));
+            window.history.pushState(null, "", `/match/${id}`);
+          } catch (cause) {
+            setError(errorText(cause));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <fieldset disabled={busy}>
+          <legend className="sr-only">Match settings</legend>
+          <div className="setup-grid">
+            <label>
+              Your team
+              <select
+                aria-label="Your team"
+                value={setup.team}
+                onChange={(event) => update("team", event.target.value)}
+              >
+                {catalog.teams.map((team) => (
+                  <option key={team.short} value={team.short}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="versus" aria-hidden="true">
+              VS
+            </span>
+            <label>
+              Opponent
+              <select
+                aria-label="Opponent"
+                value={setup.opponent}
+                onChange={(event) => update("opponent", event.target.value)}
+              >
+                {catalog.teams.map((team) => (
+                  <option key={team.short} value={team.short}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Your control
+              <select
+                aria-label="Your control"
+                value={setup.controller}
+                onChange={(event) =>
+                  update(
+                    "controller",
+                    event.target.value as Setup["controller"],
+                  )
+                }
+              >
+                <option value="human">Captain · Human</option>
+                <option value="ai">Watch · AI vs AI</option>
+              </select>
+            </label>
+            <label>
+              Ground
+              <select
+                aria-label="Ground"
+                value={setup.ground}
+                onChange={(event) => update("ground", event.target.value)}
+              >
+                {catalog.grounds.map((ground) => (
+                  <option key={ground.name}>{ground.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Pitch
+              <select
+                aria-label="Pitch"
+                value={setup.pitch}
+                onChange={(event) => update("pitch", event.target.value)}
+              >
+                {catalog.pitches.map((pitch) => (
+                  <option key={pitch.key} value={pitch.key}>
+                    {pitch.key[0]?.toUpperCase()}
+                    {pitch.key.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="seed-label">
+              Match seed
+              <span>
+                <input
+                  aria-label="Match seed"
+                  inputMode="numeric"
+                  value={setup.seed}
+                  onChange={(event) => update("seed", event.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Randomize seed"
+                  onClick={() => update("seed", randomSeed())}
+                >
+                  ↻
+                </button>
+              </span>
+            </label>
+          </div>
+          <div className="setup-bottom">
+            <p>
+              <span className="status-dot" /> Played entirely on your device.
+              <br />
+              <small>
+                Use the same seed and decisions to reproduce a match.
+              </small>
+            </p>
+            <button className="primary" type="submit">
+              {busy ? "Preparing match…" : "Walk out for the toss"}
+              <span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </fieldset>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+      {savedMatch && <section className="resume-card" aria-label="Saved match">
+        <div><p className="eyebrow">MATCH SAVED ON THIS DEVICE</p><strong>{savedMatch.saved.config.teams[0].name} vs {savedMatch.saved.config.teams[1].name}</strong><span>Saved {new Date(savedMatch.savedAt).toLocaleString()}</span></div>
+        <button className="primary" onClick={async () => { setBusy(true); setError(null); try { await resume(); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); } }}>Resume match ↗</button>
+      </section>}
+      <div className="section-heading">
+        <h2>The playing elevens</h2>
+        <span>Know your strengths before the first ball.</span>
+      </div>
+      <div className="squads">
+        {squad && <Squad team={squad} />}
+        {opposition && <Squad team={opposition} opponent />}
+      </div>
+    </main>
+  );
+}

@@ -4,7 +4,7 @@
  * same typed errors (`CommandRejected`, `SessionFailed`).
  */
 
-import type { FieldSetting, FieldSpot, MatchConfig, Perspective, SavedMatch, Command } from "./generated/index.js";
+import type { Catalog, DeliveryIntent, FieldSetting, FieldSpot, MatchConfig, Perspective, SavedMatch, Command } from "./generated/index.js";
 import { CommandRejected, SessionFailed, type MatchApi } from "./index.js";
 import type { MatchMethod, Request, Response, WireError } from "./protocol.js";
 
@@ -63,6 +63,11 @@ export class EngineWorker {
     return new WorkerMatchClient(this, (await this.request({ op: "create", config })) as number);
   }
 
+  /** Read bundled content without loading WebAssembly on the main thread. */
+  async catalog(): Promise<Catalog> {
+    return (await this.request({ op: "catalog" })) as Catalog;
+  }
+
   async load(saved: SavedMatch): Promise<WorkerMatchClient> {
     return new WorkerMatchClient(this, (await this.request({ op: "load", saved })) as number);
   }
@@ -97,8 +102,14 @@ export class WorkerMatchClient implements AsyncMatchApi {
   view(perspective?: Perspective) {
     return this.call("view", perspective);
   }
+  previewDelivery(team: number, intent: DeliveryIntent) {
+    return this.call("previewDelivery", team, intent);
+  }
   previewField(field: FieldSetting) {
     return this.call("previewField", field);
+  }
+  autoField() {
+    return this.call("autoField");
   }
   fieldSpot(x: number, y: number) {
     return this.call("fieldSpot", x, y);

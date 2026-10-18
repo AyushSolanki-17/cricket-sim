@@ -1,0 +1,487 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import type { BowlingMenu, Command, Decision, DeliveryEvent, DeliveryPreview, FieldPreview, FieldSetting, Handedness, LengthBand, LineBand, MatchView, PlanWarning, TrackPoint, Vec2 } from "@cricket-sim/engine";
+import type { MatchController } from "@/engine/controller";
+import { LENGTH_NUDGE, LINE_NUDGE, defaultPlan, intentFromPlan, lengthMetres, lineMetres, planFromIntent, quickPlans, type BowlingPlan } from "@/game/bowling-plan";
+import { deliveryKind } from "@/game/delivery-label";
+import { errorText } from "@/game/format";
+import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
+import { PitchSurface, TrackDrawing, TrackOverlay, ViewSwitch, type TrackView } from "@/components/tracking/ball-tracking";
+import type { GroundCamera } from "@/components/ground/draw-ground";
+import { FieldOverlay } from "@/components/ground/field-overlay";
+import { fieldPeople } from "@/components/ground/ground-view";
+
+type BowlDecision = Extract<Decision, { type: "bowl" }>;
+
+const WARNINGS: Record<PlanWarning, string> = {
+  wide: "Wide: outside the guideline",
+  above_head: "Wide: over the batter's head",
+  beamer: "No-ball: full toss above the waist",
+  uses_bouncer: "Uses one of this over's bouncers",
+  bouncer_limit: "No-ball: no bouncers left this over",
+  back_foot_no_ball: "No-ball: back foot outside the return crease",
+  back_foot_risk: "Back foot close to the return crease",
+  full_toss: "Arrives as a full toss",
+};
+
+function Segmented<T extends string | number>({ label, short, options, value, onChange, disabled }: { label: string; short?: string; options: Array<{ value: T; label: string; hint?: string }>; value: T; onChange(value: T): void; disabled?: boolean }) {
+  return (
+    <fieldset className="plan-field" disabled={disabled}>
+      <legend>{short ?? label}</legend>
+      <div className="segmented" role="radiogroup" aria-label={label}>
+        {options.map((option) => (
+          <button key={String(option.value)} type="button" role="radio" aria-checked={option.value === value} onClick={() => onChange(option.value)} title={option.hint}>
+            {option.label}
+            {option.hint && <small>{option.hint}</small>}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Arrow keys move through a radiogroup drawn in SVG. */
+function radioKeys<T>(items: T[], current: T, select: (item: T) => void, forward: string, backward: string) {
+  return (event: React.KeyboardEvent) => {
+    const index = items.indexOf(current);
+    const next = event.key === forward ? items[index + 1] : event.key === backward ? items[index - 1] : undefined;
+    if (event.key !== forward && event.key !== backward) return;
+    event.preventDefault();
+    if (next !== undefined) select(next);
+  };
+}
+
+type History = { point: TrackPoint; kind: ReturnType<typeof deliveryKind>; current: boolean; label: string };
+
+function HistoryMark({ at, mark }: { at: Point; mark: History }) {
+  const [x, y] = at;
+  const className = `history-mark history-${mark.kind}${mark.current ? " history-current" : ""}`;
+  return (
+    <g className={className}>
+      <title>{mark.label}</title>
+      {mark.kind === "wicket" ? (
+        <path d={`M ${x - 3} ${y - 3} L ${x + 3} ${y + 3} M ${x + 3} ${y - 3} L ${x - 3} ${y + 3}`} />
+      ) : mark.kind === "boundary" ? (
+        <rect x={x - 2.6} y={y - 2.6} width={5.2} height={5.2} />
+      ) : (
+        <circle cx={x} cy={y} r={2.6} />
+      )}
+    </g>
+  );
+}
+
+function LengthPicker({ menu, hand, plan, preview, history, onPick, disabled }: { menu: BowlingMenu; hand: Handedness; plan: BowlingPlan; preview: DeliveryPreview | null; history: History[]; onPick(band: LengthBand): void; disabled: boolean }) {
+  const [width, height] = [170, 340];
+  const project = pitchProjector(hand, width, height);
+  const values = menu.lengths.map((choice) => choice.length_m);
+  const last = values.at(-1) ?? 12;
+  const bands = zones(menu.lengths, (choice) => choice.length_m, 0, last + (last - (values.at(-2) ?? last - 2)));
+  const order = bands.map((zone) => zone.item.band);
+  const [left] = project(0, PITCH_HALF_WIDTH);
+  const [right] = project(0, -PITCH_HALF_WIDTH);
+  return (
+    <div className="picker">
+      <span className="picker-title">Length</span>
+      <svg className="length-picker" viewBox={`0 0 ${width} ${height}`} role="radiogroup" aria-label="Length: where the ball pitches" aria-disabled={disabled}>
+        <PitchSurface project={project} width={width} height={height} />
+        {bands.map((zone) => {
+          const selected = zone.item.band === plan.length;
+          const [, top] = project(zone.from, 0);
+          const [, bottom] = project(zone.to, 0);
+          const select = () => !disabled && onPick(zone.item.band);
+          return (
+            <g
+              key={zone.item.band}
+              role="radio"
+              aria-checked={selected}
+              aria-label={`${zone.item.label}, ${zone.item.length_m} metres from the stumps`}
+              tabIndex={selected ? 0 : -1}
+              className={`zone${selected ? " zone-selected" : ""}`}
+              onClick={select}
+              onKeyDown={radioKeys(order, plan.length, (band) => !disabled && onPick(band), "ArrowDown", "ArrowUp")}
+            >
+              <rect x={Math.min(left, right)} y={top} width={Math.abs(right - left)} height={bottom - top} />
+              <text x={Math.min(left, right) + 4} y={(top + bottom) / 2 + 3}>{zone.item.label}</text>
+            </g>
+          );
+        })}
+        {history.map((mark, index) => <HistoryMark key={index} at={project(mark.point.x, mark.point.off)} mark={mark} />)}
+        {preview && <TrackOverlay layer={{ track: preview.track, kind: "plan" }} project={(p) => project(p.x, p.off)} animate={false} />}
+      </svg>
+      <span className="picker-caption">{lengthMetres(menu, plan).toFixed(2)} m from the stumps</span>
+    </div>
+  );
+}
+
+const SHORT_LINES: Record<LineBand, string> = {
+  WideOutsideOff: "wide",
+  OutsideOff: "outside off",
+  FourthStump: "4th",
+  OffStump: "off",
+  Middle: "middle",
+  LegStump: "leg",
+  Pads: "pads",
+};
+
+function LinePicker({ menu, hand, plan, preview, history, onPick, disabled }: { menu: BowlingMenu; hand: Handedness; plan: BowlingPlan; preview: DeliveryPreview | null; history: History[]; onPick(band: LineBand): void; disabled: boolean }) {
+  const [width, height] = [230, 200];
+  const [offMin, offMax, zMax] = [-0.45, 1, 1.2];
+  const project = stumpsProjector(hand, width, height, offMin, offMax, zMax);
+  const bands = zones(menu.lines, (choice) => choice.line_m, offMin, offMax);
+  const order = [...bands].reverse().map((zone) => zone.item.band);
+  const keys = offSign(hand) < 0 ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+  const [, ground] = project(0, 0);
+  const [, top] = project(0, zMax);
+  const crossing = preview?.track.stumps;
+  return (
+    <div className="picker">
+      <span className="picker-title">Line at the stumps</span>
+      <svg className="line-picker" viewBox={`0 0 ${width} ${height}`} role="radiogroup" aria-label="Line: where the ball passes the stumps" aria-disabled={disabled}>
+        <rect className="sky" x={0} y={0} width={width} height={height} />
+        <rect className="pitch-surface" x={0} y={ground} width={width} height={height - ground} />
+        {bands.map((zone) => {
+          const selected = zone.item.band === plan.line;
+          const [a] = project(zone.from, 0);
+          const [b] = project(zone.to, 0);
+          const select = () => !disabled && onPick(zone.item.band);
+          return (
+            <g
+              key={zone.item.band}
+              role="radio"
+              aria-checked={selected}
+              aria-label={`${zone.item.label}, ${Math.round(Math.abs(zone.item.line_m) * 100)} centimetres ${zone.item.line_m >= 0 ? "off" : "leg"} side of middle stump`}
+              tabIndex={selected ? 0 : -1}
+              className={`zone${selected ? " zone-selected" : ""}`}
+              onClick={select}
+              onKeyDown={radioKeys(order, plan.line, (band) => !disabled && onPick(band), keys[0]!, keys[1]!)}
+            >
+              <rect x={Math.min(a, b)} y={top} width={Math.abs(b - a)} height={ground - top} />
+              <text x={(a + b) / 2 + 3} y={top + 6} textAnchor="end" transform={`rotate(-90 ${(a + b) / 2 + 3} ${top + 6})`}>{SHORT_LINES[zone.item.band]}</text>
+            </g>
+          );
+        })}
+        {[-STUMP_HALF_WIDTH, 0, STUMP_HALF_WIDTH].map((off) => {
+          const [x, y] = project(off, STUMP_HEIGHT);
+          return <rect key={off} className="stump" x={x - 2} y={y} width={4} height={ground - y} />;
+        })}
+        <text className="axis-label" x={project(0.75, 0)[0]} y={height - 2} textAnchor="middle">off side</text>
+        <text className="axis-label" x={project(-0.32, 0)[0]} y={height - 2} textAnchor="middle">leg</text>
+        {history.filter((mark) => mark.point.z <= zMax).map((mark, index) => <HistoryMark key={index} at={project(mark.point.off, mark.point.z)} mark={mark} />)}
+        {crossing && (
+          <circle className="plan-crossing" cx={project(crossing.off, Math.min(zMax, crossing.z))[0]} cy={project(crossing.off, Math.min(zMax, crossing.z))[1]} r={5}>
+            <title>Planned: {verdictText[crossing.verdict]}</title>
+          </circle>
+        )}
+      </svg>
+      <span className="picker-caption">{(() => { const m = lineMetres(menu, plan); return `${Math.round(Math.abs(m) * 100)} cm ${m >= 0 ? "off" : "leg"} side of middle`; })()}</span>
+    </div>
+  );
+}
+
+function initialPlan(menu: BowlingMenu, decision: BowlDecision): BowlingPlan {
+  const previous = decision.previous?.delivery;
+  if (previous?.type === "plan") return planFromIntent(menu, previous.intent);
+  const suggested = decision.recommended.delivery;
+  if (suggested.type === "plan") return planFromIntent(menu, suggested.intent);
+  return defaultPlan(menu);
+}
+
+function playerOf(view: MatchView, id: number) {
+  for (const team of view.teams) {
+    const player = team.players.find((candidate) => candidate.id === id);
+    if (player) return player;
+  }
+  return null;
+}
+
+/** Where the captain's field is drawn and edited, and the fields they have saved. */
+export type FieldDesk = {
+  /** The ground's field layer, where this plan's field is drawn. */
+  slot: HTMLElement | null;
+  camera: GroundCamera | null;
+  /** Saved fields for this bowler, batter and end, best first. */
+  saved: FieldSetting[];
+  save(field: FieldSetting): void;
+};
+
+export type PlanTab = "delivery" | "field" | "aim";
+const PLAN_TABS: Array<[PlanTab, string]> = [
+  ["delivery", "Delivery"],
+  ["field", "Field"],
+  ["aim", "Length & line"],
+];
+
+type FieldSource = "saved" | "ai" | "preset" | "custom";
+type FieldChoice = { field: FieldSetting; source: FieldSource };
+
+function customName(name: string): string {
+  return `${name.split(" · custom")[0]} · custom`;
+}
+
+export function BowlingPanel({ decision, disabled, submit, controller, view, events, auto, fieldDesk, tab, onTab }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; auto: React.ReactNode; fieldDesk: FieldDesk; tab: PlanTab; onTab(tab: PlanTab): void }) {
+  const { options } = decision;
+  const menu = options.menu;
+  const spin = menu.flights.length > 0;
+  const hand = decision.striker_hand;
+  const [plan, setPlan] = useState<BowlingPlan>(() => initialPlan(menu, decision));
+  const [previewView, setPreviewView] = useState<TrackView>("behind");
+  const intent = useMemo(() => intentFromPlan(menu, plan), [menu, plan]);
+  const [preview, setPreview] = useState<DeliveryPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const quick = useMemo(() => quickPlans(menu, plan), [menu, plan]);
+  const players = useMemo(() => new Map(view.teams.flatMap((team) => team.players.map((player) => [player.id, player] as const))), [view.teams]);
+
+  // The field: the captain's saved field for this bowler, batter and end if it
+  // is legal now, else the AI's suggestion, else the first legal preset.
+  const aiField = decision.recommended.field.type === "set" ? decision.recommended.field.field : undefined;
+  const { saved } = fieldDesk;
+  const candidates = useMemo<FieldChoice[]>(
+    () => [
+      ...saved.map((field) => ({ field, source: "saved" as const })),
+      ...(aiField ? [{ field: aiField, source: "ai" as const }] : []),
+      ...options.presets.map((field) => ({ field, source: "preset" as const })),
+    ],
+    [saved, aiField, options.presets],
+  );
+  const [choice, setChoice] = useState<FieldChoice | undefined>(candidates[0]);
+  const [fieldPreview, setFieldPreview] = useState<{ field: FieldSetting; preview: FieldPreview | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      for (const candidate of candidates) {
+        const resolved = await controller.previewField(candidate.field);
+        if (!live) return;
+        if (resolved?.legal) {
+          // Only replace the opening choice; never a field the captain picked.
+          setChoice((current) => (current?.field === candidates[0]?.field ? candidate : current));
+          return;
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [controller, candidates]);
+  const field = choice?.field;
+  useEffect(() => {
+    if (!field) return;
+    let live = true;
+    void controller.previewField(field).then((resolved) => live && setFieldPreview({ field, preview: resolved }));
+    return () => {
+      live = false;
+    };
+  }, [controller, field]);
+  const fieldResolved = fieldPreview && fieldPreview.field === field ? fieldPreview.preview : null;
+  const fieldLegal = fieldResolved ? fieldResolved.legal : null;
+
+  useEffect(() => {
+    let live = true;
+    controller.previewDelivery(decision.team, intent).then(
+      (value) => {
+        if (!live) return;
+        setPreview(value);
+        setPreviewError(null);
+      },
+      (error: unknown) => live && setPreviewError(errorText(error)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [controller, decision.team, intent]);
+
+  const history = useMemo(() => {
+    const pitched: History[] = [];
+    const stumps: History[] = [];
+    for (const event of events) {
+      const { record, tracking } = event;
+      if (record.bowler !== decision.bowler) continue;
+      const current = record.striker === decision.striker;
+      const base = { kind: deliveryKind(record), current, label: `${record.over + 1}.${record.ball}: ${record.intent.label}` };
+      if (tracking.actual.pitched) pitched.push({ ...base, point: tracking.actual.pitched });
+      if (tracking.actual.stumps) stumps.push({ ...base, point: { t: 0, x: 0, off: tracking.actual.stumps.off, z: tracking.actual.stumps.z } });
+    }
+    return { pitched, stumps, count: pitched.filter((mark) => mark.current).length };
+  }, [events, decision.bowler, decision.striker]);
+
+  const update = (patch: Partial<BowlingPlan>) => setPlan((current) => ({ ...current, ...patch }));
+  const bowler = playerOf(view, decision.bowler);
+  const striker = playerOf(view, decision.striker);
+  function send() {
+    if (choice && choice.source !== "ai") fieldDesk.save(choice.field);
+    submit({ type: "bowl", team: decision.team, orders: { field: field ? { type: "set", field } : { type: "auto" }, delivery: { type: "plan", intent } } });
+  }
+  function quickKeys(event: React.KeyboardEvent) {
+    const target = event.target as HTMLElement;
+    if (target.closest("input, select, textarea, [role=button]") || event.altKey || event.ctrlKey || event.metaKey) return;
+    const item = quick[Number(event.key) - 1];
+    if (!item) return;
+    event.preventDefault();
+    setPlan(item.plan);
+  }
+  async function moveFielder(index: number, ground: Vec2) {
+    const spot = await controller.fieldSpot(ground.x, ground.y);
+    if (!spot) return;
+    setChoice((current) => current && {
+      source: "custom",
+      field: { ...current.field, name: customName(current.field.name), fielders: current.field.fielders.map((placement, i) => (i === index ? { ...placement, angle: spot.angle, dist: spot.dist } : placement)) },
+    });
+  }
+  function pickField(value: string) {
+    if (value === "ai" && aiField) setChoice({ field: aiField, source: "ai" });
+    const preset = value.startsWith("preset:") ? options.presets[Number(value.slice(7))] : undefined;
+    if (preset) setChoice({ field: preset, source: "preset" });
+  }
+  const fieldValue = !choice ? "" : choice.source === "ai" ? "ai" : choice.source === "preset" ? `preset:${options.presets.indexOf(choice.field)}` : "mine";
+  const stumps = preview?.track.stumps;
+  const fine = (label: string, patch: Partial<BowlingPlan>) => (
+    <button type="button" disabled={disabled} onClick={() => update(patch)}>{label}</button>
+  );
+
+  const savedInUse = choice?.source === "saved";
+  return (
+    <section className="decision-panel bowling-panel" aria-label="Bowling plan" onKeyDown={quickKeys}>
+      <div className="plan-heading">
+        <h2>Plan the ball</h2>
+        <p>
+          {bowler?.name ?? "Bowler"} to {striker?.name ?? "the striker"} ({hand === "Right" ? "RHB" : "LHB"})
+        </p>
+        <span className="badge">{options.bouncers_left} bouncer{options.bouncers_left === 1 ? "" : "s"} left</span>
+        {options.free_hit && <span className="badge badge-alert">Free hit</span>}
+      </div>
+
+      <div className="tabs plan-tabs" role="tablist" aria-label="Plan">
+        {PLAN_TABS.map(([key, name]) => (
+          <button key={key} type="button" role="tab" id={`plan-tab-${key}`} aria-controls={`plan-${key}`} aria-selected={tab === key} onClick={() => onTab(key)}>
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {tab === "delivery" && (
+        <div role="tabpanel" id="plan-delivery" aria-labelledby="plan-tab-delivery" className="plan-tab plan-delivery">
+          <div className="quick-plans" aria-label="Quick plans">
+            {quick.map((item, index) => (
+              <button key={item.key} type="button" title={item.label} disabled={disabled} onClick={() => setPlan(item.plan)}>
+                <kbd>{index + 1}</kbd> <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="plan-options">
+            <Segmented
+              label="Delivery"
+              disabled={disabled}
+              value={plan.family}
+              onChange={(family) => update({ family })}
+              options={menu.families.map((choice) => ({ value: choice.family, label: choice.label, hint: choice.variation ? "variation" : undefined }))}
+            />
+            <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
+            <Segmented label="Effort" disabled={disabled} value={plan.effort} onChange={(effort) => update({ effort })} options={menu.efforts.map((choice) => ({ value: choice.value, label: choice.label }))} />
+            <Segmented label="On the crease" short="Crease" disabled={disabled} value={plan.crease} onChange={(crease) => update({ crease })} options={menu.creases.map((choice) => ({ value: choice.value, label: choice.label }))} />
+            {spin && <Segmented label="Flight" disabled={disabled} value={plan.flight} onChange={(flight) => update({ flight })} options={menu.flights.map((choice) => ({ value: choice.value, label: choice.label }))} />}
+          </div>
+        </div>
+      )}
+
+      {tab === "field" && (
+        <div role="tabpanel" id="plan-field" aria-labelledby="plan-tab-field" className="plan-tab plan-field-tab">
+          <label className="field-select">
+            <span>Field</span>
+            <select value={fieldValue} disabled={disabled} onChange={(event) => pickField(event.target.value)}>
+              {(choice?.source === "saved" || choice?.source === "custom") && <option value="mine">{choice.source === "saved" ? "Your saved field" : "Your field"}: {choice.field.name}</option>}
+              {aiField && <option value="ai">AI suggestion: {aiField.name}</option>}
+              {options.presets.map((item, index) => <option key={`${item.name}-${index}`} value={`preset:${index}`}>{item.name}</option>)}
+            </select>
+          </label>
+          {choice && (
+            <label className="keeper-toggle">
+              <input type="checkbox" disabled={disabled} checked={choice.field.keeper_up} onChange={(event) => setChoice({ source: "custom", field: { ...choice.field, keeper_up: event.target.checked, name: customName(choice.field.name) } })} /> Keeper up
+            </label>
+          )}
+          <p className={`field-status${fieldLegal === false ? " illegal" : ""}`} role="status">
+            {fieldResolved ? (fieldResolved.legal ? `Legal · ${fieldResolved.outside_circle} outside the circle (at most ${options.max_outside_circle}).` : fieldResolved.problem ?? "Illegal field") : "Checking the field…"}
+          </p>
+          <p className="plan-caption">Drag a fielder on the ground to move them, or focus one and use the arrow keys.</p>
+          <p className="plan-caption">
+            {savedInUse
+              ? `Your saved field for ${bowler?.name ?? "this bowler"} is back in place.`
+              : "Fields you change are saved for this bowler, batter and end, and come back when they meet again."}
+          </p>
+        </div>
+      )}
+
+      {tab === "aim" && (
+        <div role="tabpanel" id="plan-aim" aria-labelledby="plan-tab-aim" className="plan-tab plan-aim-tab">
+          <div className="plan-card plan-length">
+            <LengthPicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.pitched} disabled={disabled} onPick={(length) => update({ length, lengthNudge: 0 })} />
+            <div className="nudges" aria-label="Fine-tune length">
+              {fine("Fuller", { lengthNudge: plan.lengthNudge - LENGTH_NUDGE })}
+              {fine("Shorter", { lengthNudge: plan.lengthNudge + LENGTH_NUDGE })}
+            </div>
+          </div>
+          <div className="plan-card plan-line">
+            <LinePicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.stumps} disabled={disabled} onPick={(line) => update({ line, lineNudge: 0 })} />
+            <div className="nudges" aria-label="Fine-tune line">
+              {fine("Wider", { lineNudge: plan.lineNudge + LINE_NUDGE })}
+              {fine("Towards leg", { lineNudge: plan.lineNudge - LINE_NUDGE })}
+            </div>
+          </div>
+          <div className="plan-card plan-preview" aria-live="polite">
+            <div className="plan-preview-head">
+              <strong>Predicted path</strong>
+              <ViewSwitch value={previewView} onChange={setPreviewView} views={["behind", "side"]} />
+            </div>
+            {preview ? (
+              <>
+                <TrackDrawing key={previewView} hand={hand} view={previewView} animate={false} layers={[{ track: preview.track, kind: "plan" }]} label={`Planned path, ${previewView} view`} />
+                <p className="plan-readout">
+                  {Math.round(preview.track.speed_kmh)} km/h ·{" "}
+                  {preview.track.pitched ? `pitches ${preview.track.pitched.x.toFixed(1)} m (${preview.length ? menu.lengths.find((choice) => choice.band === preview.length)?.label : "full toss"})` : "full toss"} · {preview.line}
+                  {stumps ? ` · ${verdictText[stumps.verdict].toLowerCase()}` : ""}
+                  {Math.abs(preview.track.swing) >= 0.01 ? ` · ${spin ? "drifts" : "swings"} ${Math.round(Math.abs(preview.track.swing) * 100)} cm ${preview.track.swing > 0 ? "away" : "in"}` : ""}
+                  {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${spin ? "turns" : "seams"} ${Math.round(Math.abs(preview.track.deviation) * 100)} cm ${preview.track.deviation > 0 ? "away" : "in"}` : ""}
+                </p>
+                {preview.warnings.length > 0 && (
+                  <ul className="plan-warnings">
+                    {preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="plan-caption">{previewError ?? "Working out the path…"}</p>
+            )}
+          </div>
+          <p className="history-note">
+            {history.count ? `Marks: this bowler's ${history.count} earlier ball${history.count === 1 ? "" : "s"} to this batter (bold), to others (faint). ✕ wicket, ■ boundary.` : "Planned, not promised: the actual ball depends on the bowler's control, the pitch and the ball."}
+          </p>
+        </div>
+      )}
+
+      <div className="decision-actions plan-actions">
+        <p className="plan-summary" title={intent.label}>
+          <strong>{intent.label}</strong>
+          <span>{field ? field.name : "AI field"}{fieldLegal === false ? " · illegal" : ""}</span>
+        </p>
+        {auto}
+        {decision.previous && <button disabled={disabled} onClick={() => submit({ type: "bowl", team: decision.team, orders: decision.previous! })}>Same again</button>}
+        <button className="primary decision-submit" disabled={disabled || fieldLegal === false} onClick={send}>Bowl this plan</button>
+      </div>
+      {fieldDesk.slot && fieldDesk.camera && fieldResolved && createPortal(
+        <FieldOverlay
+          camera={fieldDesk.camera}
+          venue={view.venue}
+          positions={fieldResolved.positions}
+          players={players}
+          people={fieldPeople(view)}
+          strikerEnd={view.live?.striker_end ?? "B"}
+          keeperUp={choice?.field.keeper_up ?? false}
+          editable={!disabled}
+          onMove={(index, ground) => void moveFielder(index, ground)}
+          label="Your field for this ball: drag a fielder, or focus one and use the arrow keys, to move it"
+        />,
+        fieldDesk.slot,
+      )}
+    </section>
+  );
+}
