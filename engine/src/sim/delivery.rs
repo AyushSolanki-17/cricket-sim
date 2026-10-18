@@ -5,11 +5,17 @@
 //!
 //! Each stage draws from its own keyed random stream so the chain is
 //! reproducible and a change to one stage does not reshuffle the others.
+//!
+//! Decisions (field, delivery plan, batting intent) arrive as
+//! [`DeliveryOrders`]; whether a human or the AI made them is invisible here.
 
 use crate::ball::BallCondition;
 use crate::ballistics::{simulate_delivery, simulate_hit, Atmosphere, DeliveryPath, HitPath, PathSample, Surface};
 use crate::batting::contact::{resolve as resolve_contact, ContactInput, ContactKind};
 use crate::batting::decision::{decide, BattingIntent, DecisionInput, FielderSpot};
+use crate::delivery::DeliveryIntent;
+use crate::fielding::FieldSetting;
+use crate::timeline::{MoveAction, Timeline, Trace};
 use crate::batting::knowledge::ShotKnowledge;
 use crate::batting::perception::{perceive, PerceptionInput};
 use crate::batting::{spec, Footwork, Shot};
@@ -27,7 +33,7 @@ use crate::rng::{MatchSeed, Rng, Stream};
 use crate::rules::state::Innings;
 use crate::rules::{adjudicate, DeliveryFacts, DismissalFact, DismissalKind, Ruleset, WideReason};
 use crate::running::{self, BallReturn, RunContext, RunEnd};
-use crate::tactics::{batting_intent, choose_field, plan_delivery, Phase, Situation};
+use crate::tactics::{Phase, Situation};
 
 pub struct DeliveryContext<'a> {
     pub rules: &'a Ruleset,
@@ -45,8 +51,17 @@ pub struct DeliveryContext<'a> {
     pub rhythm: Rhythm,
     pub fatigue: f64,
     pub explore: bool,
-    /// The striker's scoring zones this innings, as observed by the fielding captain.
-    pub zones: crate::tactics::ScoringZones,
+    pub orders: &'a DeliveryOrders,
+}
+
+/// Everything decided before the ball is bowled.
+#[derive(Clone, Debug)]
+pub struct DeliveryOrders {
+    pub field: FieldSetting,
+    pub intent: DeliveryIntent,
+    pub batting: BattingIntent,
+    /// 0..1 appetite for risk between the wickets.
+    pub running: f64,
 }
 
 /// Physical side effects for the match to apply after the delivery.
@@ -58,6 +73,7 @@ pub struct Wear {
 
 pub struct DeliveryOutcome {
     pub record: DeliveryRecord,
+    pub timeline: Timeline,
     pub run_out_end: Option<RunEnd>,
     pub wear: Wear,
 }
@@ -75,18 +91,20 @@ struct FieldPlay {
 const KEEPER: usize = 9;
 const BOWLER: usize = 10;
 
-fn build_fielders<'a>(field: &[Vec2], names: &[String], team: &'a Team, keeper_pos: Vec2, bowler: &'a Player, bowler_pos: Vec2) -> Vec<Fielder<'a>> {
+fn build_fielders<'a>(field: &FieldSetting, positions: &[Vec2], team: &'a Team, keeper_pos: Vec2, bowler: &'a Player, bowler_pos: Vec2) -> Vec<Fielder<'a>> {
     let keeper = team.keeper();
-    let others: Vec<&Player> = team.players.iter().filter(|p| p.id != keeper.id && p.id != bowler.id).collect();
+    let assigned = |id: PlayerId| field.fielders.iter().any(|f| f.player == Some(id));
+    let mut pool = team.players.iter().filter(|p| p.id != keeper.id && p.id != bowler.id && !assigned(p.id));
     let mut fs: Vec<Fielder> = field
+        .fielders
         .iter()
-        .zip(names)
-        .zip(others)
-        .map(|((pos, name), p)| {
+        .zip(positions)
+        .map(|(place, pos)| {
+            let p = place.player.and_then(|id| team.players.iter().find(|p| p.id == id)).unwrap_or_else(|| pool.next().expect("nine fielders"));
             // Fielders in the ring walk in as the ball is bowled: closer and already moving.
             let walk_in = pos.len() > 12.0 && inside_inner_circle(*pos);
             let pos = if walk_in { *pos - pos.normalized() * 1.5 } else { *pos };
-            Fielder { id: p.id, label: name.clone(), pos, skills: &p.fielding, physical: &p.physical, is_keeper: false, delay: if walk_in { -0.1 } else { 0.0 } }
+            Fielder { id: p.id, label: place.name.clone(), pos, skills: &p.fielding, physical: &p.physical, is_keeper: false, delay: if walk_in { -0.1 } else { 0.0 } }
         })
         .collect();
     fs.push(Fielder { id: keeper.id, label: "wicketkeeper".into(), pos: keeper_pos, skills: &keeper.fielding, physical: &keeper.physical, is_keeper: true, delay: 0.0 });
@@ -115,7 +133,7 @@ fn ball_return(f: &Fielder, idx: usize, t_hold: f64, at: Vec2) -> BallReturn {
 }
 
 /// Chase the ball with the fielders until someone holds it or it reaches the rope.
-fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: &Atmosphere, rng: &mut Rng) -> FieldPlay {
+fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: &Atmosphere, rng: &mut Rng, trace: &mut Trace) -> FieldPlay {
     let mut play = FieldPlay { caught_by: None, hold: None, boundary: None, events: Vec::new(), contacts: path.ground_contacts, end: path.end().pos };
     let mut touched = false;
     for _ in 0..5 {
@@ -124,22 +142,28 @@ fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: 
         let rope_t = path.rope.map(|r| r.t);
         match ic {
             Some(ic) if rope_t.is_none_or(|rt| ic.t < rt) => {
+                trace.ball_path(path.samples.iter().map(|s| (s.t, s.pos)), ic.t, 0.03);
                 let f = &fielders[ic.fielder];
+                let (t0, t1) = (t_start + f.reaction().max(0.0), ic.t - ic.margin.max(0.0));
+                let mv = |trace: &mut Trace, action| trace.fielder_move(ic.fielder, t0, t1, ic.ball.xy(), action);
                 if ic.kind == InterceptKind::Catch && !touched {
                     let out = ic.ball.xy() + path.at_time(ic.t).vel.xy().normalized() * 1.5;
                     let near_rope = !gv.contains(out);
                     let p = catch_probability(&ic, f, near_rope);
                     if rng.chance(p) {
+                        mv(trace, MoveAction::Catch);
                         play.events.push(FieldingEvent { fielder: f.id, position: f.label.clone(), kind: FieldingEventKind::Caught, t: ic.t, difficulty: 1.0 - p });
                         play.caught_by = Some(ic.fielder);
                         play.hold = Some((ic.fielder, ic.t, ic.ball.xy()));
                         play.end = ic.ball;
                         return play;
                     }
+                    mv(trace, MoveAction::Drop);
                     play.events.push(FieldingEvent { fielder: f.id, position: f.label.clone(), kind: FieldingEventKind::Dropped, t: ic.t, difficulty: 1.0 - p });
                 } else {
                     let p = pickup_probability(&ic, f);
                     if rng.chance(p) {
+                        mv(trace, if ic.dive { MoveAction::Dive } else { MoveAction::Field });
                         let kind = if ic.dive { FieldingEventKind::DiveStop } else { FieldingEventKind::Fielded };
                         play.events.push(FieldingEvent { fielder: f.id, position: f.label.clone(), kind, t: ic.t, difficulty: 1.0 - p });
                         let gather = if ic.dive { 0.6 } else { 0.12 };
@@ -147,6 +171,7 @@ fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: 
                         play.end = ic.ball;
                         return play;
                     }
+                    mv(trace, MoveAction::Misfield);
                     play.events.push(FieldingEvent { fielder: f.id, position: f.label.clone(), kind: FieldingEventKind::Misfield, t: ic.t, difficulty: 1.0 - p });
                 }
                 // Dropped or fumbled: the ball squirts away from the fielder.
@@ -161,6 +186,7 @@ fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: 
             }
             _ => {
                 if let Some(r) = path.rope {
+                    trace.ball_path(path.samples.iter().map(|s| (s.t, s.pos)), r.t, 0.03);
                     let runs = if r.on_the_full && !touched { 6 } else { 4 };
                     play.boundary = Some((runs, r.t));
                     play.end = r.pos;
@@ -173,6 +199,8 @@ fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: 
                     .enumerate()
                     .map(|(i, f)| (i, end.t.max(path.samples[0].t + f.reaction() + time_to_cover(f.pos.dist(end.pos.xy()), f.physical.accel_ms2, f.physical.sprint_ms))))
                     .fold((0, f64::INFINITY), |a, b| if b.1 < a.1 { b } else { a });
+                trace.ball_path(path.samples.iter().map(|s| (s.t, s.pos)), end.t, 0.04);
+                trace.fielder_move(i, path.samples[0].t + fielders[i].reaction().max(0.0), t, end.pos.xy(), MoveAction::Field);
                 play.events.push(FieldingEvent { fielder: fielders[i].id, position: fielders[i].label.clone(), kind: FieldingEventKind::Fielded, t, difficulty: 0.0 });
                 play.hold = Some((i, t + 0.2, end.pos.xy()));
                 play.end = end.pos;
@@ -182,6 +210,7 @@ fn field_ball(mut path: HitPath, fielders: &mut [Fielder], gv: GroundView, atm: 
     }
     // Pathological chain of fumbles: whoever is nearest finally gathers it.
     let end = path.end();
+    trace.ball_path(path.samples.iter().map(|s| (s.t, s.pos)), end.t, 0.04);
     play.hold = Some((KEEPER, end.t + 1.0, end.pos.xy()));
     play.end = end.pos;
     play
@@ -193,6 +222,8 @@ struct PlayState {
     events: Vec<FieldingEvent>,
     ret: Option<BallReturn>,
     holder: Option<PlayerId>,
+    holder_index: Option<usize>,
+    hold_at: Vec2,
     boundary_t: Option<f64>,
     contacts: u32,
 }
@@ -210,6 +241,8 @@ fn apply_play(play: FieldPlay, fielders: &[Fielder], striker: PlayerId, st: &mut
     if let Some((i, t, at)) = play.hold {
         st.ret = Some(ball_return(&fielders[i], i, t, at));
         st.holder = Some(fielders[i].id);
+        st.holder_index = Some(i);
+        st.hold_at = at;
     }
     play.end
 }
@@ -293,10 +326,10 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     let nominal = ctx.pitch.nominal_props();
     let key = |s: Stream, extra: u64| ctx.seed.rng(s, &[ctx.innings_index as u64, ctx.seq as u64, extra]);
 
-    // 1. Captain and bowler plan.
-    let mut trng = key(Stream::Tactics, 1);
-    let field = choose_field(rules, &sit, prof, hand, &rope, &ctx.zones);
-    let intent = plan_delivery(&sit, bowler, striker, ctx.ball.shine, &mut trng);
+    // 1. The orders for this ball.
+    let field = &ctx.orders.field;
+    let intent = &ctx.orders.intent;
+    let bi = ctx.orders.batting;
 
     // 2. Execution and true flight.
     let bowler_pressure = 0.25 + if sit.phase == Phase::Death { 0.35 } else { 0.0 };
@@ -304,7 +337,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         &ExecutionInput {
             profile: prof,
             temperament: bowler.mental.temperament,
-            intent: &intent,
+            intent,
             batter_hand: hand,
             ball: ctx.ball,
             atm: &atm,
@@ -338,10 +371,6 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     );
     let field_world = field.world_positions(hand, &rope);
     let spots: Vec<FielderSpot> = field_world.iter().map(|p| world_to_polar(*p, hand)).map(|(angle, dist)| FielderSpot { angle, dist }).collect();
-    let mut bi = batting_intent(rules, &sit, faced);
-    if sit.free_hit {
-        bi = BattingIntent { aggression: (bi.aggression + 0.3).min(1.0) };
-    }
     let decision = decide(
         &DecisionInput { perception: &perception, batter: striker, intent: bi, field: &spots, rope: &rope, knowledge: ShotKnowledge::builtin(), explore: ctx.explore },
         &mut key(Stream::Decision, 0),
@@ -379,9 +408,16 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     // By the time the ball reaches the bat the bowler's follow-through has carried them down the pitch.
     let follow = if prof.style.is_spin() { 17.0 } else { 14.5 };
     let bowler_pos = Vec2::new(follow, release.pos.y.signum() * 1.0);
-    let names: Vec<String> = field.fielders.iter().map(|p| p.name.clone()).collect();
-    let mut fielders = build_fielders(&field_world, &names, ctx.bowling, keeper_pos, bowler, bowler_pos);
+    let mut fielders = build_fielders(field, &field_world, ctx.bowling, keeper_pos, bowler, bowler_pos);
     let mut frng = key(Stream::Fielding, 0);
+    let mut trace = Trace::new(ctx.striker_end);
+    for f in &fielders {
+        trace.fielder(f.id, &f.label, f.pos);
+    }
+    for b in path.bounces.iter().filter(|b| b.pos.x > -2.0) {
+        trace.bounce(b.t, b.pos.xy());
+    }
+    let delivery_keys = |trace: &mut Trace, until: f64| trace.ball_path(path.samples.iter().map(|s| (s.t, s.pos)), until, 0.02);
 
     let mut st = PlayState::default();
     let mut hit_summary = None;
@@ -390,19 +426,22 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     let mut striker_delay = if spec(decision.shot).attacking { 0.55 } else { 0.3 };
 
     if let Some(exit) = contact.exit {
+        delivery_keys(&mut trace, exit.t);
+        trace.contact(exit.t, exit.pos, contact.kind);
         let hit = simulate_hit(exit.pos, exit.vel, exit.t, &atm, &ctx.ground.outfield, gv, 0.01);
         let max_h = hit.max_height;
         let carry = hit.first_landing.map(|l| l.pos.xy().len());
         let reached_rope = hit.rope.is_some();
         let on_full = hit.rope.is_some_and(|r| r.on_the_full);
         if played_on(&hit) {
+            trace.ball_path(hit.samples.iter().map(|s| (s.t, s.pos)), exit.t + 0.6, 0.02);
             st.dismissal = Some(DismissalFact { kind: DismissalKind::Bowled, batter: striker.id, fielder: None });
             runs_possible = false;
             let end = hit.end().pos;
             let (a, d) = world_to_polar(end.xy(), hand);
             hit_summary = Some(HitSummary { carry, max_height: max_h, reached_rope, on_the_full: on_full, region_angle: a, distance: d });
         } else {
-            let play = field_ball(hit, &mut fielders, gv, &atm, &mut frng);
+            let play = field_ball(hit, &mut fielders, gv, &atm, &mut frng, &mut trace);
             let end = apply_play(play, &fielders, striker.id, &mut st, &mut facts);
             let (a, d) = world_to_polar(end.xy(), hand);
             hit_summary = Some(HitSummary { carry, max_height: max_h, reached_rope: reached_rope && facts.boundary.is_some(), on_the_full: on_full && facts.boundary == Some(6), region_angle: a, distance: d });
@@ -414,7 +453,11 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         let believed_line = perception.believed_at(1.6).map(|b| b.0).unwrap_or(perception.line_at_stumps);
         let ducking = decision.shot == Shot::Leave && perception.height_at_stumps > 1.2;
         let body = if contact.kind == ContactKind::Miss || contact.kind == ContactKind::NoShot { body_contact(&path, decision.shot, believed_line, ducking, h, hand) } else { None };
+        if let Some(c) = contact.ball_at_plane.filter(|_| contact.kind == ContactKind::Miss) {
+            trace.contact(c.t, c.pos, ContactKind::Miss);
+        }
         if let Some((impact, _pad)) = body {
+            delivery_keys(&mut trace, impact.t);
             facts.hit_person = true;
             if lbw(&path, &impact, hand, shot_attempted, &mut frng) {
                 st.dismissal = Some(DismissalFact { kind: DismissalKind::Lbw, batter: striker.id, fielder: None });
@@ -426,13 +469,14 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
                 let d = polar_to_world(dir, 1.0, hand).normalized();
                 let vel = Vec3::new(d.x * sp, d.y * sp, sp * 0.15);
                 let defl = simulate_hit(impact.pos, vel, impact.t, &atm, &ctx.ground.outfield, gv, 0.01);
-                let play = field_ball(defl, &mut fielders, gv, &atm, &mut frng);
+                let play = field_ball(defl, &mut fielders, gv, &atm, &mut frng, &mut trace);
                 apply_play(play, &fielders, striker.id, &mut st, &mut facts);
                 runs_possible = shot_attempted;
                 striker_delay = 0.6;
             }
         } else if hits_stumps(&path) {
             let s = path.at_x(0.0).unwrap();
+            delivery_keys(&mut trace, s.t);
             let grazing = s.pos.y.abs() > WICKET_HALF_WIDTH + BALL_RADIUS - 0.01 || s.pos.z > STUMP_HEIGHT;
             if !(grazing && frng.chance(0.2)) {
                 st.dismissal = Some(DismissalFact { kind: DismissalKind::Bowled, batter: striker.id, fielder: None });
@@ -447,6 +491,8 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
             let lateral = (s.pos.y - keeper.pos.y).abs();
             let reachable = lateral <= 1.6 && s.pos.z <= 2.3;
             let skill = n(keeper.skills.keeping);
+            delivery_keys(&mut trace, s.t);
+            trace.fielder_move(KEEPER, (s.t - 0.3).max(0.0), s.t, Vec2::new(keeper.pos.x, s.pos.y), MoveAction::Gather);
             let surprise = path.first_bounce().map(|b| b.seam_kick.abs()).unwrap_or(0.0) + if keeper_up && prof.style.is_spin() { 0.4 } else { 0.0 };
             let p_clean = if reachable { clamp((0.985 - 0.25 * (lateral > 0.6) as i32 as f64 - 0.12 * surprise - 0.1 * (s.pos.z < 0.15) as i32 as f64) * (0.75 + 0.25 * skill), 0.1, 0.995) } else { 0.0 };
             if frng.chance(p_clean) {
@@ -470,7 +516,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
                 fielders[KEEPER].delay = 0.6;
                 fielders[KEEPER].pos = s.pos.xy();
                 let byes = simulate_hit(Vec3::new(s.pos.x, s.pos.y, s.pos.z.max(BALL_RADIUS)), vel, s.t, &atm, &ctx.ground.outfield, gv, 0.01);
-                let play = field_ball(byes, &mut fielders, gv, &atm, &mut frng);
+                let play = field_ball(byes, &mut fielders, gv, &atm, &mut frng, &mut trace);
                 apply_play(play, &fielders, striker.id, &mut st, &mut facts);
                 if facts.boundary == Some(6) {
                     facts.boundary = Some(4);
@@ -482,7 +528,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     // 6. Running.
     let mut run_out_end = None;
     let running = if runs_possible && facts.boundary.is_none() {
-        let rctx = RunContext { striker, non_striker, t_contact, striker_x: contact.plane_x.min(2.6), striker_delay, aggression: bi.aggression, boundary_t: st.boundary_t };
+        let rctx = RunContext { striker, non_striker, t_contact, striker_x: contact.plane_x.min(2.6), striker_delay, aggression: ctx.orders.running, boundary_t: st.boundary_t };
         let rr = running::resolve(&rctx, st.ret.as_ref(), &mut key(Stream::Running, 0));
         if let Some(ro) = rr.run_out {
             st.dismissal = Some(DismissalFact { kind: DismissalKind::RunOut, batter: ro.batter, fielder: st.holder });
@@ -494,6 +540,38 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         running::RunResult::default()
     };
     facts.dismissal = st.dismissal;
+
+    // Animation: the throw back and the batters' runs.
+    let caught = st.dismissal.is_some_and(|d| d.kind == DismissalKind::Caught);
+    if let (Some(r), Some(i), false) = (st.ret, st.holder_index, caught) {
+        let end = running.throw_end.unwrap_or(RunEnd::Keeper);
+        let target = if end == RunEnd::Keeper { Vec2::ZERO } else { Vec2::new(PITCH_LENGTH, 0.0) };
+        let arrive = running.throw_arrival.unwrap_or(r.t_hold + r.throw[end as usize]);
+        if !(i == KEEPER && end == RunEnd::Keeper) && st.hold_at.dist(target) > 2.0 {
+            trace.throw(fielders[i].id, r.t_hold, arrive, st.hold_at, target);
+        }
+    }
+    let lane = if release.pos.y >= 0.0 { -1.0 } else { 1.0 };
+    let crease = |k: usize, lane_sign: f64, first_to_bowler: bool| {
+        let to_bowler = (k % 2 == 1) == first_to_bowler;
+        Vec2::new(if to_bowler { BOWLER_POPPING_X + 0.3 } else { POPPING_CREASE - 0.3 }, 1.8 * lane_sign)
+    };
+    let legs = |start: f64, times: &[f64], lane_sign: f64, first_to_bowler: bool| {
+        let mut out = Vec::new();
+        let mut t0 = start;
+        for (k, &t1) in times.iter().enumerate() {
+            out.push((t0, t1, crease(k + 1, lane_sign, first_to_bowler)));
+            t0 = t1;
+        }
+        out
+    };
+    let striker_start = Vec2::new(contact.plane_x.min(2.6), off_to_y(-0.35, hand));
+    let non_striker_start = Vec2::new(BOWLER_POPPING_X - 1.0, 1.2 * lane);
+    trace.batter(striker.id, striker_start, &legs(running.striker_start, &running.striker_times, -lane, true));
+    trace.batter(non_striker.id, non_striker_start, &legs(running.non_striker_start, &running.non_striker_times, lane, false));
+    if trace.is_empty() {
+        delivery_keys(&mut trace, path.last().t);
+    }
 
     // 7. Rules.
     let adj = adjudicate(rules, &facts, inn.free_hit, inn.over_bouncers);
@@ -572,5 +650,5 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         score_after: (0, 0, 0),
     };
     let impacts = path.bounces.iter().filter(|b| b.pos.x > -1.0 && b.pos.x < PITCH_LENGTH).map(|b| (b.pos.xy(), -b.vel_in.z)).collect();
-    DeliveryOutcome { record: rec, run_out_end, wear: Wear { pitch_impacts: impacts, footmark_side: release.pos.y, outfield_contacts: st.contacts } }
+    DeliveryOutcome { record: rec, timeline: trace.finish(), run_out_end, wear: Wear { pitch_impacts: impacts, footmark_side: release.pos.y, outfield_contacts: st.contacts } }
 }

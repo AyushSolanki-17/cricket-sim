@@ -40,6 +40,7 @@ pub const BALL_AREA: f64 = std::f64::consts::PI * BALL_RADIUS * BALL_RADIUS;
 pub const INNER_CIRCLE_RADIUS: f64 = 27.43;
 pub const GRAVITY: f64 = 9.80665;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Handedness {
     Right,
@@ -95,6 +96,7 @@ pub fn inside_inner_circle(p: Vec2) -> bool {
     Vec2::new(p.x - cx, p.y).len() <= INNER_CIRCLE_RADIUS
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum End {
     A,

@@ -1,0 +1,456 @@
+//! The public data contract of a match session.
+//!
+//! Every type here is plain data (serde, and TypeScript via the `ts` feature)
+//! so the same API works in-process, across a Web Worker boundary, or over a
+//! network. Enums are internally tagged with a `type` field; fields are
+//! `snake_case`, matching the event records.
+
+use crate::content::TeamSpec;
+use crate::delivery::{DeliveryFamily, DeliveryIntent};
+use crate::environment::Weather;
+use crate::events::DeliveryRecord;
+use crate::fielding::FieldSetting;
+use crate::geometry::{End, Handedness};
+use crate::ground::GroundSpec;
+use crate::math::Vec2;
+use crate::pitch::PitchProfile;
+use crate::players::{Player, PlayerId};
+use crate::rules::state::Innings;
+use crate::rules::Ruleset;
+use crate::sim::MatchResult;
+use crate::tactics::Phase;
+use crate::timeline::Timeline;
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// Bumped on any breaking change to these types.
+pub const API_VERSION: u32 = 1;
+
+/// Index of a team in [`MatchConfig::teams`]: 0 or 1.
+pub type TeamIndex = usize;
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Controller {
+    /// Decisions come from [`Command`]s.
+    Human,
+    /// The engine's AI decides.
+    Ai,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MatchConfig {
+    /// Same seed + same config + same commands ⇒ the same match.
+    pub seed: u32,
+    pub teams: [TeamSpec; 2],
+    pub controllers: [Controller; 2],
+    pub ground: GroundSpec,
+    pub pitch: PitchProfile,
+    /// Defaults to a warm subcontinental evening with some dew.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Weather>", optional))]
+    pub weather: Weather,
+    /// Defaults to IPL playing conditions.
+    #[serde(default = "Ruleset::ipl")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Ruleset>", optional))]
+    pub rules: Ruleset,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Perspective {
+    /// What one side may see: only its own pending decisions.
+    Team { team: TeamIndex },
+    /// Everything that is public, plus every pending decision.
+    Spectator,
+}
+
+// ── Decisions ────────────────────────────────────────────────────────────
+
+/// A decision the match is waiting for from a human-controlled side. Each
+/// carries the legal options and the AI's recommendation.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+// A transport type: built a few times per ball, so variant size does not matter.
+#[allow(clippy::large_enum_variant)]
+pub enum Decision {
+    /// Won the toss: bat or bowl first? Answer with [`Command::Toss`].
+    Toss { team: TeamIndex, recommended_bat_first: bool },
+    /// Pick the bowler for the next over. Answer with [`Command::ChooseBowler`].
+    ChooseBowler { team: TeamIndex, eligible: Vec<BowlerOption>, recommended: PlayerId },
+    /// A wicket fell: `incoming` is next in the order; any of `candidates`
+    /// may go in instead. Answer with [`Command::ChooseBatter`].
+    ChooseBatter { team: TeamIndex, incoming: PlayerId, candidates: Vec<PlayerId> },
+    /// Field and delivery for the next ball. Answer with [`Command::Bowl`].
+    Bowl {
+        team: TeamIndex,
+        bowler: PlayerId,
+        striker: PlayerId,
+        striker_hand: Handedness,
+        options: BowlingOptions,
+        recommended: BowlingOrders,
+        previous: Option<BowlingOrders>,
+    },
+    /// Batting intent for the next ball. Answer with [`Command::Bat`].
+    Bat { team: TeamIndex, striker: PlayerId, recommended: BattingOrders, previous: Option<BattingOrders> },
+}
+
+impl Decision {
+    pub fn team(&self) -> TeamIndex {
+        match self {
+            Decision::Toss { team, .. } | Decision::ChooseBowler { team, .. } | Decision::ChooseBatter { team, .. } | Decision::Bowl { team, .. } | Decision::Bat { team, .. } => *team,
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Decision::Toss { .. } => "toss",
+            Decision::ChooseBowler { .. } => "choose_bowler",
+            Decision::ChooseBatter { .. } => "choose_batter",
+            Decision::Bowl { .. } => "bowl",
+            Decision::Bat { .. } => "bat",
+        }
+    }
+
+    /// Does `command` answer this decision?
+    pub fn answered_by(&self, command: &Command) -> bool {
+        self.team() == command.team() && self.kind() == command.kind()
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BowlerOption {
+    pub player: PlayerId,
+    pub name: String,
+    /// e.g. "RA fast", "LA orthodox".
+    pub style: String,
+    pub legal_balls: u32,
+    pub runs: u32,
+    pub wickets: u32,
+    pub overs_left: u32,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BowlingOptions {
+    /// Deliveries this bowler can bowl.
+    pub repertoire: Vec<DeliveryFamily>,
+    /// Named fields that are legal for this ball.
+    pub presets: Vec<FieldSetting>,
+    pub max_outside_circle: usize,
+    pub max_behind_square_leg: usize,
+    /// Short-pitched deliveries still allowed this over.
+    pub bouncers_left: u32,
+    pub free_hit: bool,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum FieldOrder {
+    /// Let the AI captain set the field.
+    Auto,
+    Set { field: FieldSetting },
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum DeliveryOrder {
+    /// Let the AI choose the delivery.
+    Auto,
+    Plan { intent: DeliveryIntent },
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BowlingOrders {
+    pub field: FieldOrder,
+    pub delivery: DeliveryOrder,
+}
+
+/// Batting intent; `None` leaves that dimension to the AI.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct BattingOrders {
+    /// 0 = survive, 1 = all-out attack. Shapes shot selection, never adds runs.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub aggression: Option<f64>,
+    /// 0 = only safe runs, 1 = take on every fielder.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub running: Option<f64>,
+}
+
+// ── Commands ─────────────────────────────────────────────────────────────
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Command {
+    Toss { team: TeamIndex, bat_first: bool },
+    ChooseBowler { team: TeamIndex, bowler: PlayerId },
+    ChooseBatter { team: TeamIndex, batter: PlayerId },
+    Bowl { team: TeamIndex, orders: BowlingOrders },
+    Bat { team: TeamIndex, orders: BattingOrders },
+}
+
+impl Command {
+    pub fn team(&self) -> TeamIndex {
+        match self {
+            Command::Toss { team, .. } | Command::ChooseBowler { team, .. } | Command::ChooseBatter { team, .. } | Command::Bowl { team, .. } | Command::Bat { team, .. } => *team,
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Command::Toss { .. } => "toss",
+            Command::ChooseBowler { .. } => "choose_bowler",
+            Command::ChooseBatter { .. } => "choose_batter",
+            Command::Bowl { .. } => "bowl",
+            Command::Bat { .. } => "bat",
+        }
+    }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CommandError {
+    MatchComplete,
+    UnknownTeam { team: TeamIndex },
+    NotHumanControlled { team: TeamIndex },
+    /// The command answers nothing the match is waiting for from this team.
+    NotExpected { expected: Vec<String> },
+    IneligibleBowler { bowler: PlayerId, reason: String },
+    InvalidBatter { batter: PlayerId, reason: String },
+    IllegalField { reason: String },
+    InvalidDelivery { reason: String },
+    InvalidValue { field: String, reason: String },
+}
+
+impl fmt::Display for CommandError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CommandError::MatchComplete => write!(f, "the match is over"),
+            CommandError::UnknownTeam { team } => write!(f, "there is no team {team}"),
+            CommandError::NotHumanControlled { team } => write!(f, "team {team} is controlled by the AI"),
+            CommandError::NotExpected { expected } if expected.is_empty() => write!(f, "nothing is expected from this team right now"),
+            CommandError::NotExpected { expected } => write!(f, "expected one of: {}", expected.join(", ")),
+            CommandError::IneligibleBowler { bowler, reason } => write!(f, "player {bowler} cannot bowl: {reason}"),
+            CommandError::InvalidBatter { batter, reason } => write!(f, "player {batter} cannot bat now: {reason}"),
+            CommandError::IllegalField { reason } => write!(f, "illegal field: {reason}"),
+            CommandError::InvalidDelivery { reason } => write!(f, "invalid delivery: {reason}"),
+            CommandError::InvalidValue { field, reason } => write!(f, "{field}: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for CommandError {}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SessionError {
+    InvalidConfig { reason: String },
+    /// A save from a different API or simulation model cannot be replayed faithfully.
+    IncompatibleVersion { what: String, expected: String, found: String },
+    ReplayFailed { command_index: usize, error: CommandError },
+    ReplayDiverged { expected_hash: String, actual_hash: String },
+}
+
+impl fmt::Display for SessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SessionError::InvalidConfig { reason } => write!(f, "invalid match config: {reason}"),
+            SessionError::IncompatibleVersion { what, expected, found } => write!(f, "incompatible {what}: this build is {expected}, the save is {found}"),
+            SessionError::ReplayFailed { command_index, error } => write!(f, "replay failed at command {command_index}: {error}"),
+            SessionError::ReplayDiverged { expected_hash, actual_hash } => write!(f, "replay diverged: expected state {expected_hash}, got {actual_hash}"),
+        }
+    }
+}
+
+impl std::error::Error for SessionError {}
+
+// ── Events ───────────────────────────────────────────────────────────────
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ScoreLine {
+    pub innings: usize,
+    pub runs: u32,
+    pub wickets: u32,
+    pub legal_balls: u32,
+    /// e.g. "12.3"
+    pub overs: String,
+    pub target: Option<u32>,
+    pub run_rate: f64,
+    pub required_rate: Option<f64>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DeliveryEvent {
+    pub record: DeliveryRecord,
+    pub timeline: Timeline,
+    /// One line of commentary, generated only from recorded facts.
+    pub commentary: String,
+    pub score: ScoreLine,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    TossWon { team: TeamIndex },
+    Elected { team: TeamIndex, bat_first: bool },
+    InningsStarted { innings: usize, batting: TeamIndex, bowling: TeamIndex, target: Option<u32> },
+    OverStarted { innings: usize, over: u32, bowler: PlayerId, striker_end: End },
+    /// A batter walked in; `replaced` is set when the batting side changed the order.
+    BatterIn { innings: usize, batter: PlayerId, replaced: Option<PlayerId> },
+    Delivery { delivery: Box<DeliveryEvent> },
+    OverCompleted { innings: usize, over: u32, bowler: PlayerId, runs: u32, wickets: u32 },
+    InningsCompleted { innings: usize, score: ScoreLine },
+    MatchCompleted { result: MatchResult, summary: String },
+}
+
+/// What one call to `step` produced.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    pub events: Vec<Event>,
+    /// Decisions now awaited from human-controlled sides.
+    pub waiting: Vec<Decision>,
+    pub complete: bool,
+}
+
+// ── Views ────────────────────────────────────────────────────────────────
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TeamView {
+    pub index: TeamIndex,
+    pub name: String,
+    pub short: String,
+    pub controller: Controller,
+    pub players: Vec<Player>,
+}
+
+/// Fixed geometry for drawing the ground, in the ground frame (see [`Timeline`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct VenueView {
+    pub ground: String,
+    /// Rope polygon, counter-clockwise.
+    pub boundary: Vec<Vec2>,
+    pub pitch_length: f64,
+    pub popping_crease: f64,
+    pub inner_circle_radius: f64,
+    pub pitch: PitchProfile,
+    pub weather: Weather,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TossView {
+    pub winner: TeamIndex,
+    pub bat_first: Option<bool>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BallView {
+    pub legal_deliveries: u32,
+    pub shine: f64,
+    pub rough: f64,
+    pub wetness: f64,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LiveView {
+    pub innings: usize,
+    pub batting: TeamIndex,
+    pub bowling: TeamIndex,
+    pub over: u32,
+    /// Legal balls bowled in the current over.
+    pub balls_this_over: u32,
+    pub phase: Phase,
+    pub striker: PlayerId,
+    pub non_striker: PlayerId,
+    pub bowler: Option<PlayerId>,
+    pub striker_end: End,
+    pub free_hit: bool,
+    pub bouncers_this_over: u32,
+    pub partnership_runs: u32,
+    pub partnership_balls: u32,
+    pub score: ScoreLine,
+    pub ball: BallView,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MatchView {
+    pub api_version: u32,
+    pub perspective: Perspective,
+    pub teams: Vec<TeamView>,
+    pub venue: VenueView,
+    pub toss: TossView,
+    pub innings: Vec<Innings>,
+    pub live: Option<LiveView>,
+    pub result: Option<MatchResult>,
+    pub waiting: Vec<Decision>,
+}
+
+/// A field resolved against the current batter and ground, for field editors.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldPreview {
+    pub legal: bool,
+    pub problem: Option<String>,
+    pub outside_circle: usize,
+    pub positions: Vec<FielderPosition>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FielderPosition {
+    pub name: String,
+    pub player: Option<PlayerId>,
+    /// Batter-frame polar position actually used (rope positions resolved).
+    pub angle: f64,
+    pub dist: f64,
+    /// Ground-frame position.
+    pub ground: Vec2,
+    pub inside_circle: bool,
+}
+
+/// A batter-frame spot (as used by [`crate::fielding::Placement`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldSpot {
+    pub angle: f64,
+    pub dist: f64,
+}
+
+// ── Persistence ──────────────────────────────────────────────────────────
+
+/// A save is the config plus every accepted command: replaying them
+/// reproduces the match exactly (event sourcing). `state_hash` detects any
+/// divergence.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedMatch {
+    pub api_version: u32,
+    pub engine_version: String,
+    pub model_fingerprint: String,
+    pub config: MatchConfig,
+    pub commands: Vec<Command>,
+    pub state_hash: String,
+}

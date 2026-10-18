@@ -9,7 +9,8 @@ use crate::geometry::{ground_to_world, world_to_ground, End, HALF_PITCH};
 use crate::math::{cos, sin, sqrt, Vec2, PI, TAU};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Outfield {
     /// Rolling resistance as a deceleration, m/s². Lush/slow outfields are higher.
     pub rolling_decel: f64,
@@ -25,7 +26,8 @@ impl Default for Outfield {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GroundSpec {
     pub name: String,
     /// Boundary distance from the pitch centre straight behind end A / end B.
@@ -38,7 +40,7 @@ pub struct GroundSpec {
     pub outfield: Outfield,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ground {
     pub name: String,
     /// Rope polygon in the ground frame, counter-clockwise.

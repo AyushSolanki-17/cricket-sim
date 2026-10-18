@@ -17,7 +17,8 @@ pub fn n(r: f64) -> f64 {
     (r / 100.0).clamp(0.0, 1.0)
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Physical {
     pub height_m: f64,
     /// Top running speed between the wickets/in the field, m/s.
@@ -25,7 +26,8 @@ pub struct Physical {
     pub accel_ms2: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BattingSkills {
     /// Perception quality and late adjustment against pace.
     pub vs_pace: f64,
@@ -55,6 +57,7 @@ pub struct BattingSkills {
     pub placement: f64,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BowlingArm {
     Right,
@@ -71,6 +74,7 @@ impl BowlingArm {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BowlingStyle {
     Pace,
@@ -87,7 +91,8 @@ impl BowlingStyle {
 }
 
 /// Physical delivery action — where the hand is at release.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BowlingAction {
     pub release_height_m: f64,
     /// Lateral distance of the bowling hand from the body line at release.
@@ -99,7 +104,8 @@ pub struct BowlingAction {
     pub front_foot_margin_m: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BowlingSkills {
     /// Release speed of the stock ball at full effort.
     pub pace_kmh: f64,
@@ -127,7 +133,8 @@ pub struct BowlingSkills {
     pub reverse_swing: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BowlingProfile {
     pub arm: BowlingArm,
     pub style: BowlingStyle,
@@ -136,7 +143,8 @@ pub struct BowlingProfile {
     pub repertoire: Vec<DeliveryFamily>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldingSkills {
     /// Reaction time quality.
     pub reaction: f64,
@@ -149,7 +157,8 @@ pub struct FieldingSkills {
     pub keeping: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MentalSkills {
     /// Composure under pressure: damps pressure-driven execution variance.
     pub temperament: f64,
@@ -159,6 +168,7 @@ pub struct MentalSkills {
     pub aggression: f64,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Role {
     Batter,
@@ -167,7 +177,8 @@ pub enum Role {
     Bowler,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Player {
     pub id: PlayerId,
     pub name: String,

@@ -1,0 +1,38 @@
+{
+  "name": "@cricket-sim/engine",
+  "version": "0.1.0",
+  "description": "Cricket Tactics Simulator match engine (Rust → WebAssembly) with typed TypeScript clients",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    },
+    "./worker-client": {
+      "types": "./dist/worker-client.d.ts",
+      "default": "./dist/worker-client.js"
+    }
+  },
+  "files": [
+    "dist",
+    "wasm"
+  ],
+  "scripts": {
+    "build:types": "node scripts/gen-types.mjs",
+    "build:wasm": "wasm-pack build ../../bindings/wasm --target web --release --no-pack --out-dir ../../packages/engine/wasm --out-name cts_engine",
+    "build:ts": "tsc -p tsconfig.json",
+    "build": "pnpm build:types && pnpm build:wasm && pnpm build:ts",
+    "check:types": "node scripts/gen-types.mjs --check",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@types/node": "26.6.4",
+    "typescript": "6.0.3"
+  }
+}

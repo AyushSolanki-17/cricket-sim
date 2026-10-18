@@ -10,6 +10,7 @@ pub mod execution;
 use crate::players::{BowlingArm, BowlingStyle};
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DeliveryFamily {
     // Pace
@@ -150,6 +151,7 @@ impl DeliveryFamily {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SideOfWicket {
     Over,
@@ -157,6 +159,7 @@ pub enum SideOfWicket {
 }
 
 /// Length bands as distances from the striker's stumps.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LengthBand {
     Yorker,
@@ -238,7 +241,8 @@ pub mod line {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DeliveryIntent {
     pub family: DeliveryFamily,
     pub side: SideOfWicket,

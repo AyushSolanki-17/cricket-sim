@@ -25,14 +25,14 @@ const PRIOR_WEIGHT: f64 = 25.0;
 pub const LEN_NAMES: [&str; N_LEN] = ["yorker/full toss", "full", "good", "back of length", "short", "bouncer"];
 pub const LINE_NAMES: [&str; N_LINE] = ["wide off", "outside off", "stumps", "pads", "down leg"];
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct Cell {
     pub n: f64,
     pub runs: f64,
     pub outs: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShotKnowledge {
     pub model_version: String,
     pub cells: Vec<Cell>,

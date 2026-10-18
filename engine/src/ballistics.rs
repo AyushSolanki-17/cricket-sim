@@ -171,14 +171,14 @@ pub fn impact(vel: Vec3, spin: Vec3, normal: Vec3, e: f64, mu: f64) -> (Vec3, Ve
     (vel_out, spin_out)
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PathSample {
     pub t: f64,
     pub pos: Vec3,
     pub vel: Vec3,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BounceEvent {
     pub t: f64,
     pub pos: Vec3,
@@ -205,7 +205,7 @@ pub struct BounceBall {
     pub seam_prominence: f64,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct DeliveryPath {
     pub samples: Vec<PathSample>,
     pub bounces: Vec<BounceEvent>,
@@ -343,7 +343,7 @@ fn bounce_on_pitch(p: Vec3, v_in: Vec3, aero: &BallAero, ball: BounceBall, surfa
     (v_out, spin_out, ev)
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HitSample {
     pub t: f64,
     pub pos: Vec3,
@@ -352,7 +352,7 @@ pub struct HitSample {
     pub airborne: bool,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RopeCrossing {
     pub t: f64,
     pub pos: Vec3,
@@ -360,7 +360,7 @@ pub struct RopeCrossing {
     pub on_the_full: bool,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct HitPath {
     pub samples: Vec<HitSample>,
     pub first_landing: Option<PathSample>,

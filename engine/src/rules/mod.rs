@@ -11,6 +11,7 @@ pub mod state;
 use crate::players::PlayerId;
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AboveHeadCall {
     Wide,
@@ -20,7 +21,8 @@ pub enum AboveHeadCall {
 /// Competition playing conditions. `ipl()` follows the shape of recent IPL
 /// playing conditions; check values against the current edition before
 /// relying on them.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ruleset {
     pub name: String,
     pub version: String,
@@ -76,6 +78,7 @@ impl Ruleset {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DismissalKind {
     Bowled,
@@ -103,6 +106,7 @@ impl DismissalKind {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NoBallReason {
     FrontFoot,
@@ -112,6 +116,7 @@ pub enum NoBallReason {
     BouncerLimit,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WideReason {
     OffSide,
@@ -119,7 +124,8 @@ pub enum WideReason {
     OverHead,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DismissalFact {
     pub kind: DismissalKind,
     pub batter: PlayerId,
@@ -127,7 +133,8 @@ pub struct DismissalFact {
 }
 
 /// What physically happened, as established by the simulation.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct DeliveryFacts {
     pub front_foot_no_ball: bool,
     pub back_foot_no_ball: bool,
@@ -147,6 +154,7 @@ pub struct DeliveryFacts {
     pub dismissal: Option<DismissalFact>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Extras {
     pub wides: u32,
@@ -169,7 +177,8 @@ impl Extras {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wicket {
     pub kind: DismissalKind,
     pub batter: PlayerId,
@@ -177,7 +186,8 @@ pub struct Wicket {
     pub bowler_credited: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Adjudication {
     pub legal: bool,
     pub no_ball: Option<NoBallReason>,

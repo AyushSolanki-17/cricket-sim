@@ -18,6 +18,7 @@ pub mod perception;
 use crate::players::BattingSkills;
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Shot {
     Leave,
@@ -44,6 +45,7 @@ pub enum Shot {
     AdvanceLoft,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Footwork {
     Front,

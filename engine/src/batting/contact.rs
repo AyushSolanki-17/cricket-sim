@@ -29,6 +29,7 @@ use crate::players::{n, Player};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContactKind {
     Middle,
@@ -59,7 +60,7 @@ impl ContactKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Exit {
     pub pos: Vec3,
     pub vel: Vec3,
@@ -70,7 +71,7 @@ pub struct Exit {
     pub speed: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ContactResult {
     pub kind: ContactKind,
     pub quality: f64,

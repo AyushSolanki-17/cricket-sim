@@ -45,7 +45,7 @@ pub struct PerceptionInput<'a> {
     pub settled: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Perception {
     pub hand: Handedness,
     pub vs_spin: bool,

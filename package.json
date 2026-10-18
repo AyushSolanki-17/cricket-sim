@@ -1,0 +1,10 @@
+{
+  "name": "cricket-sim",
+  "private": true,
+  "packageManager": "pnpm@10.18.3",
+  "scripts": {
+    "engine:build": "pnpm --filter @cricket-sim/engine build",
+    "engine:test": "pnpm --filter @cricket-sim/engine test",
+    "engine:check-types": "pnpm --filter @cricket-sim/engine check:types"
+  }
+}

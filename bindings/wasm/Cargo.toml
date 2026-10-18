@@ -1,0 +1,18 @@
+[package]
+name = "cts-wasm"
+description = "WebAssembly bindings for the Cricket Tactics Simulator match engine"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cts-engine = { path = "../../engine" }
+serde.workspace = true
+wasm-bindgen = "=0.2.129"
+serde-wasm-bindgen = "0.6.5"
+console_error_panic_hook = "0.1.7"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O3"]

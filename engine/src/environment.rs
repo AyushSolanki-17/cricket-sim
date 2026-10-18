@@ -4,7 +4,8 @@ use crate::geometry::{ground_dir_to_world, End};
 use crate::math::{cos, exp, rad, sin, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Weather {
     pub temperature_c: f64,

@@ -13,13 +13,21 @@ use crate::players::{n, FieldingSkills, Physical, PlayerId};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
-/// A named fielding position in the batter frame. `dist <= 0` means "on the
-/// rope": it is resolved against the ground to a few metres inside the boundary.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// A fielding position in the batter frame: `angle` in degrees from straight
+/// down the ground with the off side positive, `dist` metres from the striker's
+/// stumps. `dist <= 0` means "on the rope": it is resolved against the ground
+/// to a few metres inside the boundary. Because it is batter-relative, a field
+/// mirrors automatically for a left-hander.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Placement {
     pub name: String,
     pub angle: f64,
     pub dist: f64,
+    /// Who stands here; unassigned positions are filled automatically.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub player: Option<PlayerId>,
 }
 
 pub fn position(name: &str) -> Placement {
@@ -53,7 +61,7 @@ pub fn position(name: &str) -> Placement {
         "fine leg" => (-155.0, 0.0),
         other => panic!("unknown fielding position {other:?}"),
     };
-    Placement { name: name.to_string(), angle, dist }
+    Placement { name: name.to_string(), angle, dist, player: None }
 }
 
 const NAMED: &[&str] = &[
@@ -74,7 +82,8 @@ pub fn nearest_position(angle: f64, deep: bool) -> Placement {
         .expect("named positions")
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldSetting {
     pub name: String,
     pub keeper_up: bool,
@@ -103,6 +112,14 @@ impl FieldSetting {
     pub fn check(&self, hand: Handedness, rope: &dyn Fn(f64) -> f64, max_outside: usize, max_behind_square_leg: usize) -> Result<(), String> {
         if self.fielders.len() != 9 {
             return Err(format!("{} fielders placed, expected 9", self.fielders.len()));
+        }
+        for p in &self.fielders {
+            if !p.angle.is_finite() || !p.dist.is_finite() || p.dist > 200.0 {
+                return Err(format!("{}: position is not a finite point on the ground", p.name));
+            }
+            if p.dist > 0.0 && p.dist < 3.0 {
+                return Err(format!("{}: too close to the striker", p.name));
+            }
         }
         let pos = self.world_positions(hand, rope);
         let outside = pos.iter().filter(|p| !inside_inner_circle(**p)).count();
@@ -154,7 +171,7 @@ pub enum InterceptKind {
     Ground,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Interception {
     pub fielder: usize,
     pub t: f64,

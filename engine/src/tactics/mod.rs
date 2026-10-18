@@ -18,6 +18,7 @@ use crate::rules::state::Innings;
 use crate::rules::Ruleset;
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Powerplay,
@@ -38,7 +39,8 @@ impl Phase {
 }
 
 /// Snapshot of the match from the scoreboard.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Situation {
     pub phase: Phase,
     pub over: u32,
@@ -101,26 +103,33 @@ fn feasible(quotas: &[(PlayerId, u32)], overs_left: u32, last: Option<PlayerId>)
     total >= overs_left
 }
 
-/// Pick the next bowler: best phase fit and matchup among bowlers who are
-/// eligible and keep the rest of the innings coverable within quotas.
+/// Bowlers who may bowl the next over: quota left, not the previous over's
+/// bowler, and the remaining overs still coverable afterwards.
+pub fn eligible_bowlers(rules: &Ruleset, inn: &Innings, team: &Team) -> Vec<PlayerId> {
+    let overs_left = rules.overs - inn.over_index();
+    let quotas: Vec<(PlayerId, u32)> = team.bowlers().map(|p| (p.id, rules.max_overs_per_bowler.saturating_sub(inn.overs_bowled_by(p.id)))).collect();
+    quotas
+        .iter()
+        .filter(|&&(id, q)| q > 0 && inn.last_over_bowler != Some(id))
+        .filter(|&&(id, _)| {
+            let after: Vec<(PlayerId, u32)> = quotas.iter().map(|&(i, qq)| (i, if i == id { qq - 1 } else { qq })).collect();
+            feasible(&after, overs_left - 1, Some(id))
+        })
+        .map(|&(id, _)| id)
+        .collect()
+}
+
+/// Pick the next bowler: best phase fit and matchup among eligible bowlers.
 pub fn choose_bowler(rules: &Ruleset, inn: &Innings, team: &Team, striker: &Player, rng: &mut Rng) -> PlayerId {
     let over = inn.over_index();
     let phase = Phase::of(rules, over);
-    let overs_left = rules.overs - over;
-    let quotas: Vec<(PlayerId, u32)> = team.bowlers().map(|p| (p.id, rules.max_overs_per_bowler.saturating_sub(inn.overs_bowled_by(p.id)))).collect();
     let best_death = team.bowlers().map(|p| death_skill(p.bowling.as_ref().unwrap())).fold(f64::MIN, f64::max);
+    let eligible = eligible_bowlers(rules, inn, team);
 
-    let mut best = (f64::MIN, team.bowlers().next().unwrap().id);
-    for p in team.bowlers() {
+    let mut best = (f64::MIN, eligible[0]);
+    for p in team.bowlers().filter(|p| eligible.contains(&p.id)) {
         let prof = p.bowling.as_ref().unwrap();
-        let q = quotas.iter().find(|q| q.0 == p.id).unwrap().1;
-        if q == 0 || inn.last_over_bowler == Some(p.id) {
-            continue;
-        }
-        let after: Vec<(PlayerId, u32)> = quotas.iter().map(|&(id, qq)| (id, if id == p.id { qq - 1 } else { qq })).collect();
-        if !feasible(&after, overs_left - 1, Some(p.id)) {
-            continue;
-        }
+        let q = rules.max_overs_per_bowler - inn.overs_bowled_by(p.id);
         let spin = prof.style.is_spin();
         let mut u = general_skill(prof);
         u += match (phase, spin) {
@@ -205,27 +214,45 @@ fn adapt_field(field: &mut FieldSetting, zones: &ScoringZones, hand: Handedness,
     }
 }
 
+const PRESETS: &[(&str, bool, [&str; 9])] = &[
+    ("new-ball attack", false, ["slip", "second slip", "gully", "point", "cover", "mid-off", "mid-on", "square leg", "fine leg"]),
+    ("powerplay pace", false, ["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "third man", "fine leg"]),
+    ("powerplay spin", true, ["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "long-on", "deep square"]),
+    ("middle overs pace", false, ["point", "cover", "mid-off", "mid-on", "midwicket", "third man", "fine leg", "deep point", "long-on"]),
+    ("middle overs spin", true, ["point", "cover", "mid-on", "midwicket", "short fine leg", "deep cover", "long-on", "deep midwicket", "deep square"]),
+    ("death pace", false, ["short third", "point", "cover", "square leg", "deep point", "long-off", "long-on", "deep midwicket", "fine leg"]),
+    ("death spin", true, ["point", "cover", "midwicket", "short fine leg", "deep cover", "long-off", "long-on", "deep midwicket", "deep square"]),
+];
+
+/// The named field presets. Whether each is legal depends on the phase and
+/// the batter; check with [`FieldSetting::check`].
+pub fn field_presets() -> Vec<FieldSetting> {
+    PRESETS.iter().map(|(name, keeper_up, names)| FieldSetting::from_names(name, *keeper_up, names)).collect()
+}
+
+fn preset(name: &str) -> FieldSetting {
+    let (n, up, names) = PRESETS.iter().find(|p| p.0 == name).expect("preset exists");
+    FieldSetting::from_names(n, *up, names)
+}
+
 pub fn choose_field(rules: &Ruleset, sit: &Situation, prof: &BowlingProfile, hand: Handedness, rope: &dyn Fn(f64) -> f64, zones: &ScoringZones) -> FieldSetting {
     let spin = prof.style.is_spin();
-    let candidates: Vec<FieldSetting> = match (sit.phase, spin) {
-        (Phase::Powerplay, false) if sit.over < 2 => vec![
-            FieldSetting::from_names("new-ball attack", false, &["slip", "second slip", "gully", "point", "cover", "mid-off", "mid-on", "square leg", "fine leg"]),
-        ],
-        (Phase::Powerplay, false) => vec![FieldSetting::from_names("powerplay pace", false, &["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "third man", "fine leg"])],
-        (Phase::Powerplay, true) => vec![FieldSetting::from_names("powerplay spin", true, &["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "long-on", "deep square"])],
-        (Phase::Middle, false) => vec![FieldSetting::from_names("middle overs pace", false, &["point", "cover", "mid-off", "mid-on", "midwicket", "third man", "fine leg", "deep point", "long-on"])],
-        (Phase::Middle, true) => vec![FieldSetting::from_names("middle overs spin", true, &["point", "cover", "mid-on", "midwicket", "short fine leg", "deep cover", "long-on", "deep midwicket", "deep square"])],
-        (Phase::Death, false) => vec![FieldSetting::from_names("death pace", false, &["short third", "point", "cover", "square leg", "deep point", "long-off", "long-on", "deep midwicket", "fine leg"])],
-        (Phase::Death, true) => vec![FieldSetting::from_names("death spin", true, &["point", "cover", "midwicket", "short fine leg", "deep cover", "long-off", "long-on", "deep midwicket", "deep square"])],
+    let name = match (sit.phase, spin) {
+        (Phase::Powerplay, false) if sit.over < 2 => "new-ball attack",
+        (Phase::Powerplay, false) => "powerplay pace",
+        (Phase::Powerplay, true) => "powerplay spin",
+        (Phase::Middle, false) => "middle overs pace",
+        (Phase::Middle, true) => "middle overs spin",
+        (Phase::Death, false) => "death pace",
+        (Phase::Death, true) => "death spin",
     };
     let max_out = rules.max_outside_circle_at(sit.over);
-    for mut f in candidates {
-        if f.check(hand, rope, max_out, rules.max_behind_square_leg).is_ok() {
-            adapt_field(&mut f, zones, hand, rope, max_out, rules.max_behind_square_leg);
-            return f;
-        }
+    let mut f = preset(name);
+    if f.check(hand, rope, max_out, rules.max_behind_square_leg).is_ok() {
+        adapt_field(&mut f, zones, hand, rope, max_out, rules.max_behind_square_leg);
+        return f;
     }
-    FieldSetting::from_names("standard", spin, &["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "third man", "fine leg"])
+    preset("powerplay pace")
 }
 
 struct Plan {
@@ -340,6 +367,9 @@ pub fn batting_intent(rules: &Ruleset, sit: &Situation, balls_faced: u32) -> Bat
     }
     if sit.balls_left <= 6 {
         a = a.max(0.8);
+    }
+    if sit.free_hit {
+        a += 0.3;
     }
     let _ = rules;
     BattingIntent { aggression: clamp(a, 0.05, 1.0) }

@@ -11,6 +11,11 @@ name = "cts_engine"
 serde.workspace = true
 serde_json.workspace = true
 libm.workspace = true
+ts-rs = { version = "12.0.1", optional = true }
+
+[features]
+# Generate TypeScript definitions for the public API: `cargo test -p cts-engine --features ts export_bindings`
+ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 serde.workspace = true

@@ -10,7 +10,8 @@ use crate::players::PlayerId;
 use crate::running::RunEnd;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BatterCard {
     pub id: PlayerId,
     pub runs: u32,
@@ -22,7 +23,8 @@ pub struct BatterCard {
     pub bowler: Option<PlayerId>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BowlerCard {
     pub id: PlayerId,
     pub legal_balls: u32,
@@ -36,7 +38,8 @@ pub struct BowlerCard {
     pub sixes: u32,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FallOfWicket {
     pub runs: u32,
     pub wickets: u32,
@@ -44,7 +47,8 @@ pub struct FallOfWicket {
     pub batter: PlayerId,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Innings {
     pub batting: usize,
     pub bowling: usize,
@@ -57,11 +61,13 @@ pub struct Innings {
     pub bowlers: Vec<BowlerCard>,
     pub striker: PlayerId,
     pub non_striker: PlayerId,
+    #[serde(skip)]
     next_in: usize,
     pub bowler: Option<PlayerId>,
     pub last_over_bowler: Option<PlayerId>,
     pub over_legal: u32,
     pub over_bouncers: u32,
+    #[serde(skip)]
     over_bowler_runs: u32,
     pub free_hit: bool,
     pub target: Option<u32>,
@@ -71,7 +77,7 @@ pub struct Innings {
     pub complete: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct ApplyOutcome {
     pub over_complete: bool,
     pub innings_complete: bool,
@@ -146,6 +152,35 @@ impl Innings {
 
     pub fn runs_needed(&self) -> Option<u32> {
         self.target.map(|t| t.saturating_sub(self.runs))
+    }
+
+    /// Players who have not batted yet, in batting order.
+    pub fn yet_to_bat(&self) -> &[PlayerId] {
+        &self.order[self.next_in.min(self.order.len())..]
+    }
+
+    /// The batter who has just walked in and not yet faced, if any.
+    pub fn incoming(&self) -> Option<PlayerId> {
+        let last = self.batters.last()?;
+        (self.batters.len() > 2 && last.balls == 0 && last.out.is_none()).then_some(last.id)
+    }
+
+    /// Send `batter` in instead of the batter who has just walked in.
+    /// Returns the batter who goes back to the pavilion.
+    pub fn replace_incoming(&mut self, batter: PlayerId) -> Result<PlayerId, String> {
+        let old = self.incoming().ok_or("no batter is waiting to take guard")?;
+        if old == batter {
+            return Ok(old);
+        }
+        let j = self.yet_to_bat().iter().position(|&p| p == batter).ok_or(format!("player {batter} has already batted or is not in the side"))? + self.next_in;
+        self.order.swap(self.next_in - 1, j);
+        self.batters.last_mut().unwrap().id = batter;
+        for end in [&mut self.striker, &mut self.non_striker] {
+            if *end == old {
+                *end = batter;
+            }
+        }
+        Ok(old)
     }
 
     pub fn start_over(&mut self, bowler: PlayerId) {

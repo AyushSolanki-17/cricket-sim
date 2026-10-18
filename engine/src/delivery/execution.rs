@@ -27,7 +27,7 @@ use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
 /// Per-over bias in release angles: a bowler "in rhythm" or "falling away".
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct Rhythm {
     pub elevation: f64,
     pub azimuth: f64,
@@ -63,7 +63,7 @@ pub struct ExecutionInput<'a> {
     pub rhythm: Rhythm,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Release {
     pub family: DeliveryFamily,
     pub pos: Vec3,

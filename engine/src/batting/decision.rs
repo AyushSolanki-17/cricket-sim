@@ -18,14 +18,15 @@ use crate::players::{n, Player};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BattingIntent {
     /// 0 = survive at all costs, 1 = maximum attack.
     pub aggression: f64,
 }
 
 /// A fielder as the batter sees the field: batter-frame angle (deg) and distance (m).
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FielderSpot {
     pub angle: f64,
     pub dist: f64,
@@ -43,7 +44,8 @@ pub struct DecisionInput<'a> {
     pub explore: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BatDecision {
     pub shot: Shot,
     pub footwork: Footwork,

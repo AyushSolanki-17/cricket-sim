@@ -1,7 +1,8 @@
 # Match engine
 
 How the authoritative engine (`engine/`, crate `cts-engine`) turns tactics into
-runs and wickets. Scope today: IPL-style T20, headless, both sides AI-controlled.
+runs and wickets. Scope today: IPL-style T20. Any mix of human and AI sides can
+play through the game API described in `docs/api.md`.
 
 ## The causal chain of one delivery
 
@@ -11,7 +12,7 @@ isolation and a change to one stage does not reshuffle another.
 
 | # | Stage | Module | What decides it |
 |---|-------|--------|-----------------|
-| 1 | Field and plan | `tactics` | Captain picks bowler (phase fit, matchups, quota feasibility), field preset adapted to the batter's scoring zones, delivery plan (family, length, line, side of wicket, crease) |
+| 1 | Orders | `session`, `tactics` | Bowler, field, delivery plan and batting intent, from a human command or the AI advisors (`Match::ai_*`). The AI picks bowlers by phase fit, matchups and quota feasibility, adapts the field to the batter's scoring zones, and mixes delivery plans by phase |
 | 2 | Release | `delivery/execution.rs` | Arm + over/around + crease position set the hand's lateral offset; front heel lands near the popping crease (no-ball if wholly over); back foot must land inside the return crease |
 | 3 | Aim | `delivery/execution.rs` | Shooting solve for release elevation/azimuth that lands the ball on target *under the bowler's expectation* of the pitch |
 | 4 | Execution error | `delivery/execution.rs` | Correlated speed/elevation errors, azimuth, seam and spin errors; σ from length-specific skill (yorker, bouncer, accuracy, slower ball, cutters), fatigue, pressure, dew; per-over rhythm bias; rare extreme errors |

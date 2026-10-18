@@ -92,7 +92,7 @@ fn play(a: &Args) -> Result<(), String> {
     let elapsed = t0.elapsed();
     let teams = &m.setup.teams;
     println!("{} v {} at {} — {}, seed {}", teams[0].name, teams[1].name, m.setup.ground.name, m.setup.pitch.name, a.seed);
-    println!("{} won the toss; {} batted first.\n", teams[m.toss_winner].name, teams[m.batting_first].name);
+    println!("{} won the toss; {} batted first.\n", teams[m.toss_winner].name, teams[m.batting_first.unwrap()].name);
     for (i, inn) in m.innings.iter().enumerate() {
         let (bat, bowl) = (&teams[inn.batting], &teams[inn.bowling]);
         if !a.quiet {

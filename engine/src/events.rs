@@ -12,7 +12,8 @@ use crate::rules::{Adjudication, DeliveryFacts};
 use crate::running::RunResult;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReleaseSummary {
     pub speed_kmh: f64,
     pub spin_rpm: f64,
@@ -25,7 +26,8 @@ pub struct ReleaseSummary {
     pub extreme_error: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlightSummary {
     /// Pitching distance from the striker's stumps, if it pitched before reaching them.
     pub pitched_at: Option<f64>,
@@ -42,7 +44,8 @@ pub struct FlightSummary {
     pub speed_at_bat_kmh: Option<f64>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PerceptionSummary {
     pub believed_family: DeliveryFamily,
     pub read_variation: bool,
@@ -52,7 +55,8 @@ pub struct PerceptionSummary {
     pub quality: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ContactSummary {
     pub kind: ContactKind,
     pub quality: f64,
@@ -64,7 +68,8 @@ pub struct ContactSummary {
     pub launch: Option<f64>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HitSummary {
     /// Distance from the striker where it first landed.
     pub carry: Option<f64>,
@@ -76,7 +81,8 @@ pub struct HitSummary {
     pub distance: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum FieldingEventKind {
     Caught,
     Dropped,
@@ -87,7 +93,8 @@ pub enum FieldingEventKind {
     KeeperMiss,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldingEvent {
     pub fielder: PlayerId,
     pub position: String,
@@ -96,7 +103,8 @@ pub struct FieldingEvent {
     pub difficulty: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DeliveryRecord {
     pub innings: usize,
     pub seq: u32,

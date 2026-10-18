@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 /// Distance saved by reaching the bat over the crease.
 pub const BAT_REACH: f64 = 0.9;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RunEnd {
     /// The striker's end (wicketkeeper).
@@ -36,7 +37,7 @@ impl RunEnd {
 }
 
 /// How the ball gets back once a fielder has it.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BallReturn {
     pub t_hold: f64,
     /// Throw (or run) time to each end's stumps after `t_hold`: `[keeper, bowler]`.
@@ -63,7 +64,8 @@ pub struct RunContext<'a> {
     pub boundary_t: Option<f64>,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RunOut {
     pub batter: PlayerId,
     pub end: RunEnd,
@@ -74,13 +76,22 @@ pub struct RunOut {
     pub short_by: f64,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct RunResult {
     pub runs: u32,
     pub run_out: Option<RunOut>,
     pub overthrows: u32,
     pub throw_end: Option<RunEnd>,
     pub direct_hit_attempt: bool,
+    /// When each batter set off, and when they grounded their bat at the end
+    /// of each run they attempted (seconds from release).
+    pub striker_start: f64,
+    pub non_striker_start: f64,
+    pub striker_times: Vec<f64>,
+    pub non_striker_times: Vec<f64>,
+    /// When the throw reached the stumps at `throw_end`.
+    pub throw_arrival: Option<f64>,
 }
 
 /// Completion times of runs 1..=6 for one batter (index 0 unused).
@@ -106,6 +117,13 @@ fn heading(striker: bool, k: u32) -> RunEnd {
 }
 
 pub fn resolve(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> RunResult {
+    let mut res = resolve_inner(ctx, ret, rng);
+    res.striker_start = ctx.t_contact + ctx.striker_delay;
+    res.non_striker_start = ctx.t_contact + 0.1;
+    res
+}
+
+fn resolve_inner(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> RunResult {
     let mut res = RunResult::default();
     let s_first = (RUN_LENGTH + crate::geometry::POPPING_CREASE - ctx.striker_x).max(RUN_LENGTH - 1.0);
     let mut ts = completion_times(ctx.striker, s_first, ctx.t_contact + ctx.striker_delay, false);
@@ -145,13 +163,16 @@ pub fn resolve(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> Run
         t_dec = ts[k as usize].max(tn[k as usize]);
     }
 
-    if let Some(tb) = ctx.boundary_t {
-        let _ = tb;
-        res.runs = 0;
+    let attempted = |k: u32, res: &mut RunResult| {
+        res.striker_times = ts[1..=k as usize].to_vec();
+        res.non_striker_times = tn[1..=k as usize].to_vec();
+    };
+    if ctx.boundary_t.is_some() {
         return res;
     }
     let Some(r) = ret else {
         res.runs = committed;
+        attempted(committed, &mut res);
         return res;
     };
 
@@ -160,8 +181,11 @@ pub fn resolve(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> Run
     let Some(k) = in_progress else {
         res.runs = committed;
         res.throw_end = Some(RunEnd::Keeper);
+        res.throw_arrival = Some(r.t_hold + r.throw[0]);
+        attempted(committed, &mut res);
         return res;
     };
+    attempted(k, &mut res);
     let late = |e: RunEnd| {
         let (who_s, t) = if heading(true, k) == e { (true, ts[k as usize]) } else { (false, tn[k as usize]) };
         (who_s, t - (r.t_hold + r.throw[e as usize] + r.gather[e as usize]))
@@ -189,6 +213,7 @@ pub fn resolve(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> Run
         }
     }
     let t_break = r.t_hold + r.throw[end as usize] + gather + back_delay;
+    res.throw_arrival = Some(r.t_hold + r.throw[end as usize]);
     let (striker_in_danger, arrive) = if heading(true, k) == end { (true, ts[k as usize]) } else { (false, tn[k as usize]) };
     if back_delay == 0.0 && arrive > t_break {
         let batter = if striker_in_danger { ctx.striker.id } else { ctx.non_striker.id };

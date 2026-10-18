@@ -1,23 +1,34 @@
-//! Match orchestration: toss, innings, overs, bowler workload, and applying
-//! each resolved delivery to the authoritative state.
+//! The authoritative match state machine.
+//!
+//! [`Match`] owns the state and exposes explicit transitions — elect at the
+//! toss, start an over with a bowler, deliver a ball with given orders,
+//! replace the incoming batter — plus *advisors* that produce the AI's choice
+//! for each of those decisions. Humans and the AI therefore drive exactly the
+//! same code path; [`crate::session`] layers turn-taking, validation and
+//! persistence on top. [`Match::play`] runs a whole match with the AI making
+//! every decision.
 
 pub mod delivery;
 
 use crate::ball::BallCondition;
+use crate::batting::decision::BattingIntent;
 use crate::content::Team;
 use crate::delivery::execution::Rhythm;
+use crate::delivery::DeliveryIntent;
 use crate::environment::Weather;
 use crate::events::DeliveryRecord;
-use crate::geometry::End;
-use crate::ground::Ground;
-use crate::math::clamp;
+use crate::fielding::FieldSetting;
+use crate::geometry::{polar_to_world, End};
+use crate::ground::{Ground, GroundView};
+use crate::math::{clamp, Vec2};
 use crate::pitch::{PitchProfile, PitchSurface};
 use crate::players::{n, PlayerId};
 use crate::rng::{hash_key, MatchSeed, Stream};
 use crate::rules::state::Innings;
 use crate::rules::Ruleset;
-use crate::tactics::choose_bowler;
-use delivery::{resolve_delivery, DeliveryContext};
+use crate::tactics::{batting_intent, choose_bowler, choose_field, eligible_bowlers, plan_delivery, sector_of, ScoringZones, Situation};
+use crate::timeline::Timeline;
+use delivery::{resolve_delivery, DeliveryContext, DeliveryOrders};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -30,7 +41,7 @@ pub enum BattingPolicy {
     Explore,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MatchSetup {
     pub seed: u64,
     pub rules: Ruleset,
@@ -42,17 +53,49 @@ pub struct MatchSetup {
     pub batting_policy: BattingPolicy,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum MatchResult {
     Won { winner: usize, margin: String },
     Tie,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+/// What the match needs next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Next {
+    /// The toss winner must choose to bat or bowl.
+    Toss,
+    /// The fielding side must pick a bowler for the next over.
+    Bowler,
+    /// Orders for the next ball.
+    Delivery,
+    Complete,
+}
+
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 struct Spell {
     /// Overs in the current spell.
     current: u32,
     last_over: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct OverState {
+    rhythm: Rhythm,
+    fatigue: f64,
+    striker_end: End,
+}
+
+/// The result of one ball, with what changed around it.
+pub struct Resolved {
+    pub record: DeliveryRecord,
+    pub timeline: Timeline,
+    /// A new batter walked in (after a wicket).
+    pub new_batter: Option<PlayerId>,
+    pub over_complete: bool,
+    pub innings_complete: bool,
+    pub match_complete: bool,
 }
 
 pub struct Match {
@@ -63,20 +106,22 @@ pub struct Match {
     pub innings: Vec<Innings>,
     pub records: Vec<DeliveryRecord>,
     pub toss_winner: usize,
-    pub batting_first: usize,
+    /// Set once the toss winner has elected.
+    pub batting_first: Option<usize>,
     pub result: Option<MatchResult>,
+    /// Rolling hash of every delivery record, for replay verification.
+    pub digest: u64,
     spells: BTreeMap<PlayerId, Spell>,
-    zones: BTreeMap<PlayerId, crate::tactics::ScoringZones>,
+    zones: BTreeMap<PlayerId, ScoringZones>,
+    seq: u32,
+    over: Option<OverState>,
 }
 
 impl Match {
     pub fn new(setup: MatchSetup) -> Result<Match, String> {
         setup.ground.validate()?;
         let seed = MatchSeed(setup.seed);
-        let mut toss = seed.rng(Stream::Toss, &[]);
-        let toss_winner = toss.below(2);
-        // Under lights with dew about, captains usually prefer to chase.
-        let bat_first = if toss.chance(0.3 - 0.2 * setup.weather.dew) { toss_winner } else { 1 - toss_winner };
+        let toss_winner = seed.rng(Stream::Toss, &[]).below(2);
         let pitch = PitchSurface::new(setup.pitch.clone(), hash_key(setup.seed, &[0x5049_5443]));
         Ok(Match {
             setup,
@@ -86,115 +131,284 @@ impl Match {
             innings: Vec::new(),
             records: Vec::new(),
             toss_winner,
-            batting_first: bat_first,
+            batting_first: None,
             result: None,
+            digest: 0,
             spells: BTreeMap::new(),
             zones: BTreeMap::new(),
+            seq: 0,
+            over: None,
         })
     }
 
-    pub fn play(&mut self) -> MatchResult {
-        self.play_innings(None);
-        let target = self.innings[0].runs + 1;
-        self.play_innings(Some(target));
-        let (a, b) = (&self.innings[0], &self.innings[1]);
-        let result = if b.runs >= target {
-            let wkts = 10 - b.wickets;
-            let balls = b.balls_remaining(&self.setup.rules);
-            MatchResult::Won { winner: b.batting, margin: format!("{wkts} wicket{} ({balls} balls left)", if wkts == 1 { "" } else { "s" }) }
-        } else if b.runs + 1 == target {
-            MatchResult::Tie
+    // ── State queries ────────────────────────────────────────────────────
+
+    pub fn next(&self) -> Next {
+        if self.result.is_some() {
+            Next::Complete
+        } else if self.batting_first.is_none() {
+            Next::Toss
+        } else if self.over.is_none() {
+            Next::Bowler
         } else {
-            let runs = a.runs - b.runs;
-            MatchResult::Won { winner: a.batting, margin: format!("{runs} run{}", if runs == 1 { "" } else { "s" }) }
-        };
-        self.result = Some(result.clone());
-        result
+            Next::Delivery
+        }
     }
 
-    fn play_innings(&mut self, target: Option<u32>) {
-        let idx = self.innings.len();
-        let batting = if idx == 0 { self.batting_first } else { 1 - self.batting_first };
+    /// The innings in progress.
+    pub fn current(&self) -> Option<&Innings> {
+        self.innings.last().filter(|i| !i.complete)
+    }
+
+    fn current_index(&self) -> usize {
+        self.innings.len() - 1
+    }
+
+    pub fn situation(&self) -> Option<Situation> {
+        self.current().map(|inn| Situation::from(&self.setup.rules, inn))
+    }
+
+    /// The end the striker is at for the current (or next) over.
+    pub fn striker_end(&self) -> End {
+        let over = self.current().map(|i| i.over_index()).unwrap_or(0);
+        if over.is_multiple_of(2) {
+            End::A
+        } else {
+            End::B
+        }
+    }
+
+    pub fn batting_team(&self) -> Option<usize> {
+        self.current().map(|i| i.batting)
+    }
+
+    pub fn bowling_team(&self) -> Option<usize> {
+        self.current().map(|i| i.bowling)
+    }
+
+    /// Distance from the striker's stumps to the rope at a batter-frame angle.
+    pub fn rope(&self, angle: f64) -> f64 {
+        let hand = self.current().map(|i| self.setup.teams[i.batting].player(i.striker).bats).unwrap_or(crate::geometry::Handedness::Right);
+        GroundView { ground: &self.setup.ground, striker_end: self.striker_end() }.distance_to_rope(Vec2::ZERO, polar_to_world(angle, 1.0, hand))
+    }
+
+    /// Bowlers who may bowl the next over without making the rest of the innings impossible to complete.
+    pub fn eligible_bowlers(&self) -> Vec<PlayerId> {
+        match self.current() {
+            Some(inn) => eligible_bowlers(&self.setup.rules, inn, &self.setup.teams[inn.bowling]),
+            None => Vec::new(),
+        }
+    }
+
+    /// Is this field legal for the next ball (count, circle, leg side restrictions)?
+    pub fn check_field(&self, field: &FieldSetting) -> Result<(), String> {
+        let inn = self.current().ok_or("no innings in progress")?;
+        let hand = self.setup.teams[inn.batting].player(inn.striker).bats;
+        let rope = |a: f64| self.rope(a);
+        field.check(hand, &rope, self.setup.rules.max_outside_circle_at(inn.over_index()), self.setup.rules.max_behind_square_leg)
+    }
+
+    // ── AI advisors ──────────────────────────────────────────────────────
+
+    /// Whether the toss winner, left to the AI, bats first.
+    pub fn ai_toss_choice(&self) -> bool {
+        // Under lights with dew about, captains usually prefer to chase.
+        self.seed.rng(Stream::Toss, &[1]).chance(0.3 - 0.2 * self.setup.weather.dew)
+    }
+
+    pub fn ai_bowler(&self) -> PlayerId {
+        let inn = self.current().expect("innings in progress");
+        let team = &self.setup.teams[inn.bowling];
+        let striker = self.setup.teams[inn.batting].player(inn.striker);
+        let mut rng = self.seed.rng(Stream::Tactics, &[self.current_index() as u64, inn.over_index() as u64, 0]);
+        choose_bowler(&self.setup.rules, inn, team, striker, &mut rng)
+    }
+
+    pub fn ai_field(&self) -> FieldSetting {
+        let inn = self.current().expect("innings in progress");
+        let bowler = self.setup.teams[inn.bowling].player(inn.bowler.expect("over in progress"));
+        let hand = self.setup.teams[inn.batting].player(inn.striker).bats;
+        let zones = self.zones.get(&inn.striker).copied().unwrap_or_default();
+        let rope = |a: f64| self.rope(a);
+        choose_field(&self.setup.rules, &Situation::from(&self.setup.rules, inn), bowler.bowling.as_ref().unwrap(), hand, &rope, &zones)
+    }
+
+    pub fn ai_delivery(&self) -> DeliveryIntent {
+        let inn = self.current().expect("innings in progress");
+        let bowler = self.setup.teams[inn.bowling].player(inn.bowler.expect("over in progress"));
+        let striker = self.setup.teams[inn.batting].player(inn.striker);
+        let mut rng = self.seed.rng(Stream::Tactics, &[self.current_index() as u64, self.seq as u64 + 1, 1]);
+        plan_delivery(&Situation::from(&self.setup.rules, inn), bowler, striker, self.ball.shine, &mut rng)
+    }
+
+    /// AI batting intent and running appetite for the next ball.
+    pub fn ai_batting(&self) -> (BattingIntent, f64) {
+        let inn = self.current().expect("innings in progress");
+        let bi = batting_intent(&self.setup.rules, &Situation::from(&self.setup.rules, inn), inn.batter(inn.striker).balls);
+        (bi, bi.aggression)
+    }
+
+    // ── Transitions ──────────────────────────────────────────────────────
+
+    /// The toss winner elects to bat (`true`) or bowl first.
+    pub fn elect(&mut self, bat_first: bool) -> Result<(), String> {
+        if self.batting_first.is_some() {
+            return Err("the toss has already been decided".into());
+        }
+        let batting = if bat_first { self.toss_winner } else { 1 - self.toss_winner };
+        self.batting_first = Some(batting);
+        self.start_innings(None);
+        Ok(())
+    }
+
+    fn start_innings(&mut self, target: Option<u32>) {
+        let batting = if self.innings.is_empty() { self.batting_first.expect("toss decided") } else { 1 - self.innings[0].batting };
         let order = self.setup.teams[batting].players.iter().map(|p| p.id).collect();
         self.innings.push(Innings::new(batting, 1 - batting, order, target));
         self.ball = BallCondition::new_white();
         self.spells.clear();
         self.zones.clear();
-        let mut seq = 0u32;
-        while !self.innings[idx].complete {
-            self.play_over(idx, &mut seq);
+        self.seq = 0;
+        self.over = None;
+    }
+
+    pub fn start_over(&mut self, bowler: PlayerId) -> Result<(), String> {
+        if self.next() != Next::Bowler {
+            return Err("not waiting for a bowler".into());
         }
-    }
-
-    fn fatigue(&self, id: PlayerId, idx: usize) -> f64 {
-        let team = &self.setup.teams[self.innings[idx].bowling];
-        let stamina = team.player(id).bowling.as_ref().map(|b| b.skills.stamina).unwrap_or(50.0);
-        let spell = self.spells.get(&id).map(|s| s.current).unwrap_or(0) as f64;
-        let total = self.innings[idx].overs_bowled_by(id) as f64;
-        clamp((0.06 * (spell - 1.0).max(0.0) + 0.02 * total) * (1.3 - n(stamina)), 0.0, 0.6)
-    }
-
-    fn play_over(&mut self, idx: usize, seq: &mut u32) {
-        let rules = &self.setup.rules;
-        let inn = &self.innings[idx];
-        let over = inn.over_index();
-        let batting = &self.setup.teams[inn.batting];
-        let bowling = &self.setup.teams[inn.bowling];
-        let striker = batting.player(inn.striker);
-        let mut trng = self.seed.rng(Stream::Tactics, &[idx as u64, over as u64, 0]);
-        let bowler = choose_bowler(rules, inn, bowling, striker, &mut trng);
+        if !self.eligible_bowlers().contains(&bowler) {
+            return Err(format!("player {bowler} cannot bowl the next over"));
+        }
+        let idx = self.current_index();
+        let over = self.innings[idx].over_index();
         let spell = self.spells.entry(bowler).or_default();
         spell.current = if spell.last_over.is_some_and(|l| l + 2 == over) { spell.current + 1 } else { 1 };
         spell.last_over = Some(over);
         self.innings[idx].start_over(bowler);
-        let profile = bowling.player(bowler).bowling.clone().expect("bowler");
+        let team = &self.setup.teams[self.innings[idx].bowling];
+        let profile = team.player(bowler).bowling.clone().expect("eligible bowlers can bowl");
         let rhythm = Rhythm::draw(&profile, &mut self.seed.rng(Stream::Execution, &[idx as u64, over as u64, 0x5248]));
-        let fatigue = self.fatigue(bowler, idx);
-        // First over of each innings is bowled from end B, so the striker is at end A.
-        let striker_end = if over.is_multiple_of(2) { End::A } else { End::B };
+        let stamina = profile.skills.stamina;
+        let spell_overs = spell_overs(&self.spells, bowler) as f64;
+        let total = self.innings[idx].overs_bowled_by(bowler) as f64;
+        let fatigue = clamp((0.06 * (spell_overs - 1.0).max(0.0) + 0.02 * total) * (1.3 - n(stamina)), 0.0, 0.6);
+        self.over = Some(OverState { rhythm, fatigue, striker_end: self.striker_end() });
+        Ok(())
+    }
 
-        loop {
-            *seq += 1;
-            let outcome = {
-                let ctx = DeliveryContext {
-                    rules: &self.setup.rules,
-                    seed: self.seed,
-                    innings_index: idx,
-                    seq: *seq,
-                    inn: &self.innings[idx],
-                    batting: &self.setup.teams[self.innings[idx].batting],
-                    bowling: &self.setup.teams[self.innings[idx].bowling],
-                    ground: &self.setup.ground,
-                    pitch: &self.pitch,
-                    weather: &self.setup.weather,
-                    ball: &self.ball,
-                    striker_end,
-                    rhythm,
-                    fatigue,
-                    explore: self.setup.batting_policy == BattingPolicy::Explore,
-                    zones: self.zones.get(&self.innings[idx].striker).copied().unwrap_or_default(),
-                };
-                resolve_delivery(&ctx)
-            };
-            let mut rec = outcome.record;
-            if let (Some(h), true) = (&rec.hit, rec.adjudication.batter_runs > 0) {
-                self.zones.entry(rec.striker).or_default()[crate::tactics::sector_of(h.region_angle)] += rec.adjudication.batter_runs as f64;
-            }
-            let applied = self.innings[idx].apply(&self.setup.rules, &rec.adjudication, outcome.run_out_end);
+    /// Send in someone other than the next batter in the order, before they face a ball.
+    pub fn swap_incoming(&mut self, batter: PlayerId) -> Result<PlayerId, String> {
+        let idx = self.innings.len().checked_sub(1).ok_or("no innings in progress")?;
+        self.innings[idx].replace_incoming(batter)
+    }
+
+    /// Bowl one ball with the given orders.
+    pub fn deliver(&mut self, field: FieldSetting, intent: DeliveryIntent, batting: BattingIntent, running: f64) -> Resolved {
+        let over = self.over.expect("deliver() needs an over in progress");
+        let idx = self.current_index();
+        self.seq += 1;
+        let orders = DeliveryOrders { field, intent, batting, running };
+        let outcome = {
             let inn = &self.innings[idx];
-            rec.score_after = (inn.runs, inn.wickets, inn.legal_balls);
+            let ctx = DeliveryContext {
+                rules: &self.setup.rules,
+                seed: self.seed,
+                innings_index: idx,
+                seq: self.seq,
+                inn,
+                batting: &self.setup.teams[inn.batting],
+                bowling: &self.setup.teams[inn.bowling],
+                ground: &self.setup.ground,
+                pitch: &self.pitch,
+                weather: &self.setup.weather,
+                ball: &self.ball,
+                striker_end: over.striker_end,
+                rhythm: over.rhythm,
+                fatigue: over.fatigue,
+                explore: self.setup.batting_policy == BattingPolicy::Explore,
+                orders: &orders,
+            };
+            resolve_delivery(&ctx)
+        };
+        let mut rec = outcome.record;
+        if let (Some(h), true) = (&rec.hit, rec.adjudication.batter_runs > 0) {
+            self.zones.entry(rec.striker).or_default()[sector_of(h.region_angle)] += rec.adjudication.batter_runs as f64;
+        }
+        let applied = self.innings[idx].apply(&self.setup.rules, &rec.adjudication, outcome.run_out_end);
+        let inn = &self.innings[idx];
+        rec.score_after = (inn.runs, inn.wickets, inn.legal_balls);
 
-            for (p, vn) in &outcome.wear.pitch_impacts {
-                self.pitch.record_impact(*p, striker_end, *vn);
+        for (p, vn) in &outcome.wear.pitch_impacts {
+            self.pitch.record_impact(*p, over.striker_end, *vn);
+        }
+        self.pitch.record_footmarks(outcome.wear.footmark_side, over.striker_end);
+        // Dew settles as the evening goes on: more in the second innings.
+        let dew = self.setup.weather.dew * if idx == 0 { 0.4 } else { 1.0 };
+        self.ball.after_delivery(rec.adjudication.legal, self.pitch.profile.abrasiveness, outcome.wear.outfield_contacts, dew);
+        let bytes = serde_json::to_vec(&rec).expect("records serialise");
+        self.digest = bytes.iter().fold(self.digest ^ 0xCBF2_9CE4_8422_2325, |h, b| (h ^ *b as u64).wrapping_mul(0x0100_0000_01B3));
+        self.records.push(rec.clone());
+
+        if applied.over_complete || applied.innings_complete {
+            self.over = None;
+        }
+        let mut match_complete = false;
+        if applied.innings_complete {
+            if idx == 0 {
+                let target = self.innings[0].runs + 1;
+                self.start_innings(Some(target));
+            } else {
+                self.result = Some(self.compute_result());
+                match_complete = true;
             }
-            self.pitch.record_footmarks(outcome.wear.footmark_side, striker_end);
-            // Dew settles as the evening goes on: more in the second innings.
-            let dew = self.setup.weather.dew * if idx == 0 { 0.4 } else { 1.0 };
-            self.ball.after_delivery(rec.adjudication.legal, self.pitch.profile.abrasiveness, outcome.wear.outfield_contacts, dew);
-            self.records.push(rec);
-            if applied.over_complete || applied.innings_complete {
-                break;
+        }
+        Resolved {
+            record: rec,
+            timeline: outcome.timeline,
+            new_batter: if applied.innings_complete { None } else { applied.new_batter },
+            over_complete: applied.over_complete,
+            innings_complete: applied.innings_complete,
+            match_complete,
+        }
+    }
+
+    fn compute_result(&self) -> MatchResult {
+        let (a, b) = (&self.innings[0], &self.innings[1]);
+        let target = a.runs + 1;
+        if b.runs >= target {
+            let wkts = 10 - b.wickets;
+            let balls = b.balls_remaining(&self.setup.rules);
+            MatchResult::Won { winner: b.batting, margin: format!("{wkts} wicket{} ({balls} balls left)", if wkts == 1 { "" } else { "s" }) }
+        } else if b.runs == a.runs {
+            MatchResult::Tie
+        } else {
+            let runs = a.runs - b.runs;
+            MatchResult::Won { winner: a.batting, margin: format!("{runs} run{}", if runs == 1 { "" } else { "s" }) }
+        }
+    }
+
+    /// Play the rest of the match with the AI making every decision.
+    pub fn play(&mut self) -> MatchResult {
+        loop {
+            match self.next() {
+                Next::Toss => {
+                    let choice = self.ai_toss_choice();
+                    self.elect(choice).expect("toss pending");
+                }
+                Next::Bowler => {
+                    let b = self.ai_bowler();
+                    self.start_over(b).expect("AI picks an eligible bowler");
+                }
+                Next::Delivery => {
+                    let (bi, running) = self.ai_batting();
+                    self.deliver(self.ai_field(), self.ai_delivery(), bi, running);
+                }
+                Next::Complete => return self.result.clone().expect("complete"),
             }
         }
     }
+}
+
+fn spell_overs(spells: &BTreeMap<PlayerId, Spell>, id: PlayerId) -> u32 {
+    spells.get(&id).map(|s| s.current).unwrap_or(0)
 }

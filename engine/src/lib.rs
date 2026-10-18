@@ -21,9 +21,19 @@ pub mod rng;
 pub mod rules;
 pub mod running;
 pub mod scorecard;
+pub mod session;
 pub mod sim;
 pub mod tactics;
+pub mod timeline;
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Bumped whenever simulation behaviour changes; recorded in every replay.
 pub const MODEL_VERSION: &str = "physics-0.1";
+
+/// Identifies everything that affects simulated outcomes: the model version and
+/// the embedded shot knowledge. Replays are only exact under the same fingerprint.
+pub fn model_fingerprint() -> String {
+    let knowledge = include_str!("../../data/knowledge/shots.json");
+    let h = knowledge.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01B3));
+    format!("{MODEL_VERSION}+{:08x}", h >> 32)
+}

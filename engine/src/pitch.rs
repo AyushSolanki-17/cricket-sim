@@ -9,7 +9,8 @@ use crate::math::{clamp, Vec2};
 use crate::rng::{hash_key, Rng};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PitchProfile {
     pub name: String,
     /// 0 (soft, slow) .. 1 (rock hard, pace and bounce).
@@ -63,7 +64,7 @@ pub struct SurfaceProps {
     pub tilt_sd: f64,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 struct Cell {
     wear: f64,
     footmark: f64,
@@ -73,7 +74,7 @@ const CELL: f64 = 0.2;
 const STRIP_HALF_LEN: f64 = HALF_PITCH + 1.6;
 const STRIP_HALF_WIDTH: f64 = PITCH_HALF_WIDTH + 0.3;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PitchSurface {
     pub profile: PitchProfile,
     nx: usize,

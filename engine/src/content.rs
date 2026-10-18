@@ -12,6 +12,7 @@ use crate::players::*;
 use crate::rng::{hash_key, Rng};
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BatArchetype {
@@ -24,6 +25,7 @@ pub enum BatArchetype {
     Tailender,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BowlArchetype {
@@ -37,14 +39,16 @@ pub enum BowlArchetype {
     PartTimeMedium,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BowlSpec {
     pub arm: BowlingArm,
     pub archetype: BowlArchetype,
     pub tier: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlayerSpec {
     pub name: String,
     pub bats: Handedness,
@@ -64,7 +68,8 @@ fn default_fielding() -> f64 {
     65.0
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TeamSpec {
     pub name: String,
     pub short: String,
@@ -72,7 +77,7 @@ pub struct TeamSpec {
     pub players: Vec<PlayerSpec>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Team {
     pub name: String,
     pub short: String,
@@ -241,4 +246,35 @@ fn build_bowling(b: &BowlSpec, height: f64, rng: &mut Rng) -> BowlingProfile {
         PartTimeSpin => vec![StockSpin, Quicker, Slider],
     };
     BowlingProfile { arm: b.arm, style, action, skills, repertoire }
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PitchPreset {
+    pub key: String,
+    pub profile: crate::pitch::PitchProfile,
+}
+
+/// Squads, grounds and pitches bundled with the engine.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Catalog {
+    pub teams: Vec<TeamSpec>,
+    pub grounds: Vec<crate::ground::GroundSpec>,
+    pub pitches: Vec<PitchPreset>,
+}
+
+pub fn catalog() -> Catalog {
+    let parse = |s: &str| serde_json::from_str(s).expect("bundled content is valid");
+    Catalog {
+        teams: vec![parse(include_str!("../../data/teams/mariners.json")), parse(include_str!("../../data/teams/thunder.json"))],
+        grounds: vec![
+            serde_json::from_str(include_str!("../../data/grounds/harbour_oval.json")).expect("bundled ground"),
+            serde_json::from_str(include_str!("../../data/grounds/garden_park.json")).expect("bundled ground"),
+        ],
+        pitches: ["flat", "turner", "green", "bouncy"]
+            .iter()
+            .map(|k| PitchPreset { key: k.to_string(), profile: crate::pitch::PitchProfile::by_key(k).expect("preset") })
+            .collect(),
+    }
 }
