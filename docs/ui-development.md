@@ -320,15 +320,19 @@ normal `MatchConfig`.
 wear rate; stylised red-soil, black-clay, English clay-loam, South African
 hard-loam, Australian compacted-loam and blended starter recipes; and local
 soft-edged oval `PitchPatch` treatments placed on a true-proportion strip in
-fixed ground coordinates. Treatments have a selectable along-strip length
-and across-strip width; the default centre is at a common 5–8 m good-length
-zone from End A, rather than mid-pitch. Material palettes change the strip's
+fixed ground coordinates. The wide strip has metre rulers counting from both
+ends and marks each 5–8 m good-length area. Treatments have a selectable
+along-strip length and across-strip width; pointer drags lay overlapping,
+feathered stamps for continuous groundstaff treatments. The default centre is
+at a common 5–8 m good-length zone from End A, rather than mid-pitch. Pitch
+character and weather presets provide quick choices, with detailed sliders
+under fine tuning; all choices update the engine input profile. Material palettes change the strip's
 soil tone and grass texture. Roll,
 water and mow actions change base profile values. `PitchSurface::props_at`
 blends a patch's physical properties by distance at each impact, so roughness
 changes friction/turn and uneven bounce, moisture/hardness change restitution,
 and grass/moisture affect seam response. Normal ball-impact wear continues to
-accumulate on top of these initial treatments. Weather sliders submit
+accumulate on top of these initial treatments. Weather settings submit
 temperature, pressure, humidity, cloud, wind, direction and dew through
 `MatchConfig`; those values feed the existing ballistics and wet ball/outfield
 models.
@@ -347,4 +351,4 @@ off-pitch movement from engine delivery records. The workshop prepares a
 single T20 match; the current engine does not model a time-varying rain forecast,
 covering operations, groundstaff labour or multi-day weather progression.
 Rain itself is not an editable weather input yet. Local treatments are capped
-at 40 and do not yet have brush strokes or saveable named pitch templates.
+at 240 and do not yet have saveable named pitch templates.
