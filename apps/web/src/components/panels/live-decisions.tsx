@@ -11,6 +11,7 @@ import type {
 } from "@cricket-sim/engine";
 import type { MatchController } from "@/engine/controller";
 import { BowlingPanel, type FieldDesk, type PlanTab } from "./bowling-panel";
+import { BowlingIcon, RoleIcon } from "./player-icon";
 
 function IntentSlider({
   label,
@@ -75,18 +76,19 @@ export function LiveDecisionPanel({
         <p className="eyebrow">YOUR NEXT DECISION</p>
         <h2>Choose your next bowler</h2>
         <div className="choice-list">
-          {decision.eligible.map((bowler) => (
-            <button
+          {decision.eligible.map((bowler) => {
+            const player = view.teams.flatMap((team) => team.players).find((candidate) => candidate.id === bowler.player);
+            return <button
               key={bowler.player}
               disabled={disabled}
               className={bowler.player === decision.recommended ? "primary" : ""}
               onClick={() => submit({ type: "choose_bowler", team: decision.team, bowler: bowler.player })}
             >
-              <strong>{bowler.name}</strong>
+              <strong className="choice-player">{player && <BowlingIcon player={player} />}{bowler.name}</strong>
               <span>{bowler.style} · {bowler.overs_left} ov · {bowler.wickets} wkt{bowler.wickets === 1 ? "" : "s"}</span>
               {bowler.player === decision.recommended && <small>Recommended</small>}
-            </button>
-          ))}
+            </button>;
+          })}
         </div>
         <div className="decision-actions">{auto}</div>
       </section>
@@ -100,8 +102,9 @@ export function LiveDecisionPanel({
         <div className="choice-list">
           {[decision.incoming, ...decision.candidates.filter((id) => id !== decision.incoming)].map((id) => {
             const player = teamPlayers.find((candidate) => candidate.id === id);
+            const playerRecord = view.teams.flatMap((team) => team.players).find((candidate) => candidate.id === id);
             return <button key={id} disabled={disabled} className={id === decision.incoming ? "primary" : ""} onClick={() => submit({ type: "choose_batter", team: decision.team, batter: id })}>
-              <strong>{player?.name ?? `Player ${id}`}</strong>
+              <strong className="choice-player">{playerRecord && <RoleIcon role={playerRecord.role} />}{player?.name ?? `Player ${id}`}</strong>
               {id === decision.incoming && <small>Next in order</small>}
             </button>;
           })}

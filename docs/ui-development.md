@@ -308,6 +308,77 @@ commit, and the seed-7 state hash is still `f769ac343044d941`.
 - Portrait tablets and phones use the stacked, scrolling layout.
 - The production build is not checked.
 
+
+## Over-by-over tracking and the full-window predicted path (19 October 2026)
+
+**Objective.** Make it easy to compare balls and correct the next one: see the
+planned ball against every ball of the over (or spell) in one large picture,
+and replay a whole over's tracking rather than only the last ball.
+
+**What exists.**
+- *Full window* on the Predicted path card (`panels/plan-tracking.tsx`): a
+  full-window dialog with all three views at once (behind the bowler, pitch
+  map, side-on). The plan is drawn in purple over this bowler's balls from
+  *This over* or *This spell*, numbered at the pitching point and coloured by
+  outcome. Choosing a ball draws it bowled against aimed and says how the plan
+  differs ("This plan against ball 2 as bowled: pitches 0.4 m fuller, passes
+  the stumps 6 cm wider of off"). Fuller / Shorter / Wider / Towards leg and
+  *Bowl this plan* sit alongside, and the drawing re-plans live.
+- *Ball tracking* (match stage) now opens the whole over
+  (`tracking/over-tracking.tsx`, `OverReplay`): every ball of the over
+  overlaid, ‹ › to step through the innings' overs, a ball strip to focus one
+  (bowled vs aimed, what it did, the LBW review panels), or *All*.
+- Balls to left- and right-handers share one drawing on the same physical
+  pitch: tracks are converted into the reference batter's frame with
+  `trackForHand` (a mirror of the off-positive coordinates; the ball itself is
+  unchanged). The strip marks balls to the other hand.
+
+**Interfaces.** `TrackLayer` gained `tag` and `tone`, and `TrackKind` gained
+`ball` (a faint, numbered comparison track). Pure helpers in `game/tracking.ts`:
+`ballsOfOver`, `spellBalls`, `comparePlan`, `trackForHand`. Layout is sized to
+the window (`.tracking-full`, `.over-tracking-views`) and stacks on narrow
+screens. The tracking dialogs' header no longer sits above the dialog's top
+edge (it was written for padded analysis sections).
+
+**Tests.** Unit tests for the four helpers (`game/tracking.test.ts`). The
+bowling-plan e2e opens the full window, focuses a ball, nudges the plan and
+checks the comparison, then checks the over replay. Screenshots verified at
+1440×900 and 420×900.
+
+**Also changed.** Engine changes made earlier the same day moved seed-7
+outcomes: the pinned result, hash and first ball in `live-match.spec.ts` and
+`match.spec.ts` are updated; the bowling-plan e2e now digs the bouncer in
+until it passes the (now taller) striker's shoulder before expecting the
+bouncer warning. The dev server only copies the WASM at start: after
+`pnpm engine:build`, run `pnpm --filter @cricket-sim/web copy:wasm` or restart it.
+
+**Remaining.** `live-match.spec.ts` › "accessible fielder list" fails because
+the *Player positions* list was removed from `ground-view.tsx` in separate,
+uncommitted web work; that test needs updating with that change.
+
+### Keeper's view, release point and show/hide (19 October 2026)
+
+- **Release point follows the bowler.** Every track starts at the engine's
+  `release` point, whose height comes from the bowler's height and arm action
+  (`docs/engine.md`, *Bodies and actions*). Each track now marks it (◇), and
+  the side-on and keeper's views label it ("release 2.31 m": the plan's, else
+  the focused ball's, so labels never stack). The plan readout states it too.
+- **Keeper's view** (`keeperProjector`, `KeeperSurface`): a level camera just
+  behind the striker's stumps at a crouching keeper's eye height, looking at
+  the bowler, with 1.5 / 2.0 / 2.5 m guides at the bowler's popping crease.
+  Release height and the bounce read directly; the off side is on the
+  opposite screen side to the bowler's-end views. Available on the predicted
+  path card, in the replay, and as the main view in the full windows.
+- **Declutter.** In both full windows each ball has a show/hide checkbox, with
+  *Show all* / *Hide all*; the predicted path has a *New plan* checkbox.
+  Focusing a hidden ball shows it. *Overview* clears the focus.
+- **Compact card header.** The predicted-path card uses short view names
+  (Bowler / Keeper / Side, full names as accessible labels) and an icon
+  button for the full window, so the drawing keeps its height in the desk.
+- Tests: `keeperProjector` unit tests (height ordering, perspective, mirrored
+  off side, both hands); the bowling-plan e2e toggles the plan and the balls,
+  switches to the keeper's view and checks the release label.
+
 ### Pitch workshop and authored surface patches (19 October 2026)
 
 **Objective.** Make match preparation materially affect ball behaviour, with a

@@ -1,6 +1,6 @@
 import type { MatchView } from "@cricket-sim/engine";
 import type { MatchState } from "@/engine/controller";
-import { overs, rate } from "@/game/format";
+import { bowlingLabel, overs, rate } from "@/game/format";
 import { ThisOver } from "./this-over";
 
 export function Scoreboard({
@@ -99,6 +99,11 @@ export function Scoreboard({
               <div key={index}>
                 <span>
                   {index === 0 ? "▶" : "○"} {player?.name ?? "Awaiting batter"}
+                  {player && (
+                    <small className="player-style-label">
+                      {player.bats === "Left" ? "LHB" : "RHB"}
+                    </small>
+                  )}
                 </span>
                 <strong>{card ? `${card.runs} (${card.balls})` : "—"}</strong>
                 <small>
@@ -109,7 +114,14 @@ export function Scoreboard({
             ))}
           </div>
           <div className="bowling-figures">
-            <span>▲ {bowlerPlayer?.name ?? "Next bowler to be selected"}</span>
+            <span>
+              ▲ {bowlerPlayer?.name ?? "Next bowler to be selected"}
+              {bowlerPlayer && (
+                <small className="player-style-label">
+                  {bowlingLabel(bowlerPlayer)}
+                </small>
+              )}
+            </span>
             <strong>
               {bowlerCard ? `${bowlerCard.wickets}/${bowlerCard.runs}` : "—"}
             </strong>

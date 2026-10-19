@@ -14,6 +14,7 @@ import { FieldOverlay, fieldPeople } from "@/components/ground/field-overlay";
 import { CommentaryFeed } from "@/components/match/commentary-feed";
 import { useElementSize } from "@/components/use-element-size";
 import { EffortGauge, FlightPicker, ReleasePicker } from "./delivery-controls";
+import { PlanTrackingDialog } from "./plan-tracking";
 
 type BowlDecision = Extract<Decision, { type: "bowl" }>;
 
@@ -133,12 +134,13 @@ const SHORT_LINES: Record<LineBand, string> = {
   Pads: "pads",
 };
 
-function LinePicker({ menu, hand, plan, preview, history, onPick, disabled }: { menu: BowlingMenu; hand: Handedness; plan: BowlingPlan; preview: DeliveryPreview | null; history: History[]; onPick(band: LineBand): void; disabled: boolean }) {
+function LinePicker({ menu, hand, plan, preview, history, batterHeight, onPick, disabled }: { menu: BowlingMenu; hand: Handedness; plan: BowlingPlan; preview: DeliveryPreview | null; history: History[]; batterHeight?: number; onPick(band: LineBand): void; disabled: boolean }) {
   // Drawn at the card's size and stretched across, so each line corridor is wider.
   const [surface, size] = useElementSize<HTMLDivElement>();
   const width = Math.max(120, size?.width ?? 230);
   const height = Math.max(60, Math.min(size?.height ?? 200, width * 0.75));
-  const [offMin, offMax, zMax] = [-0.45, 1, 1.2];
+  const [offMin, offMax] = [-0.45, 1];
+  const zMax = Math.max(1.2, batterHeight ? batterHeight * 1.08 : 1.2);
   const project = stumpsProjector(hand, width, height, offMin, offMax, zMax, true);
   const bands = zones(menu.lines, (choice) => choice.line_m, offMin, offMax);
   const order = [...bands].reverse().map((zone) => zone.item.band);
@@ -177,6 +179,14 @@ function LinePicker({ menu, hand, plan, preview, history, onPick, disabled }: { 
         {[-STUMP_HALF_WIDTH, 0, STUMP_HALF_WIDTH].map((off) => {
           const [x, y] = project(off, STUMP_HEIGHT);
           return <rect key={off} className="stump" x={x - 2} y={y} width={4} height={ground - y} />;
+        })}
+        {batterHeight && ([
+          [0.52 * batterHeight, "waist"],
+          [0.8 * batterHeight, "shoulder"],
+          [batterHeight, "head"],
+        ] as Array<[number, string]>).map(([z, label]) => {
+          const [, y] = project(0, z);
+          return <g key={label} className={`batter-height batter-height-${label}`}><line className="height-guide" x1={0} y1={y} x2={width} y2={y} /><text className="axis-label" x={width - 3} y={y - 2} textAnchor="end">{label}</text></g>;
         })}
         <text className="axis-label" x={project(0.75, 0)[0]} y={height - 2} textAnchor="middle">off side</text>
         <text className="axis-label" x={project(-0.32, 0)[0]} y={height - 2} textAnchor="middle">leg</text>
@@ -241,6 +251,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
   const hand = decision.striker_hand;
   const [plan, setPlan] = useState<BowlingPlan>(() => initialPlan(menu, decision));
   const [previewView, setPreviewView] = useState<TrackView>("behind");
+  const [fullPath, setFullPath] = useState(false);
   const intent = useMemo(() => intentFromPlan(menu, plan), [menu, plan]);
   const [preview, setPreview] = useState<DeliveryPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -372,6 +383,30 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
   );
 
   const savedInUse = choice?.source === "saved";
+  const readout = preview && (
+    <>
+      <p className="plan-readout">
+        {Math.round(preview.track.speed_kmh)} km/h · release {preview.track.release.z.toFixed(2)} m ·{" "}
+        {preview.track.pitched ? `pitches ${preview.track.pitched.x.toFixed(1)} m (${preview.length ? menu.lengths.find((choice) => choice.band === preview.length)?.label : "full toss"})` : "full toss"} · {preview.line}
+        {stumps ? ` · ${verdictText[stumps.verdict].toLowerCase()}` : ""}
+        {Math.abs(preview.track.swing) >= 0.01 ? ` · ${spin ? "drifts" : "swings"} ${Math.round(Math.abs(preview.track.swing) * 100)} cm ${preview.track.swing > 0 ? "away" : "in"}` : ""}
+        {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${spin ? "turns" : "seams"} ${Math.round(Math.abs(preview.track.deviation) * 100)} cm ${preview.track.deviation > 0 ? "away" : "in"}` : ""}
+      </p>
+      {preview.warnings.length > 0 && (
+        <ul className="plan-warnings">
+          {preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}
+        </ul>
+      )}
+    </>
+  );
+  const nudges = (
+    <>
+      {fine("Fuller", { lengthNudge: plan.lengthNudge - LENGTH_NUDGE })}
+      {fine("Shorter", { lengthNudge: plan.lengthNudge + LENGTH_NUDGE })}
+      {fine("Wider", { lineNudge: plan.lineNudge + LINE_NUDGE })}
+      {fine("Towards leg", { lineNudge: plan.lineNudge - LINE_NUDGE })}
+    </>
+  );
   return (
     <section className="decision-panel bowling-panel" aria-label="Bowling plan" onKeyDown={quickKeys}>
       <div className="plan-heading">
@@ -489,7 +524,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
             </div>
           </div>
           <div className="plan-card plan-line">
-            <LinePicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.stumps} disabled={disabled} onPick={(line) => update({ line, lineNudge: 0 })} />
+            <LinePicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.stumps} batterHeight={striker?.physical.height_m} disabled={disabled} onPick={(line) => update({ line, lineNudge: 0 })} />
             <div className="nudges" aria-label="Fine-tune line">
               {fine("Wider", { lineNudge: plan.lineNudge + LINE_NUDGE })}
               {fine("Towards leg", { lineNudge: plan.lineNudge - LINE_NUDGE })}
@@ -498,7 +533,10 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
           <div className="plan-card plan-preview" aria-live="polite">
             <div className="plan-preview-head">
               <strong>Predicted path</strong>
-              <ViewSwitch value={previewView} onChange={setPreviewView} views={["behind", "side"]} />
+              <ViewSwitch value={previewView} onChange={setPreviewView} views={["behind", "keeper", "side"]} compact />
+              <button type="button" className="expand-button" aria-haspopup="dialog" aria-label="Full window: the predicted path against every ball of the over" title="Full window: the predicted path against every ball of the over" onClick={() => setFullPath(true)}>
+                <span aria-hidden="true">⤢</span>
+              </button>
             </div>
             {lastBall && (
               <label className="switch compare-switch">
@@ -511,6 +549,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
                 <TrackDrawing
                   key={previewView}
                   hand={hand}
+                  batterHeight={striker?.physical.height_m}
                   view={previewView}
                   animate={false}
                   layers={comparing ? [{ track: lastBall.tracking.intended, kind: "intended" }, { track: lastBall.tracking.actual, kind: "actual" }, { track: preview.track, kind: "plan" }] : [{ track: preview.track, kind: "plan" }]}
@@ -522,18 +561,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
                     <p className="compare-readout">Last ball: {lastVerdict ?? "no comparison"}</p>
                   </>
                 )}
-                <p className="plan-readout">
-                  {Math.round(preview.track.speed_kmh)} km/h ·{" "}
-                  {preview.track.pitched ? `pitches ${preview.track.pitched.x.toFixed(1)} m (${preview.length ? menu.lengths.find((choice) => choice.band === preview.length)?.label : "full toss"})` : "full toss"} · {preview.line}
-                  {stumps ? ` · ${verdictText[stumps.verdict].toLowerCase()}` : ""}
-                  {Math.abs(preview.track.swing) >= 0.01 ? ` · ${spin ? "drifts" : "swings"} ${Math.round(Math.abs(preview.track.swing) * 100)} cm ${preview.track.swing > 0 ? "away" : "in"}` : ""}
-                  {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${spin ? "turns" : "seams"} ${Math.round(Math.abs(preview.track.deviation) * 100)} cm ${preview.track.deviation > 0 ? "away" : "in"}` : ""}
-                </p>
-                {preview.warnings.length > 0 && (
-                  <ul className="plan-warnings">
-                    {preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}
-                  </ul>
-                )}
+                {readout}
               </>
             ) : (
               <p className="plan-caption">{previewError ?? "Working out the path…"}</p>
@@ -562,6 +590,32 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
         {decision.previous && <button disabled={disabled || fieldLegal === false} onClick={() => bowl(decision.previous!.delivery)}>Same again</button>}
         <button className="primary decision-submit" disabled={disabled || fieldLegal === false} onClick={send}>Bowl this plan</button>
       </div>
+      <PlanTrackingDialog
+        open={fullPath}
+        onClose={() => setFullPath(false)}
+        preview={preview}
+        view={view}
+        hand={hand}
+        batterHeight={striker?.physical.height_m}
+        deliveries={events}
+        bowler={decision.bowler}
+        readout={readout}
+        controls={
+          <>
+            <div className="nudges" aria-label="Correct the plan">{nudges}</div>
+            <button
+              className="primary"
+              disabled={disabled || fieldLegal === false}
+              onClick={() => {
+                setFullPath(false);
+                send();
+              }}
+            >
+              Bowl this plan
+            </button>
+          </>
+        }
+      />
       {fieldDesk.slot && fieldDesk.camera && fieldResolved && createPortal(
         <FieldOverlay
           camera={fieldDesk.camera}

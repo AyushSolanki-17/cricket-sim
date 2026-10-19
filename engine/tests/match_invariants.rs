@@ -33,27 +33,49 @@ fn matches_obey_the_laws_and_add_up() {
         for (i, inn) in m.innings.iter().enumerate() {
             // Scorecards add up.
             let bat: u32 = inn.batters.iter().map(|b| b.runs).sum();
-            assert_eq!(bat + inn.extras.total(), inn.runs, "seed {seed} innings {i} batting card");
+            assert_eq!(
+                bat + inn.extras.total(),
+                inn.runs,
+                "seed {seed} innings {i} batting card"
+            );
             let bowl: u32 = inn.bowlers.iter().map(|b| b.runs).sum();
-            assert_eq!(bowl + inn.extras.byes + inn.extras.leg_byes, inn.runs, "seed {seed} innings {i} bowling card");
+            assert_eq!(
+                bowl + inn.extras.byes + inn.extras.leg_byes,
+                inn.runs,
+                "seed {seed} innings {i} bowling card"
+            );
             let wk: u32 = inn.bowlers.iter().map(|b| b.wickets).sum();
-            let run_outs = inn.batters.iter().filter(|b| b.out.is_some_and(|w| !w.bowler_credited)).count() as u32;
+            let run_outs = inn
+                .batters
+                .iter()
+                .filter(|b| b.out.is_some_and(|w| !w.bowler_credited))
+                .count() as u32;
             assert_eq!(wk + run_outs, inn.wickets);
             // Quotas.
             for b in &inn.bowlers {
-                assert!(b.legal_balls <= rules.max_overs_per_bowler * 6, "seed {seed}: bowler over quota");
+                assert!(
+                    b.legal_balls <= rules.max_overs_per_bowler * 6,
+                    "seed {seed}: bowler over quota"
+                );
             }
             // Terminal condition.
             let chased = inn.target.is_some_and(|t| inn.runs >= t);
-            assert!(inn.wickets == 10 || inn.legal_balls == 120 || chased, "seed {seed} innings {i} ended early");
+            assert!(
+                inn.wickets == 10 || inn.legal_balls == 120 || chased,
+                "seed {seed} innings {i} ended early"
+            );
             assert!(inn.legal_balls <= 120 && inn.wickets <= 10);
             // No bowler bowls consecutive overs; overs have six legal balls.
             let recs: Vec<_> = m.records.iter().filter(|r| r.innings == i).collect();
-            let mut over_bowlers: Vec<(u32, u32)> = recs.iter().map(|r| (r.over, r.bowler)).collect();
+            let mut over_bowlers: Vec<(u32, u32)> =
+                recs.iter().map(|r| (r.over, r.bowler)).collect();
             over_bowlers.dedup();
             for w in over_bowlers.windows(2) {
                 assert_ne!(w[0].0, w[1].0, "one bowler per over");
-                assert_ne!(w[0].1, w[1].1, "seed {seed}: consecutive overs by the same bowler");
+                assert_ne!(
+                    w[0].1, w[1].1,
+                    "seed {seed}: consecutive overs by the same bowler"
+                );
             }
             // Score after each delivery never decreases; free hits follow no-balls.
             for w in recs.windows(2) {
@@ -66,7 +88,11 @@ fn matches_obey_the_laws_and_add_up() {
                 assert!(r.release.pos.is_finite() && r.release.speed_kmh.is_finite());
                 if let Some(w) = r.adjudication.wicket {
                     if r.free_hit || r.adjudication.no_ball.is_some() {
-                        assert_eq!(w.kind, cts_engine::rules::DismissalKind::RunOut, "only run outs off a free hit or no-ball");
+                        assert_eq!(
+                            w.kind,
+                            cts_engine::rules::DismissalKind::RunOut,
+                            "only run outs off a free hit or no-ball"
+                        );
                     }
                 }
             }

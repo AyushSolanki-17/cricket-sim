@@ -7,7 +7,9 @@
 //! pickup success then depend on how hard that particular chance was.
 
 use crate::ballistics::HitPath;
-use crate::geometry::{inside_inner_circle, polar_to_world, world_to_polar, Handedness, POPPING_CREASE};
+use crate::geometry::{
+    inside_inner_circle, polar_to_world, world_to_polar, Handedness, POPPING_CREASE,
+};
 use crate::math::{clamp, exp, sqrt, Vec2, Vec3};
 use crate::players::{n, FieldingSkills, Physical, PlayerId};
 use crate::rng::Rng;
@@ -61,12 +63,38 @@ pub fn position(name: &str) -> Placement {
         "fine leg" => (-155.0, 0.0),
         other => panic!("unknown fielding position {other:?}"),
     };
-    Placement { name: name.to_string(), angle, dist, player: None }
+    Placement {
+        name: name.to_string(),
+        angle,
+        dist,
+        player: None,
+    }
 }
 
 const NAMED: &[&str] = &[
-    "slip", "gully", "point", "backward point", "cover", "extra cover", "mid-off", "mid-on", "midwicket", "square leg", "backward square", "short fine leg",
-    "short third", "third man", "deep point", "deep cover", "long-off", "long-on", "cow corner", "deep midwicket", "deep square", "deep backward square", "fine leg",
+    "slip",
+    "gully",
+    "point",
+    "backward point",
+    "cover",
+    "extra cover",
+    "mid-off",
+    "mid-on",
+    "midwicket",
+    "square leg",
+    "backward square",
+    "short fine leg",
+    "short third",
+    "third man",
+    "deep point",
+    "deep cover",
+    "long-off",
+    "long-on",
+    "cow corner",
+    "deep midwicket",
+    "deep square",
+    "deep backward square",
+    "fine leg",
 ];
 
 /// The standard position nearest to a batter-frame angle, on the rope or in the ring.
@@ -93,7 +121,11 @@ pub struct FieldSetting {
 
 impl FieldSetting {
     pub fn from_names(name: &str, keeper_up: bool, names: &[&str]) -> FieldSetting {
-        FieldSetting { name: name.into(), keeper_up, fielders: names.iter().map(|n| position(n)).collect() }
+        FieldSetting {
+            name: name.into(),
+            keeper_up,
+            fielders: names.iter().map(|n| position(n)).collect(),
+        }
     }
 
     /// Resolve to world positions for this batter and ground.
@@ -101,7 +133,11 @@ impl FieldSetting {
         self.fielders
             .iter()
             .map(|p| {
-                let d = if p.dist <= 0.0 { rope(p.angle) - 3.5 } else { p.dist };
+                let d = if p.dist <= 0.0 {
+                    rope(p.angle) - 3.5
+                } else {
+                    p.dist
+                };
                 polar_to_world(p.angle, d, hand)
             })
             .collect()
@@ -109,13 +145,25 @@ impl FieldSetting {
 
     /// Check fielding restrictions (MASTER_SPEC §11.1): fielders outside the
     /// 30-yard circle, and at most two behind square on the leg side.
-    pub fn check(&self, hand: Handedness, rope: &dyn Fn(f64) -> f64, max_outside: usize, max_behind_square_leg: usize) -> Result<(), String> {
+    pub fn check(
+        &self,
+        hand: Handedness,
+        rope: &dyn Fn(f64) -> f64,
+        max_outside: usize,
+        max_behind_square_leg: usize,
+    ) -> Result<(), String> {
         if self.fielders.len() != 9 {
-            return Err(format!("{} fielders placed, expected 9", self.fielders.len()));
+            return Err(format!(
+                "{} fielders placed, expected 9",
+                self.fielders.len()
+            ));
         }
         for p in &self.fielders {
             if !p.angle.is_finite() || !p.dist.is_finite() || p.dist > 200.0 {
-                return Err(format!("{}: position is not a finite point on the ground", p.name));
+                return Err(format!(
+                    "{}: position is not a finite point on the ground",
+                    p.name
+                ));
             }
             if p.dist > 0.0 && p.dist < 3.0 {
                 return Err(format!("{}: too close to the striker", p.name));
@@ -124,9 +172,14 @@ impl FieldSetting {
         let pos = self.world_positions(hand, rope);
         let outside = pos.iter().filter(|p| !inside_inner_circle(**p)).count();
         if outside > max_outside {
-            return Err(format!("{outside} fielders outside the circle, at most {max_outside} allowed"));
+            return Err(format!(
+                "{outside} fielders outside the circle, at most {max_outside} allowed"
+            ));
         }
-        let behind_leg = pos.iter().filter(|p| p.x < POPPING_CREASE && world_to_polar(**p, hand).0 < 0.0).count();
+        let behind_leg = pos
+            .iter()
+            .filter(|p| p.x < POPPING_CREASE && world_to_polar(**p, hand).0 < 0.0)
+            .count();
         if behind_leg > max_behind_square_leg {
             return Err(format!("{behind_leg} fielders behind square on the leg side, at most {max_behind_square_leg} allowed"));
         }
@@ -142,6 +195,8 @@ pub struct Fielder<'a> {
     pub skills: &'a FieldingSkills,
     pub physical: &'a Physical,
     pub is_keeper: bool,
+    /// The bowler, catching off balance in the follow-through.
+    pub is_bowler: bool,
     /// Extra delay before this fielder can move (e.g. just fumbled).
     pub delay: f64,
 }
@@ -197,7 +252,12 @@ fn reach(z: f64) -> Option<(f64, f64)> {
 }
 
 /// The first fielder able to reach the ball, scanning the path from `t_from`.
-pub fn find_interception(path: &HitPath, fielders: &[Fielder], exclude: &[usize], t_from: f64) -> Option<Interception> {
+pub fn find_interception(
+    path: &HitPath,
+    fielders: &[Fielder],
+    exclude: &[usize],
+    t_from: f64,
+) -> Option<Interception> {
     let t0 = path.samples[0].t;
     let mut best: Option<Interception> = None;
     for (i, f) in fielders.iter().enumerate() {
@@ -213,20 +273,44 @@ pub fn find_interception(path: &HitPath, fielders: &[Fielder], exclude: &[usize]
             if best.as_ref().is_some_and(|b| s.t >= b.t) {
                 break;
             }
-            let Some((r_stand, r_dive)) = reach(s.pos.z) else { continue };
+            let Some((r_stand, r_dive)) = reach(s.pos.z) else {
+                continue;
+            };
             let avail = s.t - t0 - react;
             if avail <= 0.0 {
                 continue;
             }
             let d = s.pos.xy().dist(f.pos);
-            let kind = if s.airborne { InterceptKind::Catch } else { InterceptKind::Ground };
+            let kind = if s.airborne {
+                InterceptKind::Catch
+            } else {
+                InterceptKind::Ground
+            };
             let need = time_to_cover(d - r_stand, acc, vmax);
             if need <= avail {
-                standing = Some(Interception { fielder: i, t: s.t, ball: s.pos, ball_speed: s.vel.len(), kind, dive: false, run: (d - r_stand).max(0.0), margin: avail - need });
+                standing = Some(Interception {
+                    fielder: i,
+                    t: s.t,
+                    ball: s.pos,
+                    ball_speed: s.vel.len(),
+                    kind,
+                    dive: false,
+                    run: (d - r_stand).max(0.0),
+                    margin: avail - need,
+                });
                 break;
             }
             if dive.is_none() && time_to_cover(d - r_dive, acc, vmax) <= avail {
-                dive = Some(Interception { fielder: i, t: s.t, ball: s.pos, ball_speed: s.vel.len(), kind, dive: true, run: (d - r_dive).max(0.0), margin: 0.0 });
+                dive = Some(Interception {
+                    fielder: i,
+                    t: s.t,
+                    ball: s.pos,
+                    ball_speed: s.vel.len(),
+                    kind,
+                    dive: true,
+                    run: (d - r_dive).max(0.0),
+                    margin: 0.0,
+                });
             }
             // Only keep looking for a standing take shortly after a diving chance.
             if dive.is_some_and(|d| s.t - d.t > 0.5) {
@@ -235,7 +319,11 @@ pub fn find_interception(path: &HitPath, fielders: &[Fielder], exclude: &[usize]
         }
         let cand = match (standing, dive) {
             // A dive only beats a later standing take for a catch that would otherwise land.
-            (Some(s), Some(d)) if d.kind == InterceptKind::Catch && s.kind == InterceptKind::Ground => d,
+            (Some(s), Some(d))
+                if d.kind == InterceptKind::Catch && s.kind == InterceptKind::Ground =>
+            {
+                d
+            }
             (Some(s), _) => s,
             (None, Some(d)) => d,
             (None, None) => continue,
@@ -248,23 +336,51 @@ pub fn find_interception(path: &HitPath, fielders: &[Fielder], exclude: &[usize]
 }
 
 /// Probability a catching chance is held.
-pub fn catch_probability(ic: &Interception, f: &Fielder, near_rope: bool) -> f64 {
-    let skill = if f.is_keeper { n(f.skills.keeping) } else { n(f.skills.catching) };
+/// `flight` is how long the ball has been travelling since it was hit: a
+/// chance that arrives inside the fielder's reaction time is mostly a snatch.
+pub fn catch_probability(ic: &Interception, f: &Fielder, near_rope: bool, flight: f64) -> f64 {
+    let skill = if f.is_keeper {
+        n(f.skills.keeping)
+    } else {
+        n(f.skills.catching)
+    };
     let speed = clamp((ic.ball_speed - 15.0) / 25.0, 0.0, 1.0);
     let run = clamp(ic.run / 20.0, 0.0, 1.0);
-    let height = if ic.ball.z < 0.35 || ic.ball.z > 2.1 { 0.25 } else { 0.0 };
-    let tight = if ic.dive { 0.45 } else { clamp(0.2 - ic.margin, 0.0, 0.2) };
+    let height = if ic.ball.z < 0.35 || ic.ball.z > 2.1 {
+        0.25
+    } else {
+        0.0
+    };
+    let tight = if ic.dive {
+        0.45
+    } else {
+        clamp(0.2 - ic.margin, 0.0, 0.2)
+    };
     let rope = if near_rope { 0.15 } else { 0.0 };
-    let difficulty = 0.25 * speed + 0.2 * run + height + tight + rope;
-    clamp((0.975 - 0.05 * (1.0 - skill)) * (1.0 - difficulty * (1.05 - 0.55 * skill)), 0.02, 0.99)
+    let reflex = 0.9 * clamp((f.reaction().max(0.08) + 0.15 - flight) / 0.25, 0.0, 1.0);
+    let follow_through = if f.is_bowler { 0.1 + 0.4 * speed } else { 0.0 };
+    let difficulty = 0.25 * speed + 0.2 * run + height + tight + rope + reflex + follow_through;
+    clamp(
+        (0.975 - 0.05 * (1.0 - skill)) * (1.0 - difficulty * (1.05 - 0.55 * skill)),
+        0.02,
+        0.99,
+    )
 }
 
 /// Probability of a clean pick-up or stop on the ground.
 pub fn pickup_probability(ic: &Interception, f: &Fielder) -> f64 {
-    let skill = if f.is_keeper { n(f.skills.keeping) } else { n(f.skills.ground) };
+    let skill = if f.is_keeper {
+        n(f.skills.keeping)
+    } else {
+        n(f.skills.ground)
+    };
     let speed = clamp((ic.ball_speed - 8.0) / 25.0, 0.0, 1.0);
     let dive = if ic.dive { 0.3 } else { 0.0 };
-    clamp(0.995 - (0.02 + 0.15 * speed + dive) * (1.1 - 0.7 * skill), 0.2, 0.998)
+    clamp(
+        0.995 - (0.02 + 0.15 * speed + dive) * (1.1 - 0.7 * skill),
+        0.2,
+        0.998,
+    )
 }
 
 /// Seconds from holding the ball to it arriving at `target`, and whether it can
@@ -272,7 +388,8 @@ pub fn pickup_probability(ic: &Interception, f: &Fielder) -> f64 {
 pub fn throw_time(f: &Fielder, from: Vec2, target: Vec2) -> f64 {
     let d = from.dist(target);
     let release = 0.42 - 0.18 * n(f.skills.throw_power) - 0.05 * n(f.skills.anticipation);
-    let speed = (22.0 + 12.0 * n(f.skills.throw_power)) * (1.0 - clamp((d - 40.0) / 220.0, 0.0, 0.35));
+    let speed =
+        (22.0 + 12.0 * n(f.skills.throw_power)) * (1.0 - clamp((d - 40.0) / 220.0, 0.0, 0.35));
     release + d / speed
 }
 
@@ -302,9 +419,37 @@ mod tests {
     #[test]
     fn restriction_check_counts_outside_circle() {
         let rope = |_: f64| 70.0;
-        let pp = FieldSetting::from_names("pp", false, &["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "third man", "fine leg"]);
+        let pp = FieldSetting::from_names(
+            "pp",
+            false,
+            &[
+                "slip",
+                "point",
+                "cover",
+                "mid-off",
+                "mid-on",
+                "midwicket",
+                "square leg",
+                "third man",
+                "fine leg",
+            ],
+        );
         assert!(pp.check(Handedness::Right, &rope, 2, 2).is_ok());
-        let bad = FieldSetting::from_names("bad", false, &["point", "cover", "mid-off", "mid-on", "midwicket", "deep point", "third man", "fine leg", "long-on"]);
+        let bad = FieldSetting::from_names(
+            "bad",
+            false,
+            &[
+                "point",
+                "cover",
+                "mid-off",
+                "mid-on",
+                "midwicket",
+                "deep point",
+                "third man",
+                "fine leg",
+                "long-on",
+            ],
+        );
         assert!(bad.check(Handedness::Right, &rope, 2, 2).is_err());
         assert!(bad.check(Handedness::Left, &rope, 5, 2).is_ok());
     }

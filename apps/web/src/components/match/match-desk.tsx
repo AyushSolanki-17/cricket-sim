@@ -196,6 +196,7 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
           state={state}
           view={view}
           lastBall={lastBall}
+          deliveries={deliveries}
           planning={planning}
           onCamera={setCamera}
           onFieldSlot={setFieldSlot}

@@ -206,22 +206,11 @@ export function GroundView({
         )}
       </div>
       <div className="ground-footer">
-        {fielders.length > 0 && (
-          <details className="field-positions">
-            <summary>Player positions · {fielders.length} fielders</summary>
-            <ul>
-              {fielders.map((track) => (
-                <li key={track.player}>
-                  {players.get(track.player)?.name}: {track.position}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
         <div className="ground-legend">
           <span>● Fielder</span>
           <span>■ Keeper</span>
           <span>▲ Bowler</span>
+          <span className="umpire-key"><b>U</b> Umpire</span>
           <span className="batter-key">◎ Striker</span>
           <span>○ Bounce</span>
           <span>× Contact</span>

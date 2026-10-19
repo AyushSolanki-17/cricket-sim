@@ -2,7 +2,7 @@ import type { MatchView, Player } from "@cricket-sim/engine";
 
 export function bowlingLabel(player: Player): string {
   const bowling = player.bowling;
-  if (!bowling) return "Does not bowl";
+  if (!bowling) return player.role === "WicketKeeper" ? "Cannot bowl (WK)" : "Bowling profile unavailable";
   const arm = bowling.arm === "Right" ? "RA" : "LA";
   let kind: string;
   if (bowling.style === "Pace") {

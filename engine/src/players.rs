@@ -5,6 +5,7 @@
 //! parameters (documented where it is read) rather than acting as a
 //! universal multiplier.
 
+use crate::batting::Shot;
 use crate::delivery::DeliveryFamily;
 use crate::geometry::Handedness;
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,90 @@ pub struct BattingSkills {
     pub reading: f64,
     /// Finding gaps.
     pub placement: f64,
+}
+
+/// How comfortable a batter is playing one shot (MASTER_SPEC §8.1).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShotComfort {
+    pub shot: Shot,
+    /// 0 = not in the batter's game, 1 = a signature shot.
+    pub comfort: f64,
+}
+
+/// The way a batter moves, as opposed to how well they do it. Unlike skill
+/// ratings, these are 0..1 tendencies (trigger is −1..1), and most have a
+/// cost as well as a benefit. `docs/engine.md` (*Technique*) lists where each
+/// trait is read; none of them decides an outcome directly.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BattingTechnique {
+    /// Front-foot stride: 0 short and crease-bound, 1 long and smothering.
+    pub stride: f64,
+    /// Pre-delivery trigger: −1 back and across, 0 still, +1 forward press.
+    pub trigger: f64,
+    /// Head falling to the off side as the front foot goes across.
+    /// The bat comes across the line and the front pad gets in front of the stumps.
+    pub head_fall: f64,
+    /// Gap between bat and front pad when playing forward (the "gate").
+    pub gate: f64,
+    /// Hard hands pushing at the ball: edges carry and wide balls get chased.
+    pub hard_hands: f64,
+    /// Commits to front or back foot early instead of being caught on the crease.
+    pub decisiveness: f64,
+    /// Method against the short ball: 0 takes the eyes off it and fends, 1 sways or plays it.
+    pub short_ball: f64,
+    /// Height of the backlift: power, but late on the yorker.
+    pub backlift: f64,
+    /// Shots the batter plays and how comfortably; missing shots are never played.
+    pub repertoire: Vec<ShotComfort>,
+}
+
+impl BattingTechnique {
+    pub fn comfort(&self, shot: Shot) -> f64 {
+        if shot == Shot::Leave {
+            return 1.0;
+        }
+        self.repertoire
+            .iter()
+            .find(|c| c.shot == shot)
+            .map_or(0.0, |c| c.comfort)
+    }
+}
+
+impl Default for BattingTechnique {
+    /// A sound, orthodox technique with every shot available.
+    fn default() -> Self {
+        BattingTechnique {
+            stride: 0.5,
+            trigger: 0.0,
+            head_fall: 0.2,
+            gate: 0.25,
+            hard_hands: 0.3,
+            decisiveness: 0.65,
+            short_ball: 0.6,
+            backlift: 0.4,
+            repertoire: crate::batting::SHOTS
+                .iter()
+                .filter(|s| s.shot != Shot::Leave)
+                .map(|s| ShotComfort {
+                    shot: s.shot,
+                    comfort: 0.6,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// How a bowler's action shapes the ball and how they plan (0..1 unless noted).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+pub struct BowlingTechnique {
+    /// Natural shape of the stock seam-up ball from the wrist, −1..1:
+    /// positive moves away from a batter of the bowler's own hand.
+    pub natural_swing: f64,
+    /// Craft: setting batters up with sequences and bowling at their weaknesses.
+    pub craft: f64,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -141,6 +226,8 @@ pub struct BowlingProfile {
     pub action: BowlingAction,
     pub skills: BowlingSkills,
     pub repertoire: Vec<DeliveryFamily>,
+    #[serde(default)]
+    pub technique: BowlingTechnique,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -187,6 +274,8 @@ pub struct Player {
     pub bats: Handedness,
     pub physical: Physical,
     pub batting: BattingSkills,
+    #[serde(default)]
+    pub technique: BattingTechnique,
     pub bowling: Option<BowlingProfile>,
     pub fielding: FieldingSkills,
     pub mental: MentalSkills,
@@ -199,7 +288,9 @@ impl Player {
 
     /// A one-line description such as "RA fast" or "LA orthodox".
     pub fn bowling_label(&self) -> String {
-        let Some(b) = &self.bowling else { return "does not bowl".into() };
+        let Some(b) = &self.bowling else {
+            return "does not bowl".into();
+        };
         let arm = match b.arm {
             BowlingArm::Right => "RA",
             BowlingArm::Left => "LA",

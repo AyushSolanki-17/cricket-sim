@@ -61,9 +61,18 @@ mod tests {
 
     #[test]
     fn air_density_is_plausible() {
-        let w = Weather { temperature_c: 15.0, pressure_hpa: 1013.25, humidity: 0.0, ..Weather::default() };
+        let w = Weather {
+            temperature_c: 15.0,
+            pressure_hpa: 1013.25,
+            humidity: 0.0,
+            ..Weather::default()
+        };
         assert!((w.air_density() - 1.225).abs() < 0.005);
-        let hot = Weather { temperature_c: 35.0, humidity: 0.8, ..w };
+        let hot = Weather {
+            temperature_c: 35.0,
+            humidity: 0.8,
+            ..w
+        };
         assert!(hot.air_density() < 1.15);
     }
 }

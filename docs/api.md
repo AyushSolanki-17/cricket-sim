@@ -48,6 +48,11 @@ intent fields are:
 The batter still chooses the actual shot. Aggression changes their appetite
 for risk, never the runs directly.
 
+Every player has batting skills. Every non-wicketkeeper also has a bowling
+profile and can be selected to bowl; players without an authored specialist
+profile receive a lower-rated part-time medium-pace profile. The wicketkeeper
+is the sole exception and cannot bowl.
+
 ### Planning a delivery
 
 Each `bowl` decision's `options.menu` names everything a captain would say,
@@ -107,7 +112,7 @@ All events have a `type` field:
 | `match_completed` | The match ends (includes `result` and `summary`) |
 
 A `delivery` event carries five things:
-- `record`: everything the simulation established about the ball — intent, actual release, flight, perception, shot, contact, fielding, running, rules decision.
+- `record`: everything the simulation established about the ball — intent, actual release, flight, perception, shot, contact, fielding, running, rules decision. `record.decision` says what the batter's feet did (`footwork`, `premeditated` charge/sweep/ramp, `caught_on_crease`, `wrong_foot`), and `record.contact.flaw` names a technique flaw (`FallingOver`, `Gate`, `ShortBall`, `Backlift`, `HardHands`) when one shaped the ball. Players carry their `technique` (stride, trigger, head fall, gate, hands, decisiveness, short-ball method, backlift, shot repertoire); bowling profiles carry `technique.natural_swing` and `craft`. `record.perception.conditions` is what both sides believed the conditions were doing before the ball (expected swing, seam and turn); `record.bowler_reacted` is set when the bowler saw the batter move early and changed the ball, and `record.intent` is then the ball actually attempted. Authored squads may set `height_m` per player.
 - `timeline`: everything needed to animate the ball (see below).
 - `tracking`: the ball from release to the stumps, `actual` and `intended` (see "Ball tracking").
 - `commentary`: one line, generated only from recorded facts.

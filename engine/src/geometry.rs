@@ -167,8 +167,12 @@ mod tests {
             assert!((p - g).len() < 1e-12);
         }
         // Bowler's stumps always land at x = PITCH_LENGTH.
-        assert!((ground_to_world(Vec2::new(HALF_PITCH, 0.0), End::A).x - PITCH_LENGTH).abs() < 1e-12);
-        assert!((ground_to_world(Vec2::new(-HALF_PITCH, 0.0), End::B).x - PITCH_LENGTH).abs() < 1e-12);
+        assert!(
+            (ground_to_world(Vec2::new(HALF_PITCH, 0.0), End::A).x - PITCH_LENGTH).abs() < 1e-12
+        );
+        assert!(
+            (ground_to_world(Vec2::new(-HALF_PITCH, 0.0), End::B).x - PITCH_LENGTH).abs() < 1e-12
+        );
     }
 
     #[test]

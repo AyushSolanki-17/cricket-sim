@@ -98,7 +98,10 @@ impl DismissalKind {
         matches!(self, DismissalKind::RunOut)
     }
     fn allowed_off_wide(self) -> bool {
-        matches!(self, DismissalKind::Stumped | DismissalKind::RunOut | DismissalKind::HitWicket)
+        matches!(
+            self,
+            DismissalKind::Stumped | DismissalKind::RunOut | DismissalKind::HitWicket
+        )
     }
     /// Does the ball become dead immediately, so no runs count?
     fn kills_ball(self) -> bool {
@@ -214,7 +217,12 @@ impl Adjudication {
 }
 
 /// Apply the playing conditions to a delivery's facts.
-pub fn adjudicate(rules: &Ruleset, f: &DeliveryFacts, free_hit: bool, bouncers_this_over: u32) -> Adjudication {
+pub fn adjudicate(
+    rules: &Ruleset,
+    f: &DeliveryFacts,
+    free_hit: bool,
+    bouncers_this_over: u32,
+) -> Adjudication {
     let counts_as_bouncer = f.short_pitched && !f.above_head;
     let no_ball = if f.front_foot_no_ball {
         Some(NoBallReason::FrontFoot)
@@ -253,14 +261,23 @@ pub fn adjudicate(rules: &Ruleset, f: &DeliveryFacts, free_hit: bool, bouncers_t
             true
         };
         if allowed {
-            wicket = Some(Wicket { kind: d.kind, batter: d.batter, fielder: d.fielder, bowler_credited: d.kind.credited_to_bowler() });
+            wicket = Some(Wicket {
+                kind: d.kind,
+                batter: d.batter,
+                fielder: d.fielder,
+                bowler_credited: d.kind.credited_to_bowler(),
+            });
         } else {
             reprieve = Some(d.kind);
         }
     }
 
     let ball_killed = wicket.is_some_and(|w| w.kind.kills_ball());
-    let from_play = if ball_killed { 0 } else { f.boundary.unwrap_or(f.runs_completed) };
+    let from_play = if ball_killed {
+        0
+    } else {
+        f.boundary.unwrap_or(f.runs_completed)
+    };
     let boundary = if ball_killed { None } else { f.boundary };
 
     let mut extras = Extras::default();
@@ -282,7 +299,11 @@ pub fn adjudicate(rules: &Ruleset, f: &DeliveryFacts, free_hit: bool, bouncers_t
             extras.byes = from_play;
         }
     }
-    let swap_strike = if boundary.is_some() { false } else { from_play % 2 == 1 && !(f.hit_person && !f.bat_contact && !f.shot_attempted) };
+    let swap_strike = if boundary.is_some() {
+        false
+    } else {
+        from_play % 2 == 1 && !(f.hit_person && !f.bat_contact && !f.shot_attempted)
+    };
     Adjudication {
         legal,
         no_ball,
@@ -309,7 +330,16 @@ mod tests {
     #[test]
     fn caught_off_no_ball_is_a_reprieve_and_gives_a_free_hit() {
         let r = Ruleset::ipl();
-        let f = DeliveryFacts { front_foot_no_ball: true, bat_contact: true, dismissal: Some(DismissalFact { kind: DismissalKind::Caught, batter: 1, fielder: Some(2) }), ..facts() };
+        let f = DeliveryFacts {
+            front_foot_no_ball: true,
+            bat_contact: true,
+            dismissal: Some(DismissalFact {
+                kind: DismissalKind::Caught,
+                batter: 1,
+                fielder: Some(2),
+            }),
+            ..facts()
+        };
         let a = adjudicate(&r, &f, false, 0);
         assert!(!a.legal && a.wicket.is_none() && a.reprieve == Some(DismissalKind::Caught));
         assert_eq!(a.extras.no_balls, 1);
@@ -319,9 +349,19 @@ mod tests {
     #[test]
     fn free_hit_only_allows_run_out_and_persists_through_wides() {
         let r = Ruleset::ipl();
-        let bowled = DeliveryFacts { dismissal: Some(DismissalFact { kind: DismissalKind::Bowled, batter: 1, fielder: None }), ..facts() };
+        let bowled = DeliveryFacts {
+            dismissal: Some(DismissalFact {
+                kind: DismissalKind::Bowled,
+                batter: 1,
+                fielder: None,
+            }),
+            ..facts()
+        };
         assert!(adjudicate(&r, &bowled, true, 0).wicket.is_none());
-        let wide = DeliveryFacts { wide_line: Some(WideReason::OffSide), ..facts() };
+        let wide = DeliveryFacts {
+            wide_line: Some(WideReason::OffSide),
+            ..facts()
+        };
         let a = adjudicate(&r, &wide, true, 0);
         assert!(a.free_hit_next && a.extras.wides == 1);
         let legal = adjudicate(&r, &facts(), true, 0);
@@ -331,7 +371,12 @@ mod tests {
     #[test]
     fn wide_not_called_when_ball_touches_bat_or_person() {
         let r = Ruleset::ipl();
-        let f = DeliveryFacts { wide_line: Some(WideReason::OffSide), bat_contact: true, runs_completed: 1, ..facts() };
+        let f = DeliveryFacts {
+            wide_line: Some(WideReason::OffSide),
+            bat_contact: true,
+            runs_completed: 1,
+            ..facts()
+        };
         let a = adjudicate(&r, &f, false, 0);
         assert!(a.legal && a.batter_runs == 1 && a.swap_strike);
     }
@@ -339,20 +384,38 @@ mod tests {
     #[test]
     fn third_bouncer_is_a_no_ball() {
         let r = Ruleset::ipl();
-        let f = DeliveryFacts { short_pitched: true, ..facts() };
+        let f = DeliveryFacts {
+            short_pitched: true,
+            ..facts()
+        };
         assert!(adjudicate(&r, &f, false, 1).legal);
-        assert_eq!(adjudicate(&r, &f, false, 2).no_ball, Some(NoBallReason::BouncerLimit));
+        assert_eq!(
+            adjudicate(&r, &f, false, 2).no_ball,
+            Some(NoBallReason::BouncerLimit)
+        );
     }
 
     #[test]
     fn leg_byes_need_a_shot_and_byes_go_to_extras() {
         let r = Ruleset::ipl();
-        let no_shot = DeliveryFacts { hit_person: true, runs_completed: 1, ..facts() };
+        let no_shot = DeliveryFacts {
+            hit_person: true,
+            runs_completed: 1,
+            ..facts()
+        };
         let a = adjudicate(&r, &no_shot, false, 0);
         assert_eq!(a.total_runs(), 0);
-        let shot = DeliveryFacts { hit_person: true, shot_attempted: true, runs_completed: 2, ..facts() };
+        let shot = DeliveryFacts {
+            hit_person: true,
+            shot_attempted: true,
+            runs_completed: 2,
+            ..facts()
+        };
         assert_eq!(adjudicate(&r, &shot, false, 0).extras.leg_byes, 2);
-        let byes = DeliveryFacts { boundary: Some(4), ..facts() };
+        let byes = DeliveryFacts {
+            boundary: Some(4),
+            ..facts()
+        };
         let a = adjudicate(&r, &byes, false, 0);
         assert_eq!((a.extras.byes, a.bowler_runs()), (4, 0));
     }
@@ -360,7 +423,15 @@ mod tests {
     #[test]
     fn stumped_off_a_wide_counts_and_bowled_off_a_wide_cannot_happen() {
         let r = Ruleset::ipl();
-        let st = DeliveryFacts { wide_line: Some(WideReason::DownLeg), dismissal: Some(DismissalFact { kind: DismissalKind::Stumped, batter: 1, fielder: Some(9) }), ..facts() };
+        let st = DeliveryFacts {
+            wide_line: Some(WideReason::DownLeg),
+            dismissal: Some(DismissalFact {
+                kind: DismissalKind::Stumped,
+                batter: 1,
+                fielder: Some(9),
+            }),
+            ..facts()
+        };
         let a = adjudicate(&r, &st, false, 0);
         assert!(a.wide.is_some() && a.wicket.is_some() && a.extras.wides == 1);
     }

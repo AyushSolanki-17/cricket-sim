@@ -6,9 +6,12 @@
 //! `CommandError` or `SessionError` — never strings, so callers can switch on
 //! their `type`.
 
-use cts_engine::math::Vec2;
 use cts_engine::delivery::DeliveryIntent;
-use cts_engine::session::{Command, FieldSpot, MatchConfig, MatchSession, Perspective, SavedMatch, SessionError, API_VERSION};
+use cts_engine::math::Vec2;
+use cts_engine::session::{
+    Command, FieldSpot, MatchConfig, MatchSession, Perspective, SavedMatch, SessionError,
+    API_VERSION,
+};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -20,12 +23,20 @@ fn start() {
 
 fn to_js<T: Serialize>(value: &T) -> JsValue {
     // json_compatible: plain objects instead of Maps, numbers instead of BigInts.
-    value.serialize(&serde_wasm_bindgen::Serializer::json_compatible()).expect("engine types serialise to JS")
+    value
+        .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+        .expect("engine types serialise to JS")
 }
 
 /// Parse a JS value, reporting shape errors as an `invalid_input` error object.
 fn from_js<T: DeserializeOwned>(value: JsValue, what: &str) -> Result<T, JsValue> {
-    serde_wasm_bindgen::from_value(value).map_err(|e| to_js(&InvalidInput { r#type: "invalid_input", what: what.to_string(), reason: e.to_string() }))
+    serde_wasm_bindgen::from_value(value).map_err(|e| {
+        to_js(&InvalidInput {
+            r#type: "invalid_input",
+            what: what.to_string(),
+            reason: e.to_string(),
+        })
+    })
 }
 
 #[derive(Serialize)]
@@ -75,13 +86,17 @@ impl Session {
     #[wasm_bindgen(constructor)]
     pub fn new(config: JsValue) -> Result<Session, JsValue> {
         let config: MatchConfig = from_js(config, "MatchConfig")?;
-        MatchSession::new(config).map(|inner| Session { inner }).map_err(session_error)
+        MatchSession::new(config)
+            .map(|inner| Session { inner })
+            .map_err(session_error)
     }
 
     /// Resume from a `SavedMatch`. Throws `SessionError`.
     pub fn load(saved: JsValue) -> Result<Session, JsValue> {
         let saved: SavedMatch = from_js(saved, "SavedMatch")?;
-        MatchSession::load(saved).map(|inner| Session { inner }).map_err(session_error)
+        MatchSession::load(saved)
+            .map(|inner| Session { inner })
+            .map_err(session_error)
     }
 
     /// `Decision[]` awaited from human-controlled sides.
@@ -116,7 +131,10 @@ impl Session {
     #[wasm_bindgen(js_name = previewDelivery)]
     pub fn preview_delivery(&self, team: usize, intent: JsValue) -> Result<JsValue, JsValue> {
         let intent: DeliveryIntent = from_js(intent, "DeliveryIntent")?;
-        self.inner.preview_delivery(team, &intent).map(|p| to_js(&p)).map_err(|e| to_js(&e))
+        self.inner
+            .preview_delivery(team, &intent)
+            .map(|p| to_js(&p))
+            .map_err(|e| to_js(&e))
     }
 
     /// Resolve a `FieldSetting` for the current batter: `FieldPreview`, or `null` between innings.

@@ -7,6 +7,7 @@ pub mod ball;
 pub mod ballistics;
 pub mod batting;
 pub mod commentary;
+pub mod conditions;
 pub mod content;
 pub mod delivery;
 pub mod environment;
@@ -35,6 +36,8 @@ pub const MODEL_VERSION: &str = "physics-0.1";
 /// the embedded shot knowledge. Replays are only exact under the same fingerprint.
 pub fn model_fingerprint() -> String {
     let knowledge = include_str!("../../data/knowledge/shots.json");
-    let h = knowledge.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01B3));
+    let h = knowledge.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x0100_0000_01B3)
+    });
     format!("{MODEL_VERSION}+{:08x}", h >> 32)
 }

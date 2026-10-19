@@ -1,5 +1,6 @@
 import type { TeamView } from "@cricket-sim/engine";
 import { bowlingLabel } from "@/game/format";
+import { BowlingIcon, RoleIcon } from "./player-icon";
 
 const roles = {
   Batter: "Batter",
@@ -54,11 +55,12 @@ export function Squad({
             <div className="player-info">
               <strong>
                 {player.name}
-                {player.role === "WicketKeeper" && <small> WK</small>}
               </strong>
-              <span>
+              <span className="player-classification">
+                <RoleIcon role={player.role} />
                 {roles[player.role]} · {player.bats === "Right" ? "RHB" : "LHB"}{" "}
                 · {bowlingLabel(player)}
+                {(player.role === "Bowler" || player.role === "AllRounder") && <BowlingIcon player={player} />}
               </span>
             </div>
             <div className="ratings">

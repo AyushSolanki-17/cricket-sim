@@ -135,7 +135,15 @@ pub(crate) struct Trace {
 
 impl Trace {
     pub fn new(end: End) -> Trace {
-        Trace { end, ball: Vec::new(), bounces: Vec::new(), contact: None, fielders: Vec::new(), batters: Vec::new(), throw: None }
+        Trace {
+            end,
+            ball: Vec::new(),
+            bounces: Vec::new(),
+            contact: None,
+            fielders: Vec::new(),
+            batters: Vec::new(),
+            throw: None,
+        }
     }
 
     fn g(&self, p: Vec2) -> Vec2 {
@@ -143,7 +151,12 @@ impl Trace {
     }
 
     /// Add ball positions, keeping at most one key per `spacing` seconds.
-    pub fn ball_path(&mut self, points: impl Iterator<Item = (f64, Vec3)>, until: f64, spacing: f64) {
+    pub fn ball_path(
+        &mut self,
+        points: impl Iterator<Item = (f64, Vec3)>,
+        until: f64,
+        spacing: f64,
+    ) {
         let mut last: Option<(f64, Vec3)> = None;
         for (t, p) in points {
             if t > until + 1e-9 {
@@ -167,7 +180,12 @@ impl Trace {
 
     pub fn key(&mut self, t: f64, p: Vec3) {
         let g = self.g(p.xy());
-        self.ball.push(BallKey { t, x: g.x, y: g.y, z: p.z });
+        self.ball.push(BallKey {
+            t,
+            x: g.x,
+            y: g.y,
+            z: p.z,
+        });
     }
 
     pub fn bounce(&mut self, t: f64, p: Vec2) {
@@ -177,25 +195,52 @@ impl Trace {
 
     pub fn contact(&mut self, t: f64, p: Vec3, kind: ContactKind) {
         let g = self.g(p.xy());
-        self.contact = Some(ContactMark { t, x: g.x, y: g.y, z: p.z, kind });
+        self.contact = Some(ContactMark {
+            t,
+            x: g.x,
+            y: g.y,
+            z: p.z,
+            kind,
+        });
     }
 
     pub fn fielder(&mut self, player: PlayerId, position: &str, start: Vec2) {
         let start = self.g(start);
-        self.fielders.push(FielderTrack { player, position: position.to_string(), start, moves: Vec::new() });
+        self.fielders.push(FielderTrack {
+            player,
+            position: position.to_string(),
+            start,
+            moves: Vec::new(),
+        });
     }
 
     pub fn fielder_move(&mut self, index: usize, t0: f64, t1: f64, to: Vec2, action: MoveAction) {
         let to = self.g(to);
         if let Some(f) = self.fielders.get_mut(index) {
-            f.moves.push(FielderMove { t0, t1: t1.max(t0), to, action });
+            f.moves.push(FielderMove {
+                t0,
+                t1: t1.max(t0),
+                to,
+                action,
+            });
         }
     }
 
     pub fn batter(&mut self, player: PlayerId, start: Vec2, legs: &[(f64, f64, Vec2)]) {
         let start = self.g(start);
-        let legs = legs.iter().map(|&(t0, t1, to)| RunLeg { t0, t1, to: world_to_ground(to, self.end) }).collect();
-        self.batters.push(BatterTrack { player, start, legs });
+        let legs = legs
+            .iter()
+            .map(|&(t0, t1, to)| RunLeg {
+                t0,
+                t1,
+                to: world_to_ground(to, self.end),
+            })
+            .collect();
+        self.batters.push(BatterTrack {
+            player,
+            start,
+            legs,
+        });
     }
 
     /// The ball thrown from `from` to `to`, arcing through the air.
@@ -208,7 +253,13 @@ impl Trace {
             let z = 1.6 + (0.5 - 1.6) * f + 4.0 * apex * f * (1.0 - f) * 0.5;
             self.key(t0 + (t1 - t0) * f, p.extend(z));
         }
-        self.throw = Some(ThrowMark { player, t0, t1, from: self.g(from), to: self.g(to) });
+        self.throw = Some(ThrowMark {
+            player,
+            t0,
+            t1,
+            from: self.g(from),
+            to: self.g(to),
+        });
     }
 
     pub fn finish(self) -> Timeline {

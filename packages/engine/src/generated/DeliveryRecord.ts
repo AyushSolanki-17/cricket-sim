@@ -16,7 +16,15 @@ export type DeliveryRecord = { innings: number, seq: number,
 /**
  * Over index (0-based) and legal-ball number within it this delivery attempts (1-based).
  */
-over: number, ball: number, bowler: number, striker: number, non_striker: number, striker_end: End, field: string, intent: DeliveryIntent, release: ReleaseSummary, flight: FlightSummary, perception: PerceptionSummary, decision: BatDecision, contact: ContactSummary, hit: HitSummary | null, fielding: Array<FieldingEvent>, running: RunResult, facts: DeliveryFacts, adjudication: Adjudication, free_hit: boolean,
+over: number, ball: number, bowler: number, striker: number, non_striker: number, striker_end: End, field: string,
+/**
+ * What the bowler actually tried to bowl (after any reaction to the batter's early movement).
+ */
+intent: DeliveryIntent,
+/**
+ * The bowler saw the batter move early (charge, sweep, ramp) and changed the ball in the delivery stride.
+ */
+bowler_reacted: boolean, release: ReleaseSummary, flight: FlightSummary, perception: PerceptionSummary, decision: BatDecision, contact: ContactSummary, hit: HitSummary | null, fielding: Array<FieldingEvent>, running: RunResult, facts: DeliveryFacts, adjudication: Adjudication, free_hit: boolean,
 /**
  * Score after the delivery: (runs, wickets, legal balls).
  */

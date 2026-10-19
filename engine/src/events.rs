@@ -53,6 +53,9 @@ pub struct PerceptionSummary {
     pub line_error: f64,
     pub decision_time: f64,
     pub quality: f64,
+    /// What the batter believed the conditions were doing before this ball.
+    #[serde(default)]
+    pub conditions: crate::conditions::ConditionsRead,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -66,6 +69,9 @@ pub struct ContactSummary {
     pub exit_speed_kmh: Option<f64>,
     pub direction: Option<f64>,
     pub launch: Option<f64>,
+    /// A technical weakness that shaped the outcome.
+    #[serde(default)]
+    pub flaw: Option<crate::batting::technique::TechniqueFlaw>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -116,7 +122,11 @@ pub struct DeliveryRecord {
     pub non_striker: PlayerId,
     pub striker_end: End,
     pub field: String,
+    /// What the bowler actually tried to bowl (after any reaction to the batter's early movement).
     pub intent: DeliveryIntent,
+    /// The bowler saw the batter move early (charge, sweep, ramp) and changed the ball in the delivery stride.
+    #[serde(default)]
+    pub bowler_reacted: bool,
     pub release: ReleaseSummary,
     pub flight: FlightSummary,
     pub perception: PerceptionSummary,

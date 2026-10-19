@@ -26,11 +26,11 @@
 //! and seamers lose pace off the surface the same way. Seam movement is a
 //! lateral kick whose spread depends on seam presentation and grass/moisture.
 
+use crate::geometry::End;
 use crate::geometry::{BALL_AREA, BALL_MASS, BALL_RADIUS, GRAVITY};
 use crate::ground::{GroundView, Outfield};
 use crate::math::{clamp, exp, smoothstep, Vec2, Vec3};
 use crate::pitch::{PitchSurface, SurfaceProps};
-use crate::geometry::End;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
@@ -70,9 +70,16 @@ pub struct BallAero {
 impl BallAero {
     /// `rough_seam_side` is the roughness on the side the seam points to, the
     /// other side is the maintained, shinier side.
-    pub fn new(spin: Vec3, seam: SeamState, rough_seam_side: f64, rough_other: f64, seam_prominence: f64, cloud: f64) -> BallAero {
+    pub fn new(
+        spin: Vec3,
+        seam: SeamState,
+        rough_seam_side: f64,
+        rough_other: f64,
+        seam_prominence: f64,
+        cloud: f64,
+    ) -> BallAero {
         const SIGMA_OPT: f64 = 0.35; // ≈ 20°, strongest conventional swing
-        // Roughly linear in seam angle up to the optimum, then falling away.
+                                     // Roughly linear in seam angle up to the optimum, then falling away.
         let r = seam.azimuth.abs() / SIGMA_OPT;
         let f_seam = if r <= 1.0 { r } else { exp(-0.9 * (r - 1.0)) };
         let stability = 1.0 - 0.85 * clamp(seam.wobble, 0.0, 1.0);
@@ -91,7 +98,19 @@ impl BallAero {
 
     /// A hit ball: spin and seam no longer organised, only drag matters.
     pub fn plain(spin: Vec3) -> BallAero {
-        BallAero { spin, seam: SeamState { azimuth: 0.0, wobble: 1.0 }, cd: 0.45, seam_gain: 0.0, trip_gain: 0.0, conv_gain: 0.0, rev_gain: 0.0, v_rev: 99.0 }
+        BallAero {
+            spin,
+            seam: SeamState {
+                azimuth: 0.0,
+                wobble: 1.0,
+            },
+            cd: 0.45,
+            seam_gain: 0.0,
+            trip_gain: 0.0,
+            conv_gain: 0.0,
+            rev_gain: 0.0,
+            v_rev: 99.0,
+        }
     }
 
     /// Signed swing coefficient at airspeed `s`; positive pushes towards `ẑ × v̂`.
@@ -99,7 +118,10 @@ impl BallAero {
         if self.seam_gain == 0.0 {
             return 0.0;
         }
-        let conv = self.conv_gain * self.trip_gain * smoothstep(15.0, 23.0, s) * (1.0 - smoothstep(self.v_rev - 7.0, self.v_rev, s));
+        let conv = self.conv_gain
+            * self.trip_gain
+            * smoothstep(15.0, 23.0, s)
+            * (1.0 - smoothstep(self.v_rev - 7.0, self.v_rev, s));
         let rev = self.rev_gain * smoothstep(self.v_rev - 1.0, self.v_rev + 4.0, s);
         self.seam_gain * (conv - rev)
     }
@@ -194,7 +216,11 @@ pub enum Surface<'a> {
     /// Noise-free, profile-average pitch: how bowlers and batters imagine it.
     Expected(SurfaceProps),
     /// The real strip: local wear, fixed unevenness and random seam deviation.
-    Actual { pitch: &'a PitchSurface, end: End, rng: &'a mut Rng },
+    Actual {
+        pitch: &'a PitchSurface,
+        end: End,
+        rng: &'a mut Rng,
+    },
 }
 
 /// Ball-specific inputs to a bounce.
@@ -222,7 +248,11 @@ impl DeliveryPath {
             let (a, b) = (w[0], w[1]);
             if a.pos.x >= x_plane && b.pos.x < x_plane {
                 let f = (a.pos.x - x_plane) / (a.pos.x - b.pos.x);
-                return Some(PathSample { t: a.t + (b.t - a.t) * f, pos: a.pos + (b.pos - a.pos) * f, vel: a.vel + (b.vel - a.vel) * f });
+                return Some(PathSample {
+                    t: a.t + (b.t - a.t) * f,
+                    pos: a.pos + (b.pos - a.pos) * f,
+                    vel: a.vel + (b.vel - a.vel) * f,
+                });
             }
         }
         None
@@ -237,7 +267,11 @@ impl DeliveryPath {
         for w in s.windows(2) {
             if t <= w[1].t {
                 let f = (t - w[0].t) / (w[1].t - w[0].t);
-                return PathSample { t, pos: w[0].pos + (w[1].pos - w[0].pos) * f, vel: w[0].vel + (w[1].vel - w[0].vel) * f };
+                return PathSample {
+                    t,
+                    pos: w[0].pos + (w[1].pos - w[0].pos) * f,
+                    vel: w[0].vel + (w[1].vel - w[0].vel) * f,
+                };
             }
         }
         *s.last().unwrap()
@@ -261,7 +295,10 @@ pub fn simulate_delivery(
     stop_x: f64,
     dt: f64,
 ) -> DeliveryPath {
-    let mut path = DeliveryPath { samples: Vec::with_capacity(1 + (1.2 / dt) as usize), bounces: Vec::new() };
+    let mut path = DeliveryPath {
+        samples: Vec::with_capacity(1 + (1.2 / dt) as usize),
+        bounces: Vec::new(),
+    };
     let mut aero = aero;
     let (mut t, mut pos, mut vel) = (0.0, pos0, vel0);
     let mut rolling = false;
@@ -276,7 +313,11 @@ pub fn simulate_delivery(
                 break;
             }
             let decel = 2.5 * dt;
-            let new_h = if sp > decel { h * ((sp - decel) / sp) } else { Vec2::ZERO };
+            let new_h = if sp > decel {
+                h * ((sp - decel) / sp)
+            } else {
+                Vec2::ZERO
+            };
             pos = Vec3::new(pos.x + h.x * dt, pos.y + h.y * dt, BALL_RADIUS);
             vel = new_h.extend(0.0);
             t += dt;
@@ -288,13 +329,24 @@ pub fn simulate_delivery(
         if np.z <= BALL_RADIUS && nv.z < 0.0 {
             let f = clamp((pos.z - BALL_RADIUS) / (pos.z - np.z), 0.0, 1.0);
             let t_hit = t + dt * f;
-            let p_hit = Vec3::new(pos.x + (np.x - pos.x) * f, pos.y + (np.y - pos.y) * f, BALL_RADIUS);
+            let p_hit = Vec3::new(
+                pos.x + (np.x - pos.x) * f,
+                pos.y + (np.y - pos.y) * f,
+                BALL_RADIUS,
+            );
             let v_in = vel + (nv - vel) * f;
             let (v_out, spin_out, ev) = bounce_on_pitch(p_hit, v_in, &aero, ball, surface);
             path.bounces.push(BounceEvent { t: t_hit, ..ev });
             aero.spin = spin_out;
             // Once on the ground the seam is no longer presented consistently.
-            aero = BallAero { seam: SeamState { wobble: 1.0, ..aero.seam }, seam_gain: 0.0, ..aero };
+            aero = BallAero {
+                seam: SeamState {
+                    wobble: 1.0,
+                    ..aero.seam
+                },
+                seam_gain: 0.0,
+                ..aero
+            };
             t = t_hit;
             pos = p_hit;
             vel = v_out;
@@ -313,7 +365,13 @@ pub fn simulate_delivery(
     path
 }
 
-fn bounce_on_pitch(p: Vec3, v_in: Vec3, aero: &BallAero, ball: BounceBall, surface: &mut Surface) -> (Vec3, Vec3, BounceEvent) {
+fn bounce_on_pitch(
+    p: Vec3,
+    v_in: Vec3,
+    aero: &BallAero,
+    ball: BounceBall,
+    surface: &mut Surface,
+) -> (Vec3, Vec3, BounceEvent) {
     let (props, tilt, seam_noise, bounce_var) = match surface {
         Surface::Expected(props) => (*props, Vec2::ZERO, 0.0, 1.0),
         Surface::Actual { pitch, end, rng } => {
@@ -328,18 +386,31 @@ fn bounce_on_pitch(p: Vec3, v_in: Vec3, aero: &BallAero, ball: BounceBall, surfa
     };
     let normal = Vec3::new(-tilt.x, -tilt.y, 1.0).normalized();
     let vn = -v_in.z;
-    let e = clamp(props.restitution * bounce_var * (1.0 - 0.015 * (vn - 7.0)), 0.2, 0.8) * (0.9 + 0.1 * ball.hardness);
+    let e = clamp(
+        props.restitution * bounce_var * (1.0 - 0.015 * (vn - 7.0)),
+        0.2,
+        0.8,
+    ) * (0.9 + 0.1 * ball.hardness);
     let upright = 1.0 - 0.7 * aero.seam.wobble;
     let mu = props.friction * (1.0 - 0.3 * ball.wetness) * (0.85 + 0.15 * upright);
     let (mut v_out, spin_out) = impact(v_in, aero.spin, normal, e, mu);
 
     // Seam movement: lateral kick, mostly random in sign, slightly biased towards where the seam points.
     let sd = 0.12 * vn * props.seam_response * ball.seam_prominence * upright;
-    let kick = sd * (seam_noise + 0.3 * aero.seam.azimuth.signum() * (aero.seam.azimuth.abs() > 0.05) as i32 as f64);
+    let kick = sd
+        * (seam_noise
+            + 0.3 * aero.seam.azimuth.signum() * (aero.seam.azimuth.abs() > 0.05) as i32 as f64);
     let lateral = Vec3::Z.cross(Vec3::new(v_in.x, v_in.y, 0.0)).normalized();
     v_out += lateral * kick;
 
-    let ev = BounceEvent { t: 0.0, pos: p, vel_in: v_in, vel_out: v_out, props, seam_kick: kick };
+    let ev = BounceEvent {
+        t: 0.0,
+        pos: p,
+        vel_in: v_in,
+        vel_out: v_out,
+        props,
+        seam_kick: kick,
+    };
     (v_out, spin_out, ev)
 }
 
@@ -378,7 +449,12 @@ impl HitPath {
         for w in s.windows(2) {
             if t <= w[1].t {
                 let f = (t - w[0].t) / (w[1].t - w[0].t);
-                return HitSample { t, pos: w[0].pos + (w[1].pos - w[0].pos) * f, vel: w[0].vel + (w[1].vel - w[0].vel) * f, airborne: w[1].airborne };
+                return HitSample {
+                    t,
+                    pos: w[0].pos + (w[1].pos - w[0].pos) * f,
+                    vel: w[0].vel + (w[1].vel - w[0].vel) * f,
+                    airborne: w[1].airborne,
+                };
             }
         }
         *s.last().unwrap()
@@ -391,9 +467,20 @@ impl HitPath {
 
 /// Simulate a ball after it leaves the bat (or a pad, or a fumble) until it
 /// stops, crosses the rope, or 12 s pass.
-pub fn simulate_hit(pos0: Vec3, vel0: Vec3, t0: f64, atm: &Atmosphere, outfield: &Outfield, ground: GroundView, dt: f64) -> HitPath {
+pub fn simulate_hit(
+    pos0: Vec3,
+    vel0: Vec3,
+    t0: f64,
+    atm: &Atmosphere,
+    outfield: &Outfield,
+    ground: GroundView,
+    dt: f64,
+) -> HitPath {
     let aero = BallAero::plain(Vec3::ZERO);
-    let mut path = HitPath { samples: Vec::with_capacity(512), ..Default::default() };
+    let mut path = HitPath {
+        samples: Vec::with_capacity(512),
+        ..Default::default()
+    };
     let (mut t, mut pos, mut vel) = (t0, pos0, vel0);
     let mut airborne = true;
     let mut rolling = pos.z <= BALL_RADIUS + 1e-6 && vel.z.abs() < 0.4;
@@ -402,7 +489,12 @@ pub fn simulate_hit(pos0: Vec3, vel0: Vec3, t0: f64, atm: &Atmosphere, outfield:
         vel.z = 0.0;
         pos.z = BALL_RADIUS;
     }
-    path.samples.push(HitSample { t, pos, vel, airborne });
+    path.samples.push(HitSample {
+        t,
+        pos,
+        vel,
+        airborne,
+    });
 
     while t - t0 < 12.0 {
         if rolling {
@@ -413,7 +505,11 @@ pub fn simulate_hit(pos0: Vec3, vel0: Vec3, t0: f64, atm: &Atmosphere, outfield:
             }
             let k = 0.5 * atm.rho * BALL_AREA / BALL_MASS * 0.45;
             let decel = (outfield.rolling_decel + k * sp * sp) * dt;
-            let new_h = if sp > decel { h * ((sp - decel) / sp) } else { Vec2::ZERO };
+            let new_h = if sp > decel {
+                h * ((sp - decel) / sp)
+            } else {
+                Vec2::ZERO
+            };
             pos = Vec3::new(pos.x + h.x * dt, pos.y + h.y * dt, BALL_RADIUS);
             vel = new_h.extend(0.0);
             t += dt;
@@ -422,13 +518,21 @@ pub fn simulate_hit(pos0: Vec3, vel0: Vec3, t0: f64, atm: &Atmosphere, outfield:
             if np.z <= BALL_RADIUS && nv.z < 0.0 {
                 let f = clamp((pos.z - BALL_RADIUS) / (pos.z - np.z), 0.0, 1.0);
                 t += dt * f;
-                pos = Vec3::new(pos.x + (np.x - pos.x) * f, pos.y + (np.y - pos.y) * f, BALL_RADIUS);
+                pos = Vec3::new(
+                    pos.x + (np.x - pos.x) * f,
+                    pos.y + (np.y - pos.y) * f,
+                    BALL_RADIUS,
+                );
                 let v_in = vel + (nv - vel) * f;
                 if path.first_landing.is_none() {
                     path.first_landing = Some(PathSample { t, pos, vel: v_in });
                 }
                 // Turf absorbs more of a steep, hard landing.
-                let e = clamp(outfield.restitution * (1.0 - 0.012 * (-v_in.z - 5.0)), 0.12, 0.6);
+                let e = clamp(
+                    outfield.restitution * (1.0 - 0.012 * (-v_in.z - 5.0)),
+                    0.12,
+                    0.6,
+                );
                 let (v_out, _) = impact(v_in, Vec3::ZERO, Vec3::Z, e, outfield.friction);
                 vel = v_out;
                 airborne = false;
@@ -444,9 +548,18 @@ pub fn simulate_hit(pos0: Vec3, vel0: Vec3, t0: f64, atm: &Atmosphere, outfield:
             }
         }
         path.max_height = path.max_height.max(pos.z);
-        path.samples.push(HitSample { t, pos, vel, airborne });
+        path.samples.push(HitSample {
+            t,
+            pos,
+            vel,
+            airborne,
+        });
         if path.rope.is_none() && !ground.contains(pos.xy()) {
-            path.rope = Some(RopeCrossing { t, pos, on_the_full: airborne });
+            path.rope = Some(RopeCrossing {
+                t,
+                pos,
+                on_the_full: airborne,
+            });
             break;
         }
     }
@@ -459,21 +572,37 @@ mod tests {
     use crate::math::{deg, kmh_to_ms, rad};
 
     fn atm() -> Atmosphere {
-        Atmosphere { rho: 1.17, wind: Vec3::ZERO, cloud: 0.0 }
+        Atmosphere {
+            rho: 1.17,
+            wind: Vec3::ZERO,
+            cloud: 0.0,
+        }
     }
 
     fn ball() -> BounceBall {
-        BounceBall { hardness: 1.0, wetness: 0.0, seam_prominence: 1.0 }
+        BounceBall {
+            hardness: 1.0,
+            wetness: 0.0,
+            seam_prominence: 1.0,
+        }
     }
 
     fn props() -> SurfaceProps {
-        SurfaceProps { restitution: 0.52, friction: 0.28, seam_response: 0.3, tilt_sd: 0.0 }
+        SurfaceProps {
+            restitution: 0.52,
+            friction: 0.28,
+            seam_response: 0.3,
+            tilt_sd: 0.0,
+        }
     }
 
     fn release(speed_kmh: f64, elev_deg: f64) -> (Vec3, Vec3) {
         let s = kmh_to_ms(speed_kmh);
         let e = rad(elev_deg);
-        (Vec3::new(18.6, -0.3, 2.2), Vec3::new(-s * crate::math::cos(e), 0.0, s * crate::math::sin(e)))
+        (
+            Vec3::new(18.6, -0.3, 2.2),
+            Vec3::new(-s * crate::math::cos(e), 0.0, s * crate::math::sin(e)),
+        )
     }
 
     #[test]
@@ -492,15 +621,40 @@ mod tests {
     #[test]
     fn grip_turns_spin_the_right_way() {
         // Spin component along the direction of travel (-x) turns the ball to the right of travel (+y).
-        let (v, _) = impact(Vec3::new(-22.0, 0.0, -5.0), Vec3::new(-150.0, 0.0, 0.0), Vec3::Z, 0.5, 0.35);
+        let (v, _) = impact(
+            Vec3::new(-22.0, 0.0, -5.0),
+            Vec3::new(-150.0, 0.0, 0.0),
+            Vec3::Z,
+            0.5,
+            0.35,
+        );
         assert!(v.y > 0.5, "{v:?}");
     }
 
     #[test]
     fn good_length_delivery_is_plausible() {
         let (p, v) = release(140.0, -6.6);
-        let aero = BallAero::new(Vec3::new(0.0, 120.0, 0.0), SeamState { azimuth: 0.0, wobble: 0.1 }, 0.05, 0.0, 1.0, 0.0);
-        let path = simulate_delivery(p, v, aero, &atm(), ball(), &mut Surface::Expected(props()), -1.0, 0.001);
+        let aero = BallAero::new(
+            Vec3::new(0.0, 120.0, 0.0),
+            SeamState {
+                azimuth: 0.0,
+                wobble: 0.1,
+            },
+            0.05,
+            0.0,
+            1.0,
+            0.0,
+        );
+        let path = simulate_delivery(
+            p,
+            v,
+            aero,
+            &atm(),
+            ball(),
+            &mut Surface::Expected(props()),
+            -1.0,
+            0.001,
+        );
         let b = path.first_bounce().expect("pitches");
         assert!(b.pos.x > 3.0 && b.pos.x < 10.0, "pitched at {}", b.pos.x);
         let at = path.at_x(0.0).unwrap();
@@ -514,8 +668,27 @@ mod tests {
     fn swing_direction_follows_seam_then_reverses_when_rough_and_fast() {
         let run = |az: f64, rough: f64, kmh: f64| {
             let (p, v) = release(kmh, -6.0);
-            let aero = BallAero::new(Vec3::new(0.0, 120.0, 0.0), SeamState { azimuth: az, wobble: 0.0 }, rough, 0.05, 1.0, 0.0);
-            let path = simulate_delivery(p, v, aero, &atm(), ball(), &mut Surface::Expected(props()), 0.0, 0.001);
+            let aero = BallAero::new(
+                Vec3::new(0.0, 120.0, 0.0),
+                SeamState {
+                    azimuth: az,
+                    wobble: 0.0,
+                },
+                rough,
+                0.05,
+                1.0,
+                0.0,
+            );
+            let path = simulate_delivery(
+                p,
+                v,
+                aero,
+                &atm(),
+                ball(),
+                &mut Surface::Expected(props()),
+                0.0,
+                0.001,
+            );
             path.first_bounce().unwrap().pos.y - p.y
         };
         // Seam pointing left of travel (−y for a ball heading −x): new ball swings left.
@@ -536,10 +709,21 @@ mod tests {
             square_neg: 150.0,
             outfield: Outfield::default(),
         });
-        let view = GroundView { ground: &g, striker_end: End::A };
+        let view = GroundView {
+            ground: &g,
+            striker_end: End::A,
+        };
         let s = 45.0;
         let a = rad(32.0);
-        let path = simulate_hit(Vec3::new(1.5, 0.0, 0.8), Vec3::new(s * crate::math::cos(a), 0.0, s * crate::math::sin(a)), 0.0, &atm(), &Outfield::default(), view, 0.01);
+        let path = simulate_hit(
+            Vec3::new(1.5, 0.0, 0.8),
+            Vec3::new(s * crate::math::cos(a), 0.0, s * crate::math::sin(a)),
+            0.0,
+            &atm(),
+            &Outfield::default(),
+            view,
+            0.01,
+        );
         let land = path.first_landing.unwrap();
         let carry = land.pos.xy().len();
         assert!(carry > 70.0 && carry < 110.0, "carry {carry} m");

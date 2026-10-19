@@ -17,11 +17,35 @@ fn config(controllers: [Controller; 2], seed: u32) -> MatchConfig {
 /// A human who always takes the recommendation (or the previous orders).
 fn auto_answer(d: &Decision) -> Command {
     match d {
-        Decision::Toss { team, recommended_bat_first } => Command::Toss { team: *team, bat_first: *recommended_bat_first },
-        Decision::ChooseBowler { team, recommended, .. } => Command::ChooseBowler { team: *team, bowler: *recommended },
-        Decision::ChooseBatter { team, incoming, .. } => Command::ChooseBatter { team: *team, batter: *incoming },
-        Decision::Bowl { team, recommended, .. } => Command::Bowl { team: *team, orders: recommended.clone() },
-        Decision::Bat { team, recommended, .. } => Command::Bat { team: *team, orders: recommended.clone() },
+        Decision::Toss {
+            team,
+            recommended_bat_first,
+        } => Command::Toss {
+            team: *team,
+            bat_first: *recommended_bat_first,
+        },
+        Decision::ChooseBowler {
+            team, recommended, ..
+        } => Command::ChooseBowler {
+            team: *team,
+            bowler: *recommended,
+        },
+        Decision::ChooseBatter { team, incoming, .. } => Command::ChooseBatter {
+            team: *team,
+            batter: *incoming,
+        },
+        Decision::Bowl {
+            team, recommended, ..
+        } => Command::Bowl {
+            team: *team,
+            orders: recommended.clone(),
+        },
+        Decision::Bat {
+            team, recommended, ..
+        } => Command::Bat {
+            team: *team,
+            orders: recommended.clone(),
+        },
     }
 }
 
@@ -47,7 +71,10 @@ fn ai_vs_ai_session_matches_the_headless_engine() {
     let mut m = Match::new(MatchSetup {
         seed: 9,
         rules: crate::rules::Ruleset::ipl(),
-        teams: [s.config.teams[0].build(0).unwrap(), s.config.teams[1].build(1).unwrap()],
+        teams: [
+            s.config.teams[0].build(0).unwrap(),
+            s.config.teams[1].build(1).unwrap(),
+        ],
         ground: Ground::from_spec(&s.config.ground),
         pitch: s.config.pitch.clone(),
         weather: Default::default(),
@@ -55,8 +82,14 @@ fn ai_vs_ai_session_matches_the_headless_engine() {
     })
     .unwrap();
     m.play();
-    assert_eq!(serde_json::to_string(&m.records).unwrap(), serde_json::to_string(&s.m.records).unwrap());
-    let deliveries = events.iter().filter(|e| matches!(e, Event::Delivery { .. })).count();
+    assert_eq!(
+        serde_json::to_string(&m.records).unwrap(),
+        serde_json::to_string(&s.m.records).unwrap()
+    );
+    let deliveries = events
+        .iter()
+        .filter(|e| matches!(e, Event::Delivery { .. }))
+        .count();
     assert_eq!(deliveries, s.m.records.len());
     assert!(matches!(events.first(), Some(Event::TossWon { .. })));
     assert!(matches!(events.last(), Some(Event::MatchCompleted { .. })));
@@ -68,7 +101,10 @@ fn a_human_taking_every_recommendation_plays_the_same_match_as_the_ai() {
     play_out(&mut ai);
     let mut human = MatchSession::new(config([Controller::Human, Controller::Human], 21)).unwrap();
     play_out(&mut human);
-    assert_eq!(serde_json::to_string(&ai.m.records).unwrap(), serde_json::to_string(&human.m.records).unwrap());
+    assert_eq!(
+        serde_json::to_string(&ai.m.records).unwrap(),
+        serde_json::to_string(&human.m.records).unwrap()
+    );
 }
 
 #[test]
@@ -76,7 +112,13 @@ fn step_bowls_at_most_one_ball() {
     let mut s = MatchSession::new(config([Controller::Ai, Controller::Ai], 3)).unwrap();
     for _ in 0..30 {
         let step = s.step();
-        assert!(step.events.iter().filter(|e| matches!(e, Event::Delivery { .. })).count() <= 1);
+        assert!(
+            step.events
+                .iter()
+                .filter(|e| matches!(e, Event::Delivery { .. }))
+                .count()
+                <= 1
+        );
     }
 }
 
@@ -84,13 +126,33 @@ fn step_bowls_at_most_one_ball() {
 fn commands_are_validated() {
     let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 4)).unwrap();
     // Nothing to do for the AI side, and nothing that is not pending.
-    assert!(matches!(s.submit(Command::Bat { team: 1, orders: BattingOrders::default() }), Err(CommandError::NotHumanControlled { team: 1 })));
-    assert!(matches!(s.submit(Command::Toss { team: 7, bat_first: true }), Err(CommandError::UnknownTeam { .. })));
+    assert!(matches!(
+        s.submit(Command::Bat {
+            team: 1,
+            orders: BattingOrders::default()
+        }),
+        Err(CommandError::NotHumanControlled { team: 1 })
+    ));
+    assert!(matches!(
+        s.submit(Command::Toss {
+            team: 7,
+            bat_first: true
+        }),
+        Err(CommandError::UnknownTeam { .. })
+    ));
     // Drive to the first human bowling or batting decision.
     let mut guard = 0;
-    while !s.pending().iter().any(|d| matches!(d, Decision::Bowl { .. } | Decision::Bat { .. })) {
+    while !s
+        .pending()
+        .iter()
+        .any(|d| matches!(d, Decision::Bowl { .. } | Decision::Bat { .. }))
+    {
         let step = s.step();
-        for d in step.waiting.iter().filter(|d| !matches!(d, Decision::Bowl { .. } | Decision::Bat { .. })) {
+        for d in step
+            .waiting
+            .iter()
+            .filter(|d| !matches!(d, Decision::Bowl { .. } | Decision::Bat { .. }))
+        {
             s.submit(auto_answer(d)).unwrap();
         }
         guard += 1;
@@ -98,24 +160,54 @@ fn commands_are_validated() {
     }
     let pending = s.pending();
     match &pending[0] {
-        Decision::Bowl { team, recommended, .. } => {
+        Decision::Bowl {
+            team, recommended, ..
+        } => {
             let mut bad = recommended.clone();
             if let FieldOrder::Set { field } = &mut bad.field {
                 for f in field.fielders.iter_mut() {
                     f.dist = 0.0; // everyone on the rope
                 }
             }
-            assert!(matches!(s.submit(Command::Bowl { team: *team, orders: bad }), Err(CommandError::IllegalField { .. })));
+            assert!(matches!(
+                s.submit(Command::Bowl {
+                    team: *team,
+                    orders: bad
+                }),
+                Err(CommandError::IllegalField { .. })
+            ));
             let mut wrong = recommended.clone();
             if let DeliveryOrder::Plan { intent } = &mut wrong.delivery {
                 intent.length_m = 99.0;
             }
-            assert!(matches!(s.submit(Command::Bowl { team: *team, orders: wrong }), Err(CommandError::InvalidValue { .. })));
-            s.submit(Command::Bowl { team: *team, orders: recommended.clone() }).unwrap();
-            assert!(matches!(s.submit(Command::Bowl { team: *team, orders: recommended.clone() }), Err(CommandError::NotExpected { .. })));
+            assert!(matches!(
+                s.submit(Command::Bowl {
+                    team: *team,
+                    orders: wrong
+                }),
+                Err(CommandError::InvalidValue { .. })
+            ));
+            s.submit(Command::Bowl {
+                team: *team,
+                orders: recommended.clone(),
+            })
+            .unwrap();
+            assert!(matches!(
+                s.submit(Command::Bowl {
+                    team: *team,
+                    orders: recommended.clone()
+                }),
+                Err(CommandError::NotExpected { .. })
+            ));
         }
         Decision::Bat { team, .. } => {
-            let r = s.submit(Command::Bat { team: *team, orders: BattingOrders { aggression: Some(1.5), running: None } });
+            let r = s.submit(Command::Bat {
+                team: *team,
+                orders: BattingOrders {
+                    aggression: Some(1.5),
+                    running: None,
+                },
+            });
             assert!(matches!(r, Err(CommandError::InvalidValue { .. })));
         }
         _ => unreachable!(),
@@ -140,8 +232,18 @@ fn save_and_load_round_trip_mid_match() {
     let at_save = s.m.records.len();
     play_out(&mut s);
     play_out(&mut restored);
-    let first_diff = s.m.records.iter().zip(&restored.m.records).position(|(a, b)| a != b);
-    assert_eq!(first_diff, None, "diverged at record {first_diff:?} (save taken after {at_save}); lengths {} vs {}", s.m.records.len(), restored.m.records.len());
+    let first_diff =
+        s.m.records
+            .iter()
+            .zip(&restored.m.records)
+            .position(|(a, b)| a != b);
+    assert_eq!(
+        first_diff,
+        None,
+        "diverged at record {first_diff:?} (save taken after {at_save}); lengths {} vs {}",
+        s.m.records.len(),
+        restored.m.records.len()
+    );
 }
 
 #[test]
@@ -150,9 +252,15 @@ fn tampered_saves_are_rejected() {
     s.run(30);
     let mut saved = s.save();
     saved.state_hash = "0000000000000000".into();
-    assert!(matches!(MatchSession::load(saved.clone()), Err(SessionError::ReplayDiverged { .. })));
+    assert!(matches!(
+        MatchSession::load(saved.clone()),
+        Err(SessionError::ReplayDiverged { .. })
+    ));
     saved.model_fingerprint = "other".into();
-    assert!(matches!(MatchSession::load(saved), Err(SessionError::IncompatibleVersion { .. })));
+    assert!(matches!(
+        MatchSession::load(saved),
+        Err(SessionError::IncompatibleVersion { .. })
+    ));
 }
 
 #[test]
@@ -166,7 +274,10 @@ fn views_hide_the_other_sides_decisions_and_timelines_are_sane() {
                 seen_delivery = true;
                 let t = &delivery.timeline;
                 assert!(t.ball.len() >= 5 && t.duration > 0.4);
-                assert!(t.ball.windows(2).all(|w| w[1].t >= w[0].t), "keys in time order");
+                assert!(
+                    t.ball.windows(2).all(|w| w[1].t >= w[0].t),
+                    "keys in time order"
+                );
                 assert_eq!(t.fielders.len(), 11);
                 assert_eq!(t.batters.len(), 2);
                 // Release happens near one set of stumps in the ground frame.
@@ -198,9 +309,14 @@ fn humans_can_change_the_batting_order_and_set_custom_fields() {
         }
         for d in &step.waiting {
             let cmd = match d {
-                Decision::ChooseBatter { team, candidates, .. } if !swapped && candidates.len() > 1 => {
+                Decision::ChooseBatter {
+                    team, candidates, ..
+                } if !swapped && candidates.len() > 1 => {
                     swapped = true;
-                    Command::ChooseBatter { team: *team, batter: *candidates.last().unwrap() }
+                    Command::ChooseBatter {
+                        team: *team,
+                        batter: *candidates.last().unwrap(),
+                    }
                 }
                 Decision::Bowl { team, options, .. } if !custom_used => {
                     custom_used = true;
@@ -209,7 +325,13 @@ fn humans_can_change_the_batting_order_and_set_custom_fields() {
                     assert!(preview.legal && preview.positions.len() == 9);
                     let spot = s.field_spot(preview.positions[0].ground).unwrap();
                     assert!((spot.dist - preview.positions[0].dist).abs() < 1e-6);
-                    Command::Bowl { team: *team, orders: BowlingOrders { field: FieldOrder::Set { field }, delivery: DeliveryOrder::Auto } }
+                    Command::Bowl {
+                        team: *team,
+                        orders: BowlingOrders {
+                            field: FieldOrder::Set { field },
+                            delivery: DeliveryOrder::Auto,
+                        },
+                    }
                 }
                 d => auto_answer(d),
             };
@@ -227,35 +349,68 @@ fn every_delivery_is_tracked_from_release_to_the_stumps() {
     let events = play_out(&mut s);
     let mut lbws = 0;
     for e in &events {
-        let Event::Delivery { delivery } = e else { continue };
+        let Event::Delivery { delivery } = e else {
+            continue;
+        };
         let (rec, tr) = (&delivery.record, &delivery.tracking);
         for track in [&tr.actual, &tr.intended] {
-            assert!(track.release.x > 16.0 && track.release.z > 1.5, "{:?}", track.release);
-            assert!(track.path.windows(2).all(|w| w[1].t > w[0].t && w[1].x < w[0].x));
+            assert!(
+                track.release.x > 16.0 && track.release.z > 1.5,
+                "{:?}",
+                track.release
+            );
+            assert!(track
+                .path
+                .windows(2)
+                .all(|w| w[1].t > w[0].t && w[1].x < w[0].x));
             assert!(track.path.len() > 40);
         }
         // The actual track is the recorded flight.
-        assert_eq!(tr.actual.pitched.map(|p| p.x), rec.flight.pitched_at.filter(|x| *x > 0.0));
+        assert_eq!(
+            tr.actual.pitched.map(|p| p.x),
+            rec.flight.pitched_at.filter(|x| *x > 0.0)
+        );
         assert_eq!(tr.actual.stumps.map(|s| s.off), rec.flight.line_at_stumps);
         // The intended track lands on the target.
         if rec.intent.length_m > 0.5 {
             let p = tr.intended.pitched.expect("intended to pitch");
-            assert!((p.x - rec.intent.length_m).abs() < 0.1, "aimed {} landed {}", rec.intent.length_m, p.x);
+            assert!(
+                (p.x - rec.intent.length_m).abs() < 0.1,
+                "aimed {} landed {}",
+                rec.intent.length_m,
+                p.x
+            );
             assert!((tr.intended.stumps.unwrap().off - rec.intent.line_m).abs() < 0.02);
         }
-        assert_eq!(tr.actual.stopped.is_some_and(|i| i.by == Interceptor::Bat), rec.contact.kind.touched_bat());
+        assert_eq!(
+            tr.actual.stopped.is_some_and(|i| i.by == Interceptor::Bat),
+            rec.contact.kind.touched_bat()
+        );
         match rec.facts.dismissal.map(|d| d.kind) {
             Some(DismissalKind::Lbw) => {
                 lbws += 1;
                 let stumps = tr.actual.stumps.unwrap();
                 assert!(stumps.projected && stumps.verdict != StumpsVerdict::Missing);
-                assert_eq!(tr.actual.stopped.unwrap().by, Interceptor::Pad);
+                // Leg before wicket: pad, or any other part of the person (thigh, body).
+                assert!(matches!(
+                    tr.actual.stopped.unwrap().by,
+                    Interceptor::Pad | Interceptor::Body
+                ));
             }
-            Some(DismissalKind::Bowled) if !rec.contact.kind.touched_bat() => assert_ne!(tr.actual.stumps.unwrap().verdict, StumpsVerdict::Missing),
+            Some(DismissalKind::Bowled) if !rec.contact.kind.touched_bat() => {
+                assert_ne!(tr.actual.stumps.unwrap().verdict, StumpsVerdict::Missing)
+            }
             _ => {}
         }
     }
-    assert!(lbws > 0 || events.iter().filter(|e| matches!(e, Event::Delivery { .. })).count() > 200);
+    assert!(
+        lbws > 0
+            || events
+                .iter()
+                .filter(|e| matches!(e, Event::Delivery { .. }))
+                .count()
+                > 200
+    );
 }
 
 #[test]
@@ -266,7 +421,9 @@ fn delivery_previews_are_pure_and_private_to_the_bowling_side() {
     // Play to the first ball the human side bowls.
     let (team, menu) = loop {
         let step = s.step();
-        if let Some(Decision::Bowl { team, options, .. }) = step.waiting.iter().find(|d| d.kind() == "bowl") {
+        if let Some(Decision::Bowl { team, options, .. }) =
+            step.waiting.iter().find(|d| d.kind() == "bowl")
+        {
             break (*team, options.menu.clone());
         }
         for d in &step.waiting {
@@ -276,7 +433,12 @@ fn delivery_previews_are_pure_and_private_to_the_bowling_side() {
     assert_eq!(menu.lengths.len(), 6);
     assert_eq!(menu.lines.len(), 7);
     assert_eq!(menu.flights.is_empty(), !menu.style.is_spin());
-    let yorker = menu.lengths.iter().find(|l| l.band == LengthBand::Yorker).unwrap().length_m;
+    let yorker = menu
+        .lengths
+        .iter()
+        .find(|l| l.band == LengthBand::Yorker)
+        .unwrap()
+        .length_m;
     let intent = |length_m: f64, line_m: f64, crease: f64| DeliveryIntent {
         family: DeliveryFamily::stock_for(menu.style),
         side: SideOfWicket::Over,
@@ -299,20 +461,50 @@ fn delivery_previews_are_pure_and_private_to_the_bowling_side() {
     assert_eq!(s.pending(), pending);
 
     // Wider on the crease changes the angle in, not the target.
-    let wide = s.preview_delivery(team, &intent(yorker, 0.0, 0.85)).unwrap();
+    let wide = s
+        .preview_delivery(team, &intent(yorker, 0.0, 0.85))
+        .unwrap();
     assert!(wide.track.release.off.abs() > a.track.release.off.abs());
     assert!((wide.track.stumps.unwrap().off - a.track.stumps.unwrap().off).abs() < 0.02);
-    assert!(s.preview_delivery(team, &intent(6.0, 1.2, 0.3)).unwrap().warnings.contains(&PlanWarning::Wide));
+    assert!(s
+        .preview_delivery(team, &intent(6.0, 1.2, 0.3))
+        .unwrap()
+        .warnings
+        .contains(&PlanWarning::Wide));
 
     // Only the human bowling side, and only with a valid plan.
-    assert!(matches!(s.preview_delivery(1 - team, &intent(6.0, 0.0, 0.3)), Err(CommandError::NotHumanControlled { .. })));
-    assert!(matches!(s.preview_delivery(team, &intent(30.0, 0.0, 0.3)), Err(CommandError::InvalidValue { .. })));
+    assert!(matches!(
+        s.preview_delivery(1 - team, &intent(6.0, 0.0, 0.3)),
+        Err(CommandError::NotHumanControlled { .. })
+    ));
+    assert!(matches!(
+        s.preview_delivery(team, &intent(30.0, 0.0, 0.3)),
+        Err(CommandError::InvalidValue { .. })
+    ));
 
     // Bowling exactly the previewed plan.
-    let bowl = Command::Bowl { team, orders: BowlingOrders { field: FieldOrder::Auto, delivery: DeliveryOrder::Plan { intent: intent(yorker, 0.0, 0.3) } } };
+    let bowl = Command::Bowl {
+        team,
+        orders: BowlingOrders {
+            field: FieldOrder::Auto,
+            delivery: DeliveryOrder::Plan {
+                intent: intent(yorker, 0.0, 0.3),
+            },
+        },
+    };
     s.submit(bowl).unwrap();
     let step = s.step();
-    let tracked = step.events.iter().find_map(|e| if let Event::Delivery { delivery } = e { Some(&delivery.tracking) } else { None }).unwrap();
+    let tracked = step
+        .events
+        .iter()
+        .find_map(|e| {
+            if let Event::Delivery { delivery } = e {
+                Some(&delivery.tracking)
+            } else {
+                None
+            }
+        })
+        .unwrap();
     assert!((tracked.intended.pitched.unwrap().x - yorker).abs() < 0.1);
 }
 
@@ -334,7 +526,10 @@ fn the_ai_field_is_previewed_before_the_ball_and_then_set() {
         if let (Some(preview), Some(delivery)) = (preview, delivery) {
             assert!(preview.legal && preview.positions.len() == 9);
             for spot in &preview.positions {
-                let found = delivery.timeline.fielders.iter().any(|f| f.position == spot.name && (f.start.x - spot.ground.x).hypot(f.start.y - spot.ground.y) <= 1.51);
+                let found = delivery.timeline.fielders.iter().any(|f| {
+                    f.position == spot.name
+                        && (f.start.x - spot.ground.x).hypot(f.start.y - spot.ground.y) <= 1.51
+                });
                 assert!(found, "{} does not start where it was previewed", spot.name);
             }
             checked += 1;
@@ -356,7 +551,9 @@ fn the_ai_field_is_previewed_before_the_ball_and_then_set() {
             match d {
                 Decision::ChooseBowler { recommended, .. } => {
                     let hash = human.state_hash();
-                    let field = human.auto_field().expect("a field for the recommended bowler");
+                    let field = human
+                        .auto_field()
+                        .expect("a field for the recommended bowler");
                     assert_eq!(field, human.m.ai_field_for(*recommended));
                     assert!(human.preview_field(&field).unwrap().legal);
                     assert_eq!(human.state_hash(), hash);

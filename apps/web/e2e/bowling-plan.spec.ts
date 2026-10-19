@@ -45,7 +45,14 @@ test("a human bowls from named targets with a live planned path and ball trackin
   // Changing the length re-plans the path through the engine.
   await panel.getByRole("radiogroup", { name: /^Length/ }).getByRole("radio", { name: /^bouncer/ }).click();
   await expect(panel.locator(".plan-readout")).toContainText("(bouncer)");
-  await expect(panel.locator(".plan-warnings")).toContainText("bouncers");
+  // Whether it counts as a bouncer depends on the striker's height: dig it in
+  // until it would pass their shoulder, and the over's bouncer count is shown.
+  const warnings = panel.locator(".plan-warnings");
+  for (let i = 0; i < 8 && !((await warnings.count()) && (await warnings.textContent())?.includes("bouncers")); i++) {
+    await panel.getByRole("button", { name: "Shorter", exact: true }).click();
+    await page.waitForTimeout(150);
+  }
+  await expect(warnings).toContainText("bouncers");
   await panel.getByRole("radio", { name: "Side-on" }).click();
   await expect(panel.getByRole("img", { name: /Planned path, side view/ })).toBeVisible();
   await panel.getByRole("tab", { name: "Delivery" }).click();
@@ -73,14 +80,48 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await panel.getByRole("tab", { name: "Delivery" }).click();
   // The tab the captain was on is kept for the next ball.
   await expect(panel.getByRole("tab", { name: "Delivery" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Ball tracking", exact: true }).click();
-  const tracking = page.getByRole("region", { name: "Ball tracking of the last delivery" });
-  await expect(tracking).toContainText("Aimed: seam-up, bouncer, wide outside off, around the wicket");
-  await expect(tracking).toContainText("km/h");
-  for (const view of ["Side-on", "Pitch map", "Behind the bowler"]) {
-    await tracking.getByRole("radio", { name: view }).click();
-    await expect(tracking.getByRole("img", { name: /Ball tracking of delivery/ })).toBeVisible();
+
+  // The predicted path opens in a full window, against every ball of the over so far.
+  await panel.getByRole("tab", { name: "Length & line" }).click();
+  await panel.getByRole("button", { name: /Full window/ }).click();
+  const full = page.getByRole("dialog", { name: "Predicted path" });
+  await expect(full.getByRole("radio", { name: /^This over \(1\)/ })).toHaveAttribute("aria-checked", "true");
+  for (const view of ["behind the bowler", "pitch map", "side-on"]) {
+    await expect(full.getByRole("img", { name: new RegExp(`earlier balls, ${view} view`) })).toBeVisible();
   }
+  await expect(full.locator(".plan-readout")).toContainText(/release \d\.\d\d m/);
+  // Focus the first ball to see it aimed, bowled and planned together, then correct the plan.
+  await full.getByRole("group", { name: "Balls to compare" }).getByRole("button", { name: /^1 / }).click();
+  await expect(full.locator(".compare-readout")).toContainText("This plan");
+  // Each ball and the new plan can be switched off; the keeper's view shows the release.
+  const strip = full.getByRole("group", { name: "Balls to compare" });
+  await strip.getByRole("checkbox", { name: "New plan" }).uncheck();
+  await expect(full.locator(".over-tracking-views .track-plan")).toHaveCount(0);
+  await strip.getByRole("checkbox", { name: "New plan" }).check();
+  await strip.getByRole("button", { name: "Hide all" }).click();
+  await expect(strip.getByRole("checkbox", { name: "Show ball 1" })).not.toBeChecked();
+  await strip.getByRole("button", { name: "Show all" }).click();
+  await expect(strip.getByRole("checkbox", { name: "Show ball 1" })).toBeChecked();
+  await full.getByRole("radio", { name: "Keeper's view" }).click();
+  await expect(full.getByRole("img", { name: /earlier balls, wicketkeeper's view/ })).toBeVisible();
+  await expect(full.locator(".track-release-label").first()).toContainText(/release \d\.\d\d m/);
+  const before = await full.locator(".plan-readout").textContent();
+  await full.getByRole("button", { name: "Fuller", exact: true }).click();
+  await expect(full.locator(".plan-readout")).not.toHaveText(before ?? "");
+  await full.getByRole("button", { name: /^Close/ }).click();
+  await expect(full).toBeHidden();
+  await panel.getByRole("tab", { name: "Delivery" }).click();
+
+  // After the ball, the whole over is tracked together, with each ball a click away.
+  await page.getByRole("button", { name: "Ball tracking", exact: true }).click();
+  const tracking = page.getByRole("region", { name: "Ball tracking of the over" });
+  await expect(tracking).toContainText(/Aimed: seam-up, bouncer.*, wide outside off, around the wicket/);
+  await expect(tracking).toContainText("km/h");
+  for (const view of ["behind the bowler", "pitch map", "side-on"]) {
+    await expect(tracking.getByRole("img", { name: new RegExp(`over 1, ${view} view`) })).toBeVisible();
+  }
+  await tracking.getByRole("button", { name: "Overview" }).click();
+  await expect(tracking).toContainText("Choose a ball to see it bowled against where it was aimed.");
   expect(errors).toEqual([]);
 });
 

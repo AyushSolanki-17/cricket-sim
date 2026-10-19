@@ -1,11 +1,12 @@
 //! Data-driven content: squads from compact JSON specs (MASTER_SPEC §22.3).
 //!
 //! A player is authored as a batting archetype + tier and an optional bowling
-//! archetype + tier; the archetype fixes the *shape* of the attribute profile,
-//! the tier its level, and a deterministic per-name jitter keeps two players
-//! of the same archetype from being identical. Any attribute can still be
-//! overridden explicitly.
+//! archetype + tier; players without a specialist bowling spec receive a
+//! modest part-time profile. The archetype fixes the *shape* of the attribute
+//! profile, the tier its level, and deterministic per-name jitter keeps two
+//! players of the same archetype from being identical.
 
+use crate::batting::{Shot, SHOTS};
 use crate::delivery::DeliveryFamily::{self, *};
 use crate::geometry::Handedness;
 use crate::players::*;
@@ -45,6 +46,37 @@ pub struct BowlSpec {
     pub arm: BowlingArm,
     pub archetype: BowlArchetype,
     pub tier: f64,
+    /// Overrides the generated natural shape of the stock ball (−1..1, positive away).
+    #[serde(default)]
+    pub natural_swing: Option<f64>,
+    /// Overrides the generated craft (0..1).
+    #[serde(default)]
+    pub craft: Option<f64>,
+}
+
+/// Authored technique traits; anything left out is generated from the archetype.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TechniqueSpec {
+    #[serde(default)]
+    pub stride: Option<f64>,
+    #[serde(default)]
+    pub trigger: Option<f64>,
+    #[serde(default)]
+    pub head_fall: Option<f64>,
+    #[serde(default)]
+    pub gate: Option<f64>,
+    #[serde(default)]
+    pub hard_hands: Option<f64>,
+    #[serde(default)]
+    pub decisiveness: Option<f64>,
+    #[serde(default)]
+    pub short_ball: Option<f64>,
+    #[serde(default)]
+    pub backlift: Option<f64>,
+    /// Shots this batter never plays.
+    #[serde(default)]
+    pub avoids: Vec<Shot>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -62,6 +94,11 @@ pub struct PlayerSpec {
     pub bowling: Option<BowlSpec>,
     #[serde(default = "default_fielding")]
     pub fielding_tier: f64,
+    #[serde(default)]
+    pub technique: Option<TechniqueSpec>,
+    /// Standing height; generated from the role when absent.
+    #[serde(default)]
+    pub height_m: Option<f64>,
 }
 
 fn default_fielding() -> f64 {
@@ -87,10 +124,16 @@ pub struct Team {
 
 impl Team {
     pub fn player(&self, id: PlayerId) -> &Player {
-        self.players.iter().find(|p| p.id == id).expect("player in team")
+        self.players
+            .iter()
+            .find(|p| p.id == id)
+            .expect("player in team")
     }
     pub fn keeper(&self) -> &Player {
-        self.players.iter().find(|p| p.is_keeper()).unwrap_or(&self.players[0])
+        self.players
+            .iter()
+            .find(|p| p.is_keeper())
+            .unwrap_or(&self.players[0])
     }
     pub fn bowlers(&self) -> impl Iterator<Item = &Player> {
         self.players.iter().filter(|p| p.bowling.is_some())
@@ -100,26 +143,50 @@ impl Team {
 impl TeamSpec {
     pub fn build(&self, team_index: u32) -> Result<Team, String> {
         if self.players.len() != 11 {
-            return Err(format!("{}: a playing XI needs 11 players, found {}", self.name, self.players.len()));
+            return Err(format!(
+                "{}: a playing XI needs 11 players, found {}",
+                self.name,
+                self.players.len()
+            ));
         }
         let overseas = self.players.iter().filter(|p| p.overseas).count();
         if overseas > 4 {
-            return Err(format!("{}: {overseas} overseas players in the XI (IPL limit is 4)", self.name));
+            return Err(format!(
+                "{}: {overseas} overseas players in the XI (IPL limit is 4)",
+                self.name
+            ));
         }
         if self.players.iter().filter(|p| p.keeper).count() != 1 {
             return Err(format!("{}: exactly one wicketkeeper required", self.name));
         }
-        let bowlers = self.players.iter().filter(|p| p.bowling.is_some()).count();
-        if bowlers < 5 {
-            return Err(format!("{}: need at least five bowling options to cover 20 overs, found {bowlers}", self.name));
+        if self.players.iter().any(|p| p.keeper && p.bowling.is_some()) {
+            return Err(format!("{}: the wicketkeeper cannot bowl", self.name));
         }
-        let players = self.players.iter().enumerate().map(|(i, s)| build_player(s, team_index * 100 + i as u32 + 1)).collect();
-        Ok(Team { name: self.name.clone(), short: self.short.clone(), players })
+        let bowlers = self.players.iter().filter(|p| !p.keeper).count();
+        if bowlers < 5 {
+            return Err(format!(
+                "{}: need at least five bowling options to cover 20 overs, found {bowlers}",
+                self.name
+            ));
+        }
+        let players = self
+            .players
+            .iter()
+            .enumerate()
+            .map(|(i, s)| build_player(s, team_index * 100 + i as u32 + 1))
+            .collect();
+        Ok(Team {
+            name: self.name.clone(),
+            short: self.short.clone(),
+            players,
+        })
     }
 }
 
 fn name_hash(name: &str) -> u64 {
-    name.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01B3))
+    name.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x0100_0000_01B3)
+    })
 }
 
 pub fn build_player(spec: &PlayerSpec, id: PlayerId) -> Player {
@@ -129,13 +196,27 @@ pub fn build_player(spec: &PlayerSpec, id: PlayerId) -> Player {
     use BatArchetype::*;
     // (vs_pace, vs_spin, front, back, defence, drive, cut_pull, sweep, lofted, control, timing, power, running, leave, reading, placement, aggression)
     let o: [f64; 17] = match spec.batting {
-        Anchor => [4., 3., 4., 3., 8., 4., 0., 0., -10., 6., 5., -8., 2., 8., 3., 5., 35.],
-        AggressiveOpener => [3., -3., 2., 3., -4., 5., 5., -2., 6., 0., 3., 5., 2., -2., 0., 2., 74.],
-        PowerHitter => [-2., -6., -2., 2., -10., 0., 3., -5., 10., -5., -2., 14., -2., -8., -4., -3., 84.],
-        Finisher => [0., 2., 0., 2., -6., 2., 2., 5., 8., 2., 3., 8., 6., -4., 2., 4., 76.],
-        Accumulator => [1., 6., 3., 2., 4., 3., 1., 6., -4., 6., 4., -6., 6., 3., 4., 8., 50.],
-        AllRounder => [-3., -2., -2., -2., -3., -2., 0., 0., 4., -3., -2., 4., 0., -4., -3., -2., 65.],
-        Tailender => [-6., -6., -5., -5., 0., -8., -6., -8., -4., -8., -6., 0., -4., -6., -6., -8., 55.],
+        Anchor => [
+            4., 3., 4., 3., 8., 4., 0., 0., -10., 6., 5., -8., 2., 8., 3., 5., 35.,
+        ],
+        AggressiveOpener => [
+            3., -3., 2., 3., -4., 5., 5., -2., 6., 0., 3., 5., 2., -2., 0., 2., 74.,
+        ],
+        PowerHitter => [
+            -2., -6., -2., 2., -10., 0., 3., -5., 10., -5., -2., 14., -2., -8., -4., -3., 84.,
+        ],
+        Finisher => [
+            0., 2., 0., 2., -6., 2., 2., 5., 8., 2., 3., 8., 6., -4., 2., 4., 76.,
+        ],
+        Accumulator => [
+            1., 6., 3., 2., 4., 3., 1., 6., -4., 6., 4., -6., 6., 3., 4., 8., 50.,
+        ],
+        AllRounder => [
+            -3., -2., -2., -2., -3., -2., 0., 0., 4., -3., -2., 4., 0., -4., -3., -2., 65.,
+        ],
+        Tailender => [
+            -6., -6., -5., -5., 0., -8., -6., -8., -4., -8., -6., 0., -4., -6., -6., -8., 55.,
+        ],
     };
     let batting = BattingSkills {
         vs_pace: j(t + o[0]),
@@ -155,7 +236,11 @@ pub fn build_player(spec: &PlayerSpec, id: PlayerId) -> Player {
         reading: j(t + o[14]),
         placement: j(t + o[15]),
     };
-    let mental = MentalSkills { temperament: j(t.min(80.0) + 2.0), decisions: j(t), aggression: j(o[16]) };
+    let mental = MentalSkills {
+        temperament: j(t.min(80.0) + 2.0),
+        decisions: j(t),
+        aggression: j(o[16]),
+    };
     let ft = spec.fielding_tier;
     let fielding = FieldingSkills {
         reaction: j(ft),
@@ -166,12 +251,40 @@ pub fn build_player(spec: &PlayerSpec, id: PlayerId) -> Player {
         anticipation: j(ft),
         keeping: if spec.keeper { j(ft + 12.0) } else { j(20.0) },
     };
+    // Fast bowlers run tall; everyone else spreads around the population.
+    let mean_height = match spec.bowling.as_ref().map(|b| b.archetype) {
+        Some(BowlArchetype::ExpressPace) => 1.88,
+        Some(BowlArchetype::SwingNewBall) => 1.84,
+        Some(BowlArchetype::DeathSpecialist) => 1.81,
+        Some(BowlArchetype::MediumCutters) => 1.80,
+        _ => 1.76,
+    };
+    let height_draw = mean_height + 0.065 * rng.normal().clamp(-2.2, 2.5);
     let physical = Physical {
-        height_m: 1.72 + 0.04 * rng.normal().clamp(-2.0, 2.5),
+        height_m: spec.height_m.unwrap_or(height_draw).clamp(1.5, 2.15),
         sprint_ms: 7.0 + 1.6 * (ft / 100.0) + 0.2 * rng.normal(),
         accel_ms2: 4.0 + 1.0 * (ft / 100.0),
     };
-    let bowling = spec.bowling.as_ref().map(|b| build_bowling(b, physical.height_m, &mut rng));
+    let bowling = if spec.keeper {
+        None
+    } else {
+        // Missing bowling specs mean a genuine part-time option, not an
+        // inability to bowl. Keep it materially weaker than specialist specs.
+        let part_time = BowlSpec {
+            arm: BowlingArm::Right,
+            archetype: BowlArchetype::PartTimeMedium,
+            tier: 38.0,
+            natural_swing: None,
+            craft: None,
+        };
+        Some(build_bowling(
+            spec.bowling.as_ref().unwrap_or(&part_time),
+            physical.height_m,
+            &mut rng,
+            spec,
+            id,
+        ))
+    };
     let role = if spec.keeper {
         Role::WicketKeeper
     } else {
@@ -181,10 +294,158 @@ pub fn build_player(spec: &PlayerSpec, id: PlayerId) -> Player {
             _ => Role::Batter,
         }
     };
-    Player { id, name: spec.name.clone(), role, overseas: spec.overseas, bats: spec.bats, physical, batting, bowling, fielding, mental }
+    let technique = build_technique(spec, id);
+    Player {
+        id,
+        name: spec.name.clone(),
+        role,
+        overseas: spec.overseas,
+        bats: spec.bats,
+        physical,
+        batting,
+        technique,
+        bowling,
+        fielding,
+        mental,
+    }
 }
 
-fn build_bowling(b: &BowlSpec, height: f64, rng: &mut Rng) -> BowlingProfile {
+/// A separate generator per player for technique, so adding traits never
+/// shifts the skill ratings drawn above.
+fn technique_rng(spec: &PlayerSpec, id: PlayerId, part: u64) -> Rng {
+    Rng::from_seed(hash_key(
+        name_hash(&spec.name),
+        &[id as u64, 0x5445_4348, part],
+    ))
+}
+
+fn build_technique(spec: &PlayerSpec, id: PlayerId) -> BattingTechnique {
+    let mut rng = technique_rng(spec, id, 0);
+    use BatArchetype::*;
+    // (stride, trigger, head_fall, gate, hard_hands, decisiveness, short_ball, backlift)
+    let o: [f64; 8] = match spec.batting {
+        Anchor => [0.62, 0.0, 0.15, 0.15, 0.2, 0.75, 0.65, 0.35],
+        AggressiveOpener => [0.55, 0.2, 0.3, 0.3, 0.5, 0.6, 0.55, 0.6],
+        PowerHitter => [0.45, -0.1, 0.35, 0.35, 0.6, 0.5, 0.5, 0.8],
+        Finisher => [0.5, -0.3, 0.3, 0.25, 0.45, 0.6, 0.55, 0.6],
+        Accumulator => [0.55, 0.0, 0.2, 0.2, 0.25, 0.7, 0.55, 0.35],
+        AllRounder => [0.5, 0.0, 0.35, 0.35, 0.5, 0.5, 0.45, 0.55],
+        Tailender => [0.35, 0.0, 0.5, 0.55, 0.55, 0.3, 0.25, 0.5],
+    };
+    let mut j = |base: f64| (base + rng.gauss(0.0, 0.1)).clamp(0.0, 1.0);
+    let mut t = [
+        j(o[0]),
+        0.0,
+        j(o[2]),
+        j(o[3]),
+        j(o[4]),
+        j(o[5]),
+        j(o[6]),
+        j(o[7]),
+    ];
+    t[1] = (o[1] + rng.gauss(0.0, 0.35)).clamp(-1.0, 1.0);
+    // Most batters have one weakness bowlers talk about; better players hide it better.
+    let size = 0.3 * clamp01(1.0 - (spec.batting_tier - 50.0) / 60.0) + 0.1;
+    match rng.below(6) {
+        0 => t[2] += size,
+        1 => t[3] += size,
+        2 => t[6] -= size,
+        3 => t[7] += size,
+        4 => t[4] += size,
+        _ => t[5] -= size,
+    }
+    let t = t.map(|v| v.clamp(-1.0, 1.0));
+    let a = spec.technique.clone().unwrap_or_default();
+    let pick = |v: Option<f64>, g: f64, lo: f64| v.unwrap_or(g).clamp(lo, 1.0);
+    let repertoire = build_repertoire(spec, id, &a.avoids);
+    BattingTechnique {
+        stride: pick(a.stride, t[0], 0.0),
+        trigger: pick(a.trigger, t[1], -1.0),
+        head_fall: pick(a.head_fall, t[2], 0.0),
+        gate: pick(a.gate, t[3], 0.0),
+        hard_hands: pick(a.hard_hands, t[4], 0.0),
+        decisiveness: pick(a.decisiveness, t[5], 0.0),
+        short_ball: pick(a.short_ball, t[6], 0.0),
+        backlift: pick(a.backlift, t[7], 0.0),
+        repertoire,
+    }
+}
+
+fn clamp01(x: f64) -> f64 {
+    x.clamp(0.0, 1.0)
+}
+
+/// Which shots a batter plays, shaped by archetype: anchors don't scoop,
+/// finishers ramp and reverse, tailenders mostly swing.
+fn build_repertoire(spec: &PlayerSpec, id: PlayerId, avoids: &[Shot]) -> Vec<ShotComfort> {
+    use BatArchetype::*;
+    use Shot::*;
+    let mut rng = technique_rng(spec, id, 1);
+    let base = |s: Shot| match s {
+        Hook => 0.4,
+        Sweep => 0.5,
+        SlogSweep => 0.45,
+        ReverseSweep => 0.25,
+        LoftedDrive => 0.55,
+        InsideOut => 0.45,
+        Slog => 0.5,
+        Scoop => 0.12,
+        UpperCut => 0.25,
+        AdvanceLoft => 0.4,
+        LateCut => 0.4,
+        _ => 0.6,
+    };
+    let delta = |s: Shot| -> f64 {
+        match (spec.batting, s) {
+            (Anchor, StraightDrive | CoverDrive | OnDrive | ForwardDefence | BackDefence) => 0.15,
+            (Anchor, Slog | Scoop) => -0.3,
+            (Anchor, LoftedDrive | InsideOut | ReverseSweep | UpperCut | SlogSweep) => -0.15,
+            (AggressiveOpener, LoftedDrive | UpperCut) => 0.2,
+            (AggressiveOpener, Pull | Hook | Slog | Scoop) => 0.1,
+            (AggressiveOpener, Sweep | ReverseSweep) => -0.1,
+            (PowerHitter, Slog) => 0.4,
+            (PowerHitter, LoftedDrive | SlogSweep) => 0.25,
+            (PowerHitter, Hook | Pull | AdvanceLoft) => 0.15,
+            (PowerHitter, LateCut | Glance | ReverseSweep) => -0.15,
+            (PowerHitter, StraightDrive | CoverDrive | OnDrive) => -0.1,
+            (Finisher, Scoop | ReverseSweep) => 0.35,
+            (Finisher, InsideOut | Slog) => 0.25,
+            (Finisher, UpperCut | SlogSweep) => 0.2,
+            (Finisher, LoftedDrive) => 0.15,
+            (Accumulator, Sweep | LateCut) => 0.25,
+            (Accumulator, ReverseSweep | Glance) => 0.15,
+            (Accumulator, Punch) => 0.1,
+            (Accumulator, Slog | Hook) => -0.15,
+            (AllRounder, Slog) => 0.2,
+            (AllRounder, LoftedDrive) => 0.1,
+            (Tailender, Slog) => 0.25,
+            (Tailender, LateCut | ReverseSweep | Scoop | InsideOut | UpperCut) => -0.25,
+            (Tailender, _) => -0.15,
+            _ => 0.0,
+        }
+    };
+    SHOTS
+        .iter()
+        .filter(|s| s.shot != Leave && !avoids.contains(&s.shot))
+        .filter_map(|s| {
+            let defensive = matches!(s.shot, ForwardDefence | BackDefence);
+            let c = clamp01(base(s.shot) + delta(s.shot) + rng.gauss(0.0, 0.1));
+            let c = if defensive { c.max(0.35) } else { c };
+            (c >= 0.12).then_some(ShotComfort {
+                shot: s.shot,
+                comfort: c,
+            })
+        })
+        .collect()
+}
+
+fn build_bowling(
+    b: &BowlSpec,
+    height: f64,
+    rng: &mut Rng,
+    spec: &PlayerSpec,
+    id: PlayerId,
+) -> BowlingProfile {
     let t = b.tier;
     let (pace_jitter, rpm_jitter) = (rng.gauss(0.0, 1.5), 1.0 + 0.04 * rng.normal());
     let mut j = |base: f64| (base + rng.gauss(0.0, 3.0)).clamp(5.0, 99.0);
@@ -196,14 +457,142 @@ fn build_bowling(b: &BowlSpec, height: f64, rng: &mut Rng) -> BowlingProfile {
     };
     // (pace_kmh, accuracy, consistency, swing, seam, rpm, spin_control, flight, yorker, slower, bouncer, cutters, disguise, stamina, reverse)
     let o: [f64; 15] = match b.archetype {
-        ExpressPace => [138.0 + 0.13 * t, -6., -8., -10., 0., 1150., 40., 0., -4., -8., 8., -10., -8., -2., 0.],
-        SwingNewBall => [131.0 + 0.08 * t, 4., 3., 12., 4., 1100., 40., 0., -8., -4., -6., -4., -6., 2., -4.],
-        DeathSpecialist => [131.0 + 0.09 * t, 0., 2., -10., -5., 1100., 40., 0., 10., 10., 4., 6., 8., 0., 4.],
-        MediumCutters => [121.0 + 0.09 * t, 4., 4., -8., 4., 1000., 45., 0., -6., 6., -10., 10., 4., 4., -4.],
-        PartTimeMedium => [116.0 + 0.1 * t, -4., -6., -8., 0., 900., 40., 0., -10., -6., -12., 0., -6., -4., -10.],
-        FingerSpinner => [83.0 + 0.07 * t, 2., 2., 0., 0., 1800.0 + 10.0 * t, 3., 2., -10., 0., -20., 0., -4., 4., 0.],
-        WristSpinner => [79.0 + 0.09 * t, -6., -6., 0., 0., 2000.0 + 12.0 * t, -6., 5., -10., 0., -20., 0., 8., 0., 0.],
-        PartTimeSpin => [82.0 + 0.06 * t, -6., -8., 0., 0., 1600.0 + 8.0 * t, -6., -4., -15., -6., -20., 0., -8., -4., 0.],
+        ExpressPace => [
+            138.0 + 0.13 * t,
+            -6.,
+            -8.,
+            -10.,
+            0.,
+            1150.,
+            40.,
+            0.,
+            -4.,
+            -8.,
+            8.,
+            -10.,
+            -8.,
+            -2.,
+            0.,
+        ],
+        SwingNewBall => [
+            131.0 + 0.08 * t,
+            4.,
+            3.,
+            12.,
+            4.,
+            1100.,
+            40.,
+            0.,
+            -8.,
+            -4.,
+            -6.,
+            -4.,
+            -6.,
+            2.,
+            -4.,
+        ],
+        DeathSpecialist => [
+            131.0 + 0.09 * t,
+            0.,
+            2.,
+            -10.,
+            -5.,
+            1100.,
+            40.,
+            0.,
+            10.,
+            10.,
+            4.,
+            6.,
+            8.,
+            0.,
+            4.,
+        ],
+        MediumCutters => [
+            121.0 + 0.09 * t,
+            4.,
+            4.,
+            -8.,
+            4.,
+            1000.,
+            45.,
+            0.,
+            -6.,
+            6.,
+            -10.,
+            10.,
+            4.,
+            4.,
+            -4.,
+        ],
+        PartTimeMedium => [
+            116.0 + 0.1 * t,
+            -4.,
+            -6.,
+            -8.,
+            0.,
+            900.,
+            40.,
+            0.,
+            -10.,
+            -6.,
+            -12.,
+            0.,
+            -6.,
+            -4.,
+            -10.,
+        ],
+        FingerSpinner => [
+            83.0 + 0.07 * t,
+            2.,
+            2.,
+            0.,
+            0.,
+            1800.0 + 10.0 * t,
+            3.,
+            2.,
+            -10.,
+            0.,
+            -20.,
+            0.,
+            -4.,
+            4.,
+            0.,
+        ],
+        WristSpinner => [
+            79.0 + 0.09 * t,
+            -6.,
+            -6.,
+            0.,
+            0.,
+            2000.0 + 12.0 * t,
+            -6.,
+            5.,
+            -10.,
+            0.,
+            -20.,
+            0.,
+            8.,
+            0.,
+            0.,
+        ],
+        PartTimeSpin => [
+            82.0 + 0.06 * t,
+            -6.,
+            -8.,
+            0.,
+            0.,
+            1600.0 + 8.0 * t,
+            -6.,
+            -4.,
+            -15.,
+            -6.,
+            -20.,
+            0.,
+            -8.,
+            -4.,
+            0.,
+        ],
     };
     let skills = BowlingSkills {
         pace_kmh: o[0] + pace_jitter,
@@ -212,8 +601,16 @@ fn build_bowling(b: &BowlSpec, height: f64, rng: &mut Rng) -> BowlingProfile {
         swing: j(t + o[3]),
         seam: j(t + o[4]),
         spin_rpm: o[5] * rpm_jitter,
-        spin_control: if style.is_spin() { j(t + o[6]) } else { j(o[6]) },
-        flight: if style.is_spin() { j(t + o[7]) } else { j(30.0) },
+        spin_control: if style.is_spin() {
+            j(t + o[6])
+        } else {
+            j(o[6])
+        },
+        flight: if style.is_spin() {
+            j(t + o[7])
+        } else {
+            j(30.0)
+        },
         yorker: j(t + o[8]),
         slower_ball: j(t + o[9]),
         bouncer: j(t + o[10]),
@@ -222,30 +619,87 @@ fn build_bowling(b: &BowlSpec, height: f64, rng: &mut Rng) -> BowlingProfile {
         stamina: j(t + o[13]),
         reverse_swing: j(t + o[14]),
     };
-    let (arm_offset, crease, release_scale) = match b.archetype {
-        DeathSpecialist => (0.40, 0.35, 1.12),
-        ExpressPace => (0.24, 0.2, 1.22),
-        SwingNewBall => (0.18, 0.15, 1.2),
-        MediumCutters | PartTimeMedium => (0.22, 0.25, 1.18),
-        FingerSpinner | PartTimeSpin => (0.18, 0.2, 1.1),
-        WristSpinner => (0.24, 0.25, 1.08),
+    let (arm_offset, crease) = match b.archetype {
+        DeathSpecialist => (0.40, 0.35),
+        ExpressPace => (0.24, 0.2),
+        SwingNewBall => (0.18, 0.15),
+        MediumCutters | PartTimeMedium => (0.22, 0.25),
+        FingerSpinner | PartTimeSpin => (0.18, 0.2),
+        WristSpinner => (0.24, 0.25),
     };
+    // The hand at release: shoulder height in the delivery stride (front knee
+    // braced, trunk leaning) plus the bowling arm, which reaches less high the
+    // further it swings out from the body (a slinger releases lower than a
+    // high-arm bowler of the same height). Spinners bowl with a bent, more
+    // front-on body.
+    let arm_offset_m = (arm_offset + 0.05 * rng.normal()).clamp(0.08, 0.55);
+    let shoulder = 0.78 * height;
+    let arm = 0.44 * height * if style.is_spin() { 0.88 } else { 1.0 };
+    let release_height_m =
+        shoulder + (arm * arm - arm_offset_m * arm_offset_m).max(0.0).sqrt() + 0.02 * rng.normal();
     let action = BowlingAction {
-        release_height_m: height * release_scale + 0.03 * rng.normal(),
-        arm_offset_m: arm_offset + 0.03 * rng.normal(),
+        release_height_m,
+        arm_offset_m,
         natural_crease: crease,
-        front_foot_margin_m: if style.is_spin() { 0.14 } else { 0.10 + 0.02 * (skills.consistency / 100.0) },
+        front_foot_margin_m: if style.is_spin() {
+            0.14
+        } else {
+            0.10 + 0.02 * (skills.consistency / 100.0)
+        },
     };
     let repertoire: Vec<DeliveryFamily> = match b.archetype {
         ExpressPace => vec![SeamUp, Outswinger, Inswinger, OffCutter, BackOfHand],
-        SwingNewBall => vec![SeamUp, Outswinger, Inswinger, WobbleSeam, OffCutter, KnuckleBall],
-        DeathSpecialist => vec![SeamUp, Inswinger, OffCutter, LegCutter, KnuckleBall, BackOfHand],
-        MediumCutters | PartTimeMedium => vec![SeamUp, WobbleSeam, OffCutter, LegCutter, KnuckleBall],
+        SwingNewBall => vec![
+            SeamUp,
+            Outswinger,
+            Inswinger,
+            WobbleSeam,
+            OffCutter,
+            KnuckleBall,
+        ],
+        DeathSpecialist => vec![
+            SeamUp,
+            Inswinger,
+            OffCutter,
+            LegCutter,
+            KnuckleBall,
+            BackOfHand,
+        ],
+        MediumCutters | PartTimeMedium => {
+            vec![SeamUp, WobbleSeam, OffCutter, LegCutter, KnuckleBall]
+        }
         FingerSpinner => vec![StockSpin, Quicker, Slider, TopSpinner, WrongUn],
         WristSpinner => vec![StockSpin, WrongUn, TopSpinner, Slider, Flipper, Quicker],
         PartTimeSpin => vec![StockSpin, Quicker, Slider],
     };
-    BowlingProfile { arm: b.arm, style, action, skills, repertoire }
+    let mut trng = technique_rng(spec, id, 2);
+    let (swing_sd, craft) = match b.archetype {
+        SwingNewBall => (0.5, 0.6),
+        DeathSpecialist => (0.25, 0.65),
+        MediumCutters => (0.25, 0.6),
+        ExpressPace => (0.3, 0.45),
+        FingerSpinner => (0.0, 0.55),
+        WristSpinner => (0.0, 0.6),
+        PartTimeSpin | PartTimeMedium => (0.25, 0.3),
+    };
+    let natural_swing = if style.is_spin() {
+        0.0
+    } else {
+        trng.gauss(0.0, swing_sd).clamp(-1.0, 1.0)
+    };
+    let craft = clamp01(craft + (t - 60.0) / 150.0 + trng.gauss(0.0, 0.1));
+    let technique = BowlingTechnique {
+        natural_swing: b.natural_swing.unwrap_or(natural_swing).clamp(-1.0, 1.0),
+        craft: clamp01(b.craft.unwrap_or(craft)),
+    };
+    BowlingProfile {
+        arm: b.arm,
+        style,
+        action,
+        skills,
+        repertoire,
+        technique,
+    }
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -267,14 +721,71 @@ pub struct Catalog {
 pub fn catalog() -> Catalog {
     let parse = |s: &str| serde_json::from_str(s).expect("bundled content is valid");
     Catalog {
-        teams: vec![parse(include_str!("../../data/teams/mariners.json")), parse(include_str!("../../data/teams/thunder.json"))],
+        teams: vec![
+            parse(include_str!("../../data/teams/mariners.json")),
+            parse(include_str!("../../data/teams/thunder.json")),
+        ],
         grounds: vec![
-            serde_json::from_str(include_str!("../../data/grounds/harbour_oval.json")).expect("bundled ground"),
-            serde_json::from_str(include_str!("../../data/grounds/garden_park.json")).expect("bundled ground"),
+            serde_json::from_str(include_str!("../../data/grounds/harbour_oval.json"))
+                .expect("bundled ground"),
+            serde_json::from_str(include_str!("../../data/grounds/garden_park.json"))
+                .expect("bundled ground"),
         ],
         pitches: ["flat", "turner", "green", "bouncy"]
             .iter()
-            .map(|k| PitchPreset { key: k.to_string(), profile: crate::pitch::PitchProfile::by_key(k).expect("preset") })
+            .map(|k| PitchPreset {
+                key: k.to_string(),
+                profile: crate::pitch::PitchProfile::by_key(k).expect("preset"),
+            })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_catalog_player_bats_and_every_non_keeper_can_bowl() {
+        for (i, spec) in catalog().teams.iter().enumerate() {
+            let team = spec.build(i as u32).unwrap();
+            assert!(team
+                .players
+                .iter()
+                .all(|player| player.batting.timing > 0.0));
+            assert_eq!(
+                team.players
+                    .iter()
+                    .filter(|player| player.bowling.is_some())
+                    .count(),
+                10
+            );
+            assert!(team
+                .players
+                .iter()
+                .filter(|player| player.is_keeper())
+                .all(|player| player.bowling.is_none()));
+        }
+    }
+
+    #[test]
+    fn wicketkeeper_bowling_spec_is_rejected() {
+        let mut spec = catalog().teams.remove(0);
+        let keeper = spec
+            .players
+            .iter_mut()
+            .find(|player| player.keeper)
+            .unwrap();
+        keeper.bowling = Some(BowlSpec {
+            arm: BowlingArm::Right,
+            archetype: BowlArchetype::PartTimeMedium,
+            tier: 30.0,
+            natural_swing: None,
+            craft: None,
+        });
+        assert!(spec
+            .build(0)
+            .unwrap_err()
+            .contains("wicketkeeper cannot bowl"));
     }
 }

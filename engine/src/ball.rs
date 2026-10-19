@@ -25,7 +25,14 @@ pub struct BallCondition {
 
 impl BallCondition {
     pub fn new_white() -> BallCondition {
-        BallCondition { legal_deliveries: 0, shine: 1.0, rough: 0.05, seam: 1.0, hardness: 1.0, wetness: 0.0 }
+        BallCondition {
+            legal_deliveries: 0,
+            shine: 1.0,
+            rough: 0.05,
+            seam: 1.0,
+            hardness: 1.0,
+            wetness: 0.0,
+        }
     }
 
     /// Roughness of the maintained side.
@@ -38,7 +45,13 @@ impl BallCondition {
     /// `pitch_abrasion` is the abrasiveness of the surface (0..1),
     /// `outfield_contacts` the number of times it bounced on the outfield,
     /// `dew` the current dew intensity.
-    pub fn after_delivery(&mut self, legal: bool, pitch_abrasion: f64, outfield_contacts: u32, dew: f64) {
+    pub fn after_delivery(
+        &mut self,
+        legal: bool,
+        pitch_abrasion: f64,
+        outfield_contacts: u32,
+        dew: f64,
+    ) {
         if legal {
             self.legal_deliveries += 1;
         }

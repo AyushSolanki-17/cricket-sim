@@ -101,7 +101,8 @@ fn completion_times(p: &Player, first_leg: f64, start: f64, rolling_start: bool)
     let acc = p.physical.accel_ms2 * 0.9;
     let turn = 0.5 + 0.35 * (1.0 - run);
     let mut t = [0.0; 7];
-    t[1] = start + time_to_cover(first_leg - BAT_REACH, acc, vmax) - if rolling_start { 0.25 } else { 0.0 };
+    t[1] = start + time_to_cover(first_leg - BAT_REACH, acc, vmax)
+        - if rolling_start { 0.25 } else { 0.0 };
     for k in 2..7 {
         t[k] = t[k - 1] + turn + time_to_cover(RUN_LENGTH - BAT_REACH, acc, vmax);
     }
@@ -125,8 +126,14 @@ pub fn resolve(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> Run
 
 fn resolve_inner(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> RunResult {
     let mut res = RunResult::default();
-    let s_first = (RUN_LENGTH + crate::geometry::POPPING_CREASE - ctx.striker_x).max(RUN_LENGTH - 1.0);
-    let mut ts = completion_times(ctx.striker, s_first, ctx.t_contact + ctx.striker_delay, false);
+    let s_first =
+        (RUN_LENGTH + crate::geometry::POPPING_CREASE - ctx.striker_x).max(RUN_LENGTH - 1.0);
+    let mut ts = completion_times(
+        ctx.striker,
+        s_first,
+        ctx.t_contact + ctx.striker_delay,
+        false,
+    );
     let mut tn = completion_times(ctx.non_striker, RUN_LENGTH - 0.9, ctx.t_contact + 0.1, true);
     let running = 0.5 * (n(ctx.striker.batting.running) + n(ctx.non_striker.batting.running));
     let margin_req = 0.75 - 0.55 * ctx.aggression + 0.2 * (1.0 - running);
@@ -142,7 +149,11 @@ fn resolve_inner(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> R
         }
         let Some(r) = ret else { break };
         let known = t_dec >= r.t_hold;
-        let hold = if known { r.t_hold } else { hold_guess.unwrap().max(t_dec) };
+        let hold = if known {
+            r.t_hold
+        } else {
+            hold_guess.unwrap().max(t_dec)
+        };
         let ball_at = |e: RunEnd| hold + r.throw[e as usize] + r.gather[e as usize];
         if known && ball_at(RunEnd::Keeper).min(ball_at(RunEnd::Bowler)) <= t_dec {
             break;
@@ -187,10 +198,21 @@ fn resolve_inner(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> R
     };
     attempted(k, &mut res);
     let late = |e: RunEnd| {
-        let (who_s, t) = if heading(true, k) == e { (true, ts[k as usize]) } else { (false, tn[k as usize]) };
-        (who_s, t - (r.t_hold + r.throw[e as usize] + r.gather[e as usize]))
+        let (who_s, t) = if heading(true, k) == e {
+            (true, ts[k as usize])
+        } else {
+            (false, tn[k as usize])
+        };
+        (
+            who_s,
+            t - (r.t_hold + r.throw[e as usize] + r.gather[e as usize]),
+        )
     };
-    let pick = if late(RunEnd::Keeper).1 >= late(RunEnd::Bowler).1 { RunEnd::Keeper } else { RunEnd::Bowler };
+    let pick = if late(RunEnd::Keeper).1 >= late(RunEnd::Bowler).1 {
+        RunEnd::Keeper
+    } else {
+        RunEnd::Bowler
+    };
     // Fielders occasionally misjudge which end to go for.
     let end = if rng.chance(0.12) { pick.other() } else { pick };
     res.throw_end = Some(end);
@@ -214,14 +236,32 @@ fn resolve_inner(ctx: &RunContext, ret: Option<&BallReturn>, rng: &mut Rng) -> R
     }
     let t_break = r.t_hold + r.throw[end as usize] + gather + back_delay;
     res.throw_arrival = Some(r.t_hold + r.throw[end as usize]);
-    let (striker_in_danger, arrive) = if heading(true, k) == end { (true, ts[k as usize]) } else { (false, tn[k as usize]) };
+    let (striker_in_danger, arrive) = if heading(true, k) == end {
+        (true, ts[k as usize])
+    } else {
+        (false, tn[k as usize])
+    };
     if back_delay == 0.0 && arrive > t_break {
-        let batter = if striker_in_danger { ctx.striker.id } else { ctx.non_striker.id };
-        res.run_out = Some(RunOut { batter, end, run: k, direct_hit: direct, short_by: arrive - t_break });
+        let batter = if striker_in_danger {
+            ctx.striker.id
+        } else {
+            ctx.non_striker.id
+        };
+        res.run_out = Some(RunOut {
+            batter,
+            end,
+            run: k,
+            direct_hit: direct,
+            short_by: arrive - t_break,
+        });
         res.runs = k - 1;
         return res;
     }
-    res.runs = if back_delay > 0.0 { committed + res.overthrows } else { k };
+    res.runs = if back_delay > 0.0 {
+        committed + res.overthrows
+    } else {
+        k
+    };
     res.runs = clamp(res.runs as f64, 0.0, 7.0) as u32;
     res
 }
