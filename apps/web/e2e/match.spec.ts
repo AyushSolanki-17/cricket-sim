@@ -57,10 +57,15 @@ test("a human can start and accept every decision through to the result", async 
     page.getByRole("heading", { name: "You won the toss." }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Skip", exact: true }).click();
+  const pitchReport = page.getByRole("region", { name: "Live pitch and weather conditions" });
+  const nextAction = page.getByRole("button", { name: /^Auto$/ });
+  for (let decisions = 0; decisions < 4; decisions++) {
+    if (await pitchReport.getByText(/cm avg\. off-pitch movement/).count()) break;
+    await expect(nextAction).toBeVisible();
+    await nextAction.click();
+  }
+  await expect(pitchReport).toContainText(/cm avg\. off-pitch movement/);
   const complete = page.getByRole("link", { name: "Play another match" });
-  const nextAction = page.getByRole("button", {
-    name: /^Auto$/,
-  });
   for (let decisions = 0; decisions < 700; decisions++) {
     await expect(nextAction.or(complete)).toBeVisible();
     if (await complete.isVisible()) break;
