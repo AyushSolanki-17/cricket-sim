@@ -423,3 +423,63 @@ single T20 match; the current engine does not model a time-varying rain forecast
 covering operations, groundstaff labour or multi-day weather progression.
 Rain itself is not an editable weather input yet. Local treatments are capped
 at 240 and do not yet have saveable named pitch templates.
+
+### Match preparation flow and pitch brush controls (19 October 2026)
+
+The match setup now separates team/ground/pitch selection from pitch and
+weather preparation into two steps. The workshop brush supports round and oval
+stamps, continuous size and across-strip width controls, and an impact control
+that blends each painted patch toward the selected treatment. The impact value
+is captured in the patch properties when painting, so it remains part of the
+normal engine profile and reproducible match configuration. Weather controls
+remain configurable separately.
+
+The editor now presents the full 20.12 m strip vertically at near viewport
+height. It marks the engine's pace and spin Yorker, Full, Good, Back of Length,
+Short and Bouncer target distances from both ends, using the values in
+`LengthBand::metres`. Round brush preview and paint geometry use equal along
+pitch and across-pitch radii; oval keeps separate width control. Preparation
+actions now model watering, sun drying, rolling, mowing and scarifying as
+successive changes to the engine pitch profile. Direct pitch-property sliders
+have been removed.
+
+Map zoom ranges from 1× to 2× and keeps paint placement in pitch coordinates.
+When zoomed in, the clearly labelled Pan along pitch control moves the view
+from End A to End B; Center view restores the full-length midpoint.
+End A and End B label groups can be toggled independently. At narrow viewport
+widths, Pitch & Brush and Groundstaff & Weather use tabs to prevent the two
+panels from colliding.
+
+Pitch painting controls are grouped as a two-step workflow: select one of four
+named surface treatments with a short effect description, then adjust brush
+shape, size, width and impact. Clear marks stays beside the selected treatment
+and is disabled when the pitch has no local marks. Pace labels sit on one side
+of the strip and spin labels on the other; labels from opposing ends offset
+from their exact marker lines to reduce collisions.
+
+While preparing the pitch, the main navigation, setup recap, and squad cards
+are hidden. The workshop fills the viewport without page scrolling; the pitch,
+brush controls, preparation actions, material choice, weather presets and match
+actions remain visible together. Weather fine tuning stays collapsed by default.
+
+**Remaining design work:** the engine currently treats these preparation
+actions as direct profile adjustments; it does not model elapsed drying time,
+weather forecasts, covers, staff or action costs. Pitch materials remain a
+selectable base recipe.
+No engine changes were made in this step.
+
+## Match stage Ground and Pitch tabs
+
+**Objective:** give the live match stage separate Ground view and Pitch view tabs
+so the tactical field and close delivery view are reachable without stacking
+pitch detail beneath the full ground canvas.
+
+**Scope:** `MatchStage` presentation only. Ground view retains the field canvas,
+field editor, boundary toggle and playback. Pitch view contains the live pitch
+condition card and a pitch map comparing the latest intended and actual ball
+tracks. Selecting a bowling plan returns to Ground view so the field editor
+remains available. The engine and match state are unchanged.
+
+**Validation:** not run for this change. The pitch map uses the existing
+`TrackDrawing` component and engine delivery tracking data. Browser layout,
+keyboard navigation and responsive behavior remain to be checked.

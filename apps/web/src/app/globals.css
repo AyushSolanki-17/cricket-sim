@@ -2150,6 +2150,28 @@ body:has(.live-match) .site-footer {
   padding: 6px 12px;
   border-bottom: 1px solid var(--border);
 }
+.stage-tabs {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--raised);
+}
+.stage-tabs button {
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+.stage-tabs button[aria-current="page"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px #18251b22;
+}
 .last-ball {
   display: flex;
   flex: 1;
@@ -2229,6 +2251,29 @@ body:has(.live-match) .site-footer {
   flex-direction: column;
   min-height: 0;
 }
+.stage-body[hidden] { display: none; }
+.pitch-stage-view {
+  min-height: 420px;
+  padding: 14px;
+}
+.pitch-stage-view .pitch-condition-card { margin: 0; }
+.pitch-stage-tracking {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(170px, 240px);
+  align-items: center;
+  gap: 12px 20px;
+  max-width: 560px;
+  margin: 16px auto 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.pitch-stage-tracking .eyebrow { margin: 0 0 4px; }
+.pitch-stage-tracking h2 { margin: 0; font-size: 14px; }
+.pitch-stage-tracking .track-drawing { width: 100%; max-height: 300px; }
+.pitch-stage-caption { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 11px; }
+.pitch-stage-empty { padding: 48px 12px; color: var(--muted); text-align: center; }
 .stage-body .ground-panel {
   display: flex;
   flex-direction: column;
@@ -3687,13 +3732,30 @@ body:has(.live-match) .site-footer {
 .workshop-heading h2 { margin: 2px 0 4px; font-size: 24px; }
 .workshop-heading p:not(.eyebrow) { max-width: 670px; margin: 0; color: var(--muted); }
 .workshop-badge { border: 1px solid #9bb297; border-radius: 20px; padding: 5px 10px; color: #385b35; font-size: 10px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
-.workshop-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.workshop-layout { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 .pitch-map-column { min-width: 0; }
 .map-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
 .paint-tool { justify-content: flex-start; gap: 7px; padding: 8px 9px; font-size: 11px; }
 .paint-tool span { display: inline-block; width: 12px; height: 12px; border: 1px solid #53624f; border-radius: 50%; }
 .paint-tool.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #e2ebdc; }
-.pitch-workshop-map { display: block; width: 100%; height: auto; margin: 0; cursor: crosshair; touch-action: none; user-select: none; }
+.pitch-workshop-map { display: block; width: auto; height: min(78vh, 960px); max-width: 100%; margin: 0 auto; cursor: crosshair; touch-action: none; user-select: none; }
+.paint-controls { margin-bottom: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: #fffdf8; }
+.paint-controls-heading, .brush-panel-heading { display: flex; align-items: center; gap: 9px; min-width: 0; margin-bottom: 7px; }
+.paint-controls-heading h3, .brush-panel-heading h3 { margin: 0; font-size: 13px; }
+.paint-controls-heading p, .brush-panel-heading p { margin: 2px 0 0; color: var(--muted); font-size: 10px; }
+.control-step { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 50%; background: #e2ebdc; color: var(--accent); font-size: 11px; font-weight: 750; }
+.active-treatment { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 8px; border-radius: 20px; background: #f0eee5; color: var(--text); font-size: 10px; font-weight: 650; white-space: nowrap; }
+.active-treatment i { width: 10px; height: 10px; border-radius: 3px; }
+.clear-treatments { min-height: 28px; padding: 4px 8px; font-size: 10px; white-space: nowrap; }
+.clear-treatments:disabled { opacity: .45; cursor: not-allowed; }
+.map-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.paint-tool { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; justify-content: stretch; gap: 7px; min-width: 0; min-height: 48px; padding: 6px 8px; text-align: left; }
+.paint-tool span.paint-swatch { display: block; width: 18px; height: 28px; border: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px #18251b22; }
+.paint-tool-copy { display: grid; min-width: 0; gap: 2px; }
+.paint-tool-copy strong { overflow: hidden; font-size: 10px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.paint-tool-copy small { overflow: hidden; color: var(--muted); font-size: 9px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.paint-tool span.paint-selected-mark { display: grid; width: 16px; height: 16px; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: white; font-size: 10px; font-weight: 700; }
+.paint-tool.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #e2ebdc; }
 .map-background { fill: #819a6e; }
 .pitch-surround { fill: #71845f; stroke: #d7c7a0; stroke-width: .7; }
 .map-strip { stroke: #765c3b; stroke-width: .7; }
@@ -3707,6 +3769,11 @@ body:has(.live-match) .site-footer {
 .treatment-custom { fill: #696355; }
 .surface-crack { fill: none; stroke: #493b2b; stroke-width: .8; stroke-linecap: round; opacity: .65; }
 .map-cursor { fill: #f3dda955; stroke: #102019; stroke-width: 1.2; stroke-dasharray: 2 1.2; pointer-events: none; }
+.length-marker { pointer-events: none; }
+.length-marker line { stroke: #fff8e5; stroke-width: 1.4; stroke-dasharray: 2 1.2; }
+.length-marker text { fill: #27372a; font-size: 8px; font-weight: 750; paint-order: stroke; stroke: #f7f2e6; stroke-width: 2.5px; }
+.length-1 text { fill: #f9dfab; }
+.length-1 line { stroke: #f9dfab; }
 .map-end-label { fill: white; font-size: 11px; font-weight: 700; letter-spacing: .08em; paint-order: stroke; stroke: #344333; stroke-width: 2px; }
 .pitch-ruler { fill: #fff7e5; font-size: 10px; font-weight: 700; pointer-events: none; }
 .pitch-ruler path { stroke: #f3ead7; stroke-width: 1.5; }
@@ -3714,13 +3781,21 @@ body:has(.live-match) .site-footer {
 .map-actions { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-top: 10px; }
 .map-actions button, .map-actions select { padding: 7px 9px; font-size: 11px; }
 .map-actions label { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.brush-panel { margin-top: 5px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: #fffdf8; }
+.brush-panel-heading { margin-bottom: 5px; }
+.brush-controls { display: grid; grid-template-columns: auto minmax(140px, 1fr) minmax(140px, 1fr); gap: 12px; align-items: end; margin-top: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.brush-controls label { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
+.brush-controls output { color: var(--text); font-variant-numeric: tabular-nums; }
+.brush-controls input { width: 100%; accent-color: var(--accent); }
+.brush-shapes { display: flex; gap: 4px; }
+.brush-shapes button[aria-pressed="true"] { border-color: var(--accent); background: #e2ebdc; }
 .map-note, .impact-note { color: var(--muted); font-size: 12px; }
 .workshop-controls h3 { margin: 0 0 10px; font-size: 14px; }
 .workshop-controls h3:not(:first-child) { margin-top: 20px; }
 .recipe-select { display: grid; gap: 5px; margin: 0 0 4px; color: var(--muted); font-size: 11px; }
 .recipe-select select { width: 100%; }
 .recipe-caveat { margin: 4px 0 12px; color: var(--muted); font-size: 11px; }
-.prep-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.prep-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .prep-tools button { display: flex; min-height: 104px; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; padding: 11px; text-align: left; }
 .prep-tools strong { color: var(--accent); }
 .prep-tools span { color: var(--muted); font-size: 11px; line-height: 1.35; font-weight: 400; }
@@ -3767,6 +3842,7 @@ body:has(.live-match) .site-footer {
   .pitch-workshop { padding: 17px; }
   .workshop-layout { grid-template-columns: 1fr; }
   .pitch-map-column { width: 100%; margin: 0 auto; }
+  .pitch-workshop-map { height: min(66vh, 720px); }
   .workshop-heading { flex-direction: column; }
   .pitch-condition-body { grid-template-columns: 100px minmax(0,1fr); gap: 12px; }
   .live-pitch-figure { height: 112px; grid-template-columns: 1fr 15px 1fr; }
@@ -3775,5 +3851,118 @@ body:has(.live-match) .site-footer {
 @media (max-width: 480px) {
   .prep-tools { grid-template-columns: 1fr; }
   .prep-tools button { min-height: 0; }
+  .brush-controls { grid-template-columns: 1fr 1fr; }
+  .brush-shapes { grid-column: 1 / -1; }
   .profile-controls, .weather-controls { grid-template-columns: 1fr; }
+}
+
+/* Focused, no-scroll pitch preparation workspace. */
+body:has(.pitch-prep-workspace) { overflow: hidden; }
+body:has(.pitch-prep-workspace) .site-header,
+body:has(.pitch-prep-workspace) .site-footer { display: none; }
+.pitch-prep-workspace { box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; width: 100%; max-width: none; height: 100dvh; min-height: 0; overflow: hidden; padding: 10px 18px; }
+.pitch-prep-workspace .page-heading { min-height: 36px; margin: 0; }
+.pitch-prep-workspace .page-heading .eyebrow,
+.pitch-prep-workspace .page-heading p:last-child,
+.pitch-prep-workspace .format-badge,
+.pitch-prep-workspace > .resume-card,
+.pitch-prep-workspace > .section-heading,
+.pitch-prep-workspace > .squads { display: none; }
+.pitch-prep-workspace .page-heading h1 { margin: 0; font-size: 25px; line-height: 1.1; }
+.pitch-prep-workspace .setup-panel { height: 100%; min-height: 0; padding: 0; overflow: hidden; }
+.pitch-prep-workspace fieldset { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+.pitch-prep-workspace .pitch-workshop { display: flex; flex: 1; min-height: 0; flex-direction: column; margin: 0; padding: 10px 12px; overflow: hidden; }
+.pitch-prep-workspace .workshop-heading { display: none; }
+.pitch-prep-workspace .workshop-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 16px; }
+.pitch-prep-workspace .pitch-map-column { display: grid; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.pitch-prep-workspace .paint-controls { margin: 0 0 5px; padding: 7px; }
+.pitch-prep-workspace .paint-controls-heading { margin-bottom: 5px; }
+.pitch-prep-workspace .map-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.pitch-prep-workspace .paint-tool { display: grid; flex: initial; grid-template-columns: 18px minmax(0, 1fr) auto; justify-content: stretch; min-height: 42px; padding: 5px 6px; font-size: 10px; white-space: normal; }
+.pitch-prep-workspace .paint-tool span.paint-swatch { width: 16px; height: 25px; }
+.pitch-prep-workspace .paint-tool span.paint-tool-copy { display: grid; width: auto; height: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.pitch-prep-workspace .paint-tool-copy strong,
+.pitch-prep-workspace .paint-tool-copy small { display: block; width: auto; height: auto; border: 0; border-radius: 0; }
+.pitch-prep-workspace .paint-tool-copy strong { font-size: 10px; }
+.pitch-prep-workspace .paint-tool-copy small { font-size: 9px; }
+.pitch-prep-workspace .paint-tool span.paint-selected-mark { width: 14px; height: 14px; }
+.pitch-prep-workspace .pitch-workshop-map { width: auto; height: min(50vh, 430px); min-height: 0; max-width: 100%; }
+.pitch-prep-workspace .map-actions { margin-top: 4px; }
+.map-view-controls { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+.map-view-controls label { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.map-view-controls label:first-child { display: grid; grid-template-columns: auto auto minmax(70px, 140px); }
+.map-view-controls label:has(input[type="range"]) { display: grid; grid-template-columns: auto auto minmax(70px, 130px); }
+.map-view-controls output { color: var(--text); font-variant-numeric: tabular-nums; }
+.map-view-controls button { min-height: 24px; padding: 3px 7px; font-size: 10px; white-space: nowrap; }
+.map-view-controls input[type="range"] { width: 100%; min-height: 18px; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.map-view-controls input[type="checkbox"] { width: 13px; height: 13px; min-height: 0; flex: 0 0 13px; margin: 0; padding: 0; accent-color: var(--accent); }
+.pitch-prep-workspace .brush-panel { margin-top: 4px; padding: 6px 7px; }
+.pitch-prep-workspace .brush-panel-heading { margin-bottom: 4px; }
+.pitch-prep-workspace .brush-controls { grid-template-columns: auto 1fr 1fr 1fr; gap: 7px; margin-top: 0; padding: 0; }
+.pitch-prep-workspace .brush-controls label { gap: 2px; font-size: 10px; }
+.pitch-prep-workspace .brush-controls input { margin: 0; }
+.pitch-prep-workspace .map-note,
+.pitch-prep-workspace .impact-note { display: none; }
+.pitch-prep-workspace .workshop-controls { display: flex; min-height: 0; flex-direction: column; gap: 8px; overflow: hidden; }
+.pitch-prep-workspace .workshop-controls h3,
+.pitch-prep-workspace .workshop-controls h3:not(:first-child) { margin: 0; font-size: 12px; }
+.pitch-prep-workspace .prep-tools { grid-template-columns: 1fr 1fr; gap: 5px; }
+.pitch-prep-workspace .prep-tools button { min-height: 55px; gap: 2px; padding: 6px 8px; }
+.pitch-prep-workspace .prep-tools span { font-size: 9px; line-height: 1.2; }
+.pitch-prep-workspace .recipe-select { gap: 3px; margin: 0; font-size: 10px; }
+.pitch-prep-workspace .recipe-caveat { display: none; }
+.pitch-prep-workspace .weather-presets { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.pitch-prep-workspace .weather-presets button { padding: 6px 3px; font-size: 9px; }
+.pitch-prep-workspace .fine-tune { margin-top: 0; padding-top: 5px; }
+.pitch-prep-workspace .setup-bottom { flex: 0 0 auto; min-height: 46px; margin-top: 6px; padding: 0 4px; }
+.pitch-prep-workspace .setup-bottom p { margin: 0; font-size: 10px; }
+.pitch-prep-workspace .setup-bottom small { font-size: 9px; }
+.pitch-prep-workspace .setup-step-actions { gap: 8px; }
+.pitch-prep-workspace .setup-step-actions > button:not(.primary) { padding: 7px 9px; font-size: 11px; }
+.pitch-prep-workspace .setup-step-actions .primary { padding: 8px 12px; font-size: 12px; }
+.workshop-mobile-tabs { display: none; }
+.pitch-ruler-tick { fill: none; stroke: #fff7e5; stroke-width: 1.5; }
+.vertical-end-label { fill: #fff8e5; font-size: 16px; font-weight: 700; letter-spacing: .08em; paint-order: stroke; stroke: #344333; stroke-width: 2px; }
+.pitch-prep-workspace .length-marker text { fill: #27372a; font-size: 22px; stroke: #f7f2e6; stroke-width: 3px; }
+.pitch-prep-workspace .length-1 text { fill: #614927; }
+@media (max-width: 760px) {
+  .pitch-prep-workspace { padding: 6px; gap: 4px; }
+  .pitch-prep-workspace .page-heading h1 { font-size: 20px; }
+  .pitch-prep-workspace .workshop-mobile-tabs { display: grid; grid-template-columns: 1fr 1fr; flex: 0 0 auto; gap: 5px; margin: 0 0 6px; }
+  .pitch-prep-workspace .workshop-mobile-tabs button { padding: 7px; font-size: 11px; }
+  .pitch-prep-workspace .workshop-mobile-tabs button[aria-selected="true"] { border-color: var(--accent); background: #e2ebdc; color: var(--accent); }
+  .pitch-prep-workspace .workshop-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pitch-prep-workspace .mobile-view-pitch .workshop-controls,
+  .pitch-prep-workspace .mobile-view-prepare .pitch-map-column { display: none; }
+  .pitch-prep-workspace .workshop-controls { gap: 6px; }
+  .pitch-prep-workspace .pitch-workshop-map { height: min(34vh, 285px); }
+  .pitch-prep-workspace .pitch-workshop { padding: 6px; }
+  .pitch-prep-workspace .paint-controls { padding: 6px; }
+  .pitch-prep-workspace .paint-controls-heading { flex-wrap: wrap; gap: 6px; }
+  .pitch-prep-workspace .paint-controls-heading > div { flex: 1; }
+  .pitch-prep-workspace .paint-controls-heading p,
+  .pitch-prep-workspace .active-treatment,
+  .pitch-prep-workspace .brush-panel-heading p { display: none; }
+  .pitch-prep-workspace .paint-controls-heading { flex-wrap: nowrap; }
+  .pitch-prep-workspace .paint-controls-heading h3,
+  .pitch-prep-workspace .brush-panel-heading h3 { font-size: 11px; }
+  .pitch-prep-workspace .clear-treatments { margin-left: auto; }
+  .pitch-prep-workspace .map-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .pitch-prep-workspace .paint-tool { grid-template-columns: 14px minmax(0, 1fr) auto; min-height: 38px; padding: 4px; font-size: 9px; }
+  .pitch-prep-workspace .paint-tool span.paint-swatch { width: 12px; height: 24px; }
+  .pitch-prep-workspace .paint-tool-copy strong { font-size: 9px; }
+  .pitch-prep-workspace .paint-tool-copy small { font-size: 8px; }
+  .pitch-prep-workspace .paint-tool span.paint-selected-mark { width: 12px; height: 12px; font-size: 8px; }
+  .pitch-prep-workspace .brush-controls { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pitch-prep-workspace .brush-shapes { grid-column: auto; }
+  .pitch-prep-workspace .brush-panel { padding: 5px 6px; }
+  .pitch-prep-workspace .brush-panel-heading { margin-bottom: 2px; }
+  .pitch-prep-workspace .brush-controls label { gap: 1px; }
+  .pitch-prep-workspace .map-view-controls { flex-wrap: wrap; gap: 4px 9px; min-height: 42px; }
+  .pitch-prep-workspace .map-view-controls label:first-child { grid-template-columns: auto auto minmax(55px, 90px); }
+  .pitch-prep-workspace .prep-tools button { min-height: 66px; padding: 7px; }
+  .pitch-prep-workspace .prep-tools span { display: block; }
+  .pitch-prep-workspace .weather-presets { grid-template-columns: 1fr 1fr; }
+  .pitch-prep-workspace .setup-bottom p { display: none; }
+  .pitch-prep-workspace .setup-bottom { justify-content: flex-end; }
 }

@@ -22,6 +22,7 @@ export function MatchSetup() {
   }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [setupStep, setSetupStep] = useState<"match" | "preparation">("match");
   const catalog = runtime.catalog;
   const squad = runtime.squads.find((team) => team.short === setup.team);
   const opposition = runtime.squads.find(
@@ -33,15 +34,15 @@ export function MatchSetup() {
   }
 
   return (
-    <main id="main" className="page-shell">
+    <main id="main" className={`page-shell${setupStep === "preparation" ? " pitch-prep-workspace" : ""}`}>
       <div className="page-heading">
         <div>
           <p className="eyebrow">THE PAVILION / EXHIBITION MATCH</p>
-          <h1>
-            Your match. <em>Your call.</em>
+            <h1>
+            {setupStep === "match" ? <>Your match. <em>Your call.</em></> : <>Prepare the <em>wicket.</em></>}
           </h1>
           <p>
-            Choose your side. Read the conditions. Take the captain’s armband.
+            {setupStep === "match" ? "Choose your sides, ground and pitch." : "Shape the surface and set the playing conditions."}
           </p>
         </div>
         <span className="format-badge">
@@ -66,7 +67,7 @@ export function MatchSetup() {
       >
         <fieldset disabled={busy}>
           <legend className="sr-only">Match settings</legend>
-          <div className="setup-grid">
+          {setupStep === "match" && <div className="setup-grid">
             <label>
               Your team
               <select
@@ -164,14 +165,17 @@ export function MatchSetup() {
                 </button>
               </span>
             </label>
-          </div>
-          <PitchWorkshop
+          </div>}
+          {setupStep === "preparation" && <PitchWorkshop
             profile={setup.pitchProfile}
             weather={setup.weather}
             onProfileChange={(pitchProfile) => update("pitchProfile", pitchProfile)}
             onWeatherChange={(weather) => update("weather", weather)}
-          />
-          <div className="setup-bottom">
+          />}
+          {setupStep === "match" ? <div className="setup-bottom setup-next-step">
+            <p><span className="status-dot" /> Match setup · T20<br /><small>Your chosen pitch preset is the starting surface.</small></p>
+            <button className="primary" type="button" onClick={() => setSetupStep("preparation")}>Continue to preparation <span aria-hidden="true">→</span></button>
+          </div> : <div className="setup-bottom">
             <p>
               <span className="status-dot" /> Played entirely on your device.
               <br />
@@ -179,11 +183,11 @@ export function MatchSetup() {
                 Use the same seed and decisions to reproduce a match.
               </small>
             </p>
-            <button className="primary" type="submit">
+            <div className="setup-step-actions"><button type="button" onClick={() => setSetupStep("match")}>← Match setup</button><button className="primary" type="submit">
               {busy ? "Preparing match…" : "Walk out for the toss"}
               <span aria-hidden="true">↗</span>
-            </button>
-          </div>
+            </button></div>
+          </div>}
         </fieldset>
         {error && (
           <p className="error" role="alert">

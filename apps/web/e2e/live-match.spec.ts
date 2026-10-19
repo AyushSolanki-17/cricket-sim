@@ -6,6 +6,7 @@ async function watchMatch(page: Page) {
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
   await page.getByLabel("Your control", { exact: true }).selectOption("ai");
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await expect(page).toHaveURL(/\/match\//);
 }
@@ -13,6 +14,7 @@ async function watchMatch(page: Page) {
 test("simulate innings stops after the current innings", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await callToss(page);
   await page.getByRole("button", { name: /^Bat first/ }).click();
