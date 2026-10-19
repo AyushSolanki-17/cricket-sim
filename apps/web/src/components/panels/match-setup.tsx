@@ -6,6 +6,7 @@ import { Squad } from "./squad";
 import { createConfig, randomSeed } from "@/game/config";
 import type { Setup } from "@/game/config";
 import { errorText } from "@/game/format";
+import { PitchWorkshop } from "./pitch-workshop";
 
 export function MatchSetup() {
   const { runtime, start, savedMatch, resume } = useGame();
@@ -15,6 +16,8 @@ export function MatchSetup() {
     controller: "human",
     ground: runtime.catalog.grounds[0]!.name,
     pitch: runtime.catalog.pitches[0]!.key,
+    pitchProfile: runtime.catalog.pitches[0]!.profile,
+    weather: { temperature_c: 29, pressure_hpa: 1008, humidity: 0.62, cloud_cover: 0.15, wind_speed_ms: 3, wind_toward_deg: 40, dew: 0.35 },
     seed: randomSeed(),
   }));
   const [error, setError] = useState<string | null>(null);
@@ -128,12 +131,15 @@ export function MatchSetup() {
               <select
                 aria-label="Pitch"
                 value={setup.pitch}
-                onChange={(event) => update("pitch", event.target.value)}
+                onChange={(event) => {
+                  const pitch = catalog.pitches.find((item) => item.key === event.target.value);
+                  if (pitch) setSetup((current) => ({ ...current, pitch: pitch.key, pitchProfile: pitch.profile }));
+                  setError(null);
+                }}
               >
                 {catalog.pitches.map((pitch) => (
                   <option key={pitch.key} value={pitch.key}>
-                    {pitch.key[0]?.toUpperCase()}
-                    {pitch.key.slice(1)}
+                    {pitch.profile.name}
                   </option>
                 ))}
               </select>
@@ -159,6 +165,12 @@ export function MatchSetup() {
               </span>
             </label>
           </div>
+          <PitchWorkshop
+            profile={setup.pitchProfile}
+            weather={setup.weather}
+            onProfileChange={(pitchProfile) => update("pitchProfile", pitchProfile)}
+            onWeatherChange={(weather) => update("weather", weather)}
+          />
           <div className="setup-bottom">
             <p>
               <span className="status-dot" /> Played entirely on your device.

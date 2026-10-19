@@ -89,6 +89,25 @@ test("setup fits a tablet without horizontal overflow", async ({ page }) => {
   ).toBe(true);
 });
 
+test("pitch preparation tools and painted patches are submitted to the engine", async ({ page }) => {
+  await page.goto("/new");
+  await expect(page.getByRole("heading", { name: "Prepare the surface" })).toBeVisible();
+  await page.getByRole("button", { name: /Roll/ }).click();
+  await expect(page.getByText("0.78", { exact: true })).toBeVisible();
+  await page.getByLabel("Starting material recipe").selectOption({ label: "Black-clay mix" });
+  const pitchMap = page.locator("svg.pitch-workshop-map");
+  await pitchMap.focus();
+  await pitchMap.press("Enter");
+  await expect(pitchMap.locator("circle.map-patch")).toHaveCount(1);
+  const dewSlider = page.getByRole("slider", { name: "Evening dew" });
+  await dewSlider.focus();
+  await dewSlider.press("End");
+  await page.getByLabel("Match seed", { exact: true }).fill("2026");
+  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await expect(page).toHaveURL(/\/match\//);
+  await expect(page.getByRole("heading", { name: "Call the toss." })).toBeVisible();
+});
+
 for (const choice of ["Bat first", "Bowl first"]) {
   test(`human toss winner can choose ${choice.toLowerCase()}`, async ({
     page,

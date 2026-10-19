@@ -308,3 +308,37 @@ commit, and the seed-7 state hash is still `f769ac343044d941`.
 - Portrait tablets and phones use the stacked, scrolling layout.
 - The production build is not checked.
 
+### Pitch workshop and authored surface patches (19 October 2026)
+
+**Objective.** Make match preparation materially affect ball behaviour, with a
+visual pitch map that can author local surface treatments. The workshop is on
+the match setup screen and submits the resulting profile and weather in the
+normal `MatchConfig`.
+
+**Scope and interfaces.** `PitchWorkshop` edits the engine-owned
+`PitchProfile`: base hardness, grass, moisture, abrasiveness, unevenness and
+wear rate; stylised red-soil, black-clay, English clay-loam, South African
+hard-loam, Australian compacted-loam and blended starter recipes; and local
+circular `PitchPatch` treatments stamped in fixed ground coordinates. Roll,
+water and mow actions change base profile values. `PitchSurface::props_at`
+blends a patch's physical properties by distance at each impact, so roughness
+changes friction/turn and uneven bounce, moisture/hardness change restitution,
+and grass/moisture affect seam response. Normal ball-impact wear continues to
+accumulate on top of these initial treatments. Weather sliders submit
+temperature, pressure, humidity, cloud, wind, direction and dew through
+`MatchConfig`; those values feed the existing ballistics and wet ball/outfield
+models.
+
+**Tests and validation.** Rust tests check that a painted rough region has
+higher friction and unevenness and lower restitution than adjacent untreated
+surface, and that spin deliveries landing in the painted zone turn more than
+the same deliveries on an untreated profile. The setup e2e paints a patch,
+changes dew, starts a match and reaches the toss. `cargo test --release`, `pnpm engine:build`,
+`pnpm engine:test`, `pnpm web:check` and `pnpm web:build` pass.
+
+**Assumptions and limits.** Material recipes are editable gameplay starting
+profiles, not fixed claims about national pitches. The workshop prepares a
+single T20 match; the current engine does not model a time-varying rain forecast,
+covering operations, groundstaff labour or multi-day weather progression.
+Rain itself is not an editable weather input yet. Local treatments are capped
+at 40 and do not yet have brush strokes or saveable named pitch templates.
