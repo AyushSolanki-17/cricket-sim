@@ -6,13 +6,14 @@ import type { MatchController } from "@/engine/controller";
 import { LENGTH_NUDGE, LINE_NUDGE, defaultPlan, intentFromPlan, lengthMetres, lineMetres, planFromIntent, quickPlans, type BowlingPlan } from "@/game/bowling-plan";
 import { deliveryKind } from "@/game/delivery-label";
 import { errorText } from "@/game/format";
-import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
-import { PitchSurface, TrackDrawing, TrackOverlay, ViewSwitch, type TrackView } from "@/components/tracking/ball-tracking";
+import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, describeDelivery, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
+import { PitchSurface, TrackDrawing, TrackLegend, TrackOverlay, ViewSwitch, type TrackView } from "@/components/tracking/ball-tracking";
 import { createPortal } from "react-dom";
 import type { GroundCamera } from "@/components/ground/draw-ground";
 import { FieldOverlay, fieldPeople } from "@/components/ground/field-overlay";
 import { CommentaryFeed } from "@/components/match/commentary-feed";
 import { useElementSize } from "@/components/use-element-size";
+import { EffortGauge, FlightPicker, ReleasePicker } from "./delivery-controls";
 
 type BowlDecision = Extract<Decision, { type: "bowl" }>;
 
@@ -40,16 +41,6 @@ function Segmented<T extends string | number>({ label, short, options, value, on
         ))}
       </div>
     </fieldset>
-  );
-}
-
-function ControlSlider({ label, value, step = 0.01, onChange, disabled, low, high }: { label: string; value: number; step?: number; onChange(value: number): void; disabled: boolean; low: string; high: string }) {
-  return (
-    <label className="plan-slider">
-      <span><strong>{label}</strong><output>{Math.round(value * 100)}%</output></span>
-      <input type="range" min="0" max="1" step={step} value={value} disabled={disabled} aria-label={label} onChange={(event) => onChange(Number(event.target.value))} />
-      <small><span>{low}</span><span>{high}</span></small>
-    </label>
   );
 }
 
@@ -305,7 +296,6 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
     spellDeliveries++;
   }
   const ballCondition = view.live?.ball;
-  const effortName = menu.efforts.find((option) => Math.abs(option.value - plan.effort) < 0.006)?.label ?? "Custom";
   const creaseName = menu.creases.find((option) => Math.abs(option.value - plan.crease) < 0.006)?.label ?? "Custom";
   const ballMetrics = ballCondition ? [
     { label: "Shine", value: ballCondition.shine, effect: "Swing" },
@@ -341,6 +331,15 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
     }
     return { pitched, stumps, count: pitched.filter((mark) => mark.current).length };
   }, [events, decision.bowler, decision.striker]);
+
+  // This bowler's last ball (to this batter if there was one), to compare with the plan.
+  const lastBall = useMemo(() => {
+    const mine = events.filter((event) => event.record.innings === view.innings.length - 1 && event.record.bowler === decision.bowler);
+    return mine.findLast((event) => event.record.striker === decision.striker) ?? mine.at(-1);
+  }, [events, view.innings.length, decision.bowler, decision.striker]);
+  const [compare, setCompare] = useState(true);
+  const comparing = compare && lastBall !== undefined;
+  const lastVerdict = lastBall ? describeDelivery(lastBall.tracking.actual, lastBall.tracking.intended, spin).find((line) => line.startsWith("Against the plan") || line.startsWith("Landed where")) : undefined;
 
   const update = (patch: Partial<BowlingPlan>) => setPlan((current) => ({ ...current, ...patch }));
   const bowler = playerOf(view, decision.bowler);
@@ -404,52 +403,60 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
               ))}
             </div>
           </details>
-          <div className="delivery-layout">
-            <div className="delivery-controls">
-              <fieldset className="delivery-family-control">
-                <legend>Delivery type</legend>
-                <div className="family-options">
-                  {menu.families.map((choice) => (
-                    <button key={choice.family} type="button" disabled={disabled} aria-pressed={plan.family === choice.family} onClick={() => update({ family: choice.family })}>
-                      {choice.label}{choice.variation && <small>variation</small>}
-                    </button>
+          <fieldset className="delivery-family-control">
+            <legend>Delivery type</legend>
+            <div className="family-options">
+              {menu.families.map((choice) => (
+                <button key={choice.family} type="button" disabled={disabled} aria-pressed={plan.family === choice.family} onClick={() => update({ family: choice.family })}>
+                  {choice.label}{choice.variation && <small>variation</small>}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <div className={`delivery-dials${spin ? " with-flight" : ""}`}>
+            <section className="dial-card release-card" aria-label="Release">
+              <div className="dial-head">
+                <strong>Release</strong>
+                <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
+              </div>
+              <ReleasePicker hand={hand} preview={preview} side={plan.side} crease={plan.crease} creases={menu.creases} natural={menu.natural_crease} onSide={(side) => update({ side })} onCrease={(crease) => update({ crease })} disabled={disabled} />
+              <p className="control-hint" title="Delivering away from the natural spot costs accuracy; wide of the crease risks a back-foot no-ball.">{creaseName} · off natural costs accuracy</p>
+            </section>
+            <section className="dial-card effort-card" aria-label="Effort">
+              <div className="dial-head">
+                <strong>Effort</strong>
+                <div className="dial-presets">
+                  {menu.efforts.map((choice) => (
+                    <button key={choice.label} type="button" disabled={disabled} aria-pressed={Math.abs(plan.effort - choice.value) < 0.006} onClick={() => update({ effort: choice.value })}>{choice.label}</button>
                   ))}
                 </div>
-              </fieldset>
-              <fieldset className="release-angle-control">
-                <legend>Release angle</legend>
-                <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
-                <ControlSlider label="Crease position" value={plan.crease} onChange={(crease) => update({ crease })} disabled={disabled} low="Close to stumps" high="Wide of crease" />
-                <p className="control-hint">{creaseName} · natural: {menu.natural_crease.toFixed(2)} · wide releases carry back-foot risk.</p>
-              </fieldset>
-              <div className="effort-flight-control">
-                <ControlSlider label="Effort" value={plan.effort} onChange={(effort) => update({ effort })} disabled={disabled} low="Ease off" high="Full effort" />
-                <p className="fatigue-hint">{effortName} · current spell {Math.floor(spellDeliveries / 6)}.{spellDeliveries % 6} overs. Fatigue affects execution automatically.</p>
-                {spin && <Segmented label="Flight" disabled={disabled} value={plan.flight} onChange={(flight) => update({ flight })} options={menu.flights.map((choice) => ({ value: choice.value, label: choice.label }))} />}
               </div>
-            </div>
-            <aside className="delivery-context" aria-label="Delivery and ball context">
-              <section className="delivery-readout" aria-live="polite">
-                <p className="eyebrow">CURRENT PLAN</p>
-                <strong>{intent.label}</strong>
-                <span>{plan.side === "Over" ? "Over" : "Around"} the wicket · {creaseName} · {effortName} ({Math.round(plan.effort * 100)}%)</span>
-                {preview ? <p className="delivery-estimate">
-                  {Math.round(preview.track.speed_kmh)} km/h · {preview.track.pitched ? `${preview.track.pitched.x.toFixed(1)} m pitch` : "full toss"} · {preview.line} · {preview.track.stumps ? verdictText[preview.track.stumps.verdict].toLowerCase() : "checking stumps"}
-                  {Math.abs(preview.track.swing) >= 0.01 ? ` · ${Math.round(Math.abs(preview.track.swing) * 100)} cm swing` : ""}
-                  {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${Math.round(Math.abs(preview.track.deviation) * 100)} cm ${spin ? "turn" : "seam"}` : ""}
-                </p> : <p className="delivery-estimate">{previewError ?? "Calculating the planned delivery…"}</p>}
-                {preview?.warnings.length ? <ul className="plan-warnings">{preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}</ul> : null}
-                <small>Plan preview only · execution and outcome are engine-resolved.</small>
+              <EffortGauge effort={plan.effort} efforts={menu.efforts} preview={preview} onEffort={(effort) => update({ effort })} disabled={disabled} />
+              <p className="fatigue-hint" title="Fatigue affects execution automatically.">Spell {Math.floor(spellDeliveries / 6)}.{spellDeliveries % 6} ov · fatigue applies</p>
+            </section>
+            {spin && (
+              <section className="dial-card flight-card" aria-label="Flight">
+                <div className="dial-head"><strong>Flight</strong></div>
+                <FlightPicker flight={plan.flight} flights={menu.flights} onFlight={(flight) => update({ flight })} disabled={disabled} />
               </section>
-              {ballCondition && <section className="ball-condition" aria-label="Ball condition">
-                <div className="ball-condition-heading"><strong>Ball condition</strong><span>{ballCondition.legal_deliveries} legal deliveries</span></div>
-                <div className="ball-metrics">
-                  {ballMetrics.map((metric) => <label key={metric.label} title={`Affects ${metric.effect}`}>{metric.label}<meter min={0} max={1} value={metric.value} />{Math.round(metric.value * 100)}%</label>)}
-                </div>
-                <p>Shine and roughness affect swing; moisture affects grip. The engine resolves seam and turn.</p>
-              </section>}
-            </aside>
+            )}
           </div>
+          {preview && preview.warnings.length > 0 && (
+            <ul className="plan-warnings">{preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}</ul>
+          )}
+          {ballCondition && (
+            <div className="ball-strip" aria-label="Ball condition" title="Shine and roughness affect swing; moisture affects grip.">
+              <strong>Ball</strong>
+              {ballMetrics.map((metric) => (
+                <label key={metric.label}>
+                  {metric.label}
+                  <meter min={0} max={1} value={metric.value} />
+                  <span>{Math.round(metric.value * 100)}%</span>
+                </label>
+              ))}
+              <span className="ball-strip-age">{ballCondition.legal_deliveries} balls old</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -493,9 +500,28 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
               <strong>Predicted path</strong>
               <ViewSwitch value={previewView} onChange={setPreviewView} views={["behind", "side"]} />
             </div>
+            {lastBall && (
+              <label className="switch compare-switch">
+                <input type="checkbox" role="switch" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
+                Compare last ball ({lastBall.record.over}.{lastBall.record.ball}{lastBall.record.striker !== decision.striker ? ", to the other batter" : ""})
+              </label>
+            )}
             {preview ? (
               <>
-                <TrackDrawing key={previewView} hand={hand} view={previewView} animate={false} layers={[{ track: preview.track, kind: "plan" }]} label={`Planned path, ${previewView} view`} />
+                <TrackDrawing
+                  key={previewView}
+                  hand={hand}
+                  view={previewView}
+                  animate={false}
+                  layers={comparing ? [{ track: lastBall.tracking.intended, kind: "intended" }, { track: lastBall.tracking.actual, kind: "actual" }, { track: preview.track, kind: "plan" }] : [{ track: preview.track, kind: "plan" }]}
+                  label={`Planned path, ${previewView} view${comparing ? ", with the last ball aimed and bowled" : ""}`}
+                />
+                {comparing && (
+                  <>
+                    <TrackLegend kinds={["plan", "intended", "actual"]} />
+                    <p className="compare-readout">Last ball: {lastVerdict ?? "no comparison"}</p>
+                  </>
+                )}
                 <p className="plan-readout">
                   {Math.round(preview.track.speed_kmh)} km/h ·{" "}
                   {preview.track.pitched ? `pitches ${preview.track.pitched.x.toFixed(1)} m (${preview.length ? menu.lengths.find((choice) => choice.band === preview.length)?.label : "full toss"})` : "full toss"} · {preview.line}

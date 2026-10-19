@@ -277,7 +277,16 @@ commit, and the seed-7 state hash is still `f769ac343044d941`.
 - **Tabs:**
   - *Delivery*: quick plans; delivery, side, effort and crease.
   - *Field*: *Keeper up*, the field's legality, and the saved-field note. There is no field picker; the field is set on the ground.
-  - *Length & line*: the length picker beside the line picker and the predicted path. Both pickers draw at the size of their card (`useElementSize`). The length picker is zoomed to where balls pitch (about 0–13 m), not the whole pitch. The line picker is stretched across its card (`stumpsProjector(..., stretch)`), so each corridor is wider. The predicted path keeps true proportions and is only scaled, so swing, turn and bounce are not distorted.
+  - *Delivery*: quick plans, delivery type chips, and three dials (`components/panels/delivery-controls.tsx`, geometry in `game/dials.ts`):
+    - **Release:** a top-down view of the bowling crease. Drag along a lane from tight to wide, or cross the stumps to switch over/around. Named crease positions are ticks, with *natural* dashed. The engine preview's real release point is a ring, and which side is "over" is read from that preview rather than derived.
+    - **Effort:** a gauge from 50% to full, with the preview's speed at its centre and named efforts as ticks and quick buttons.
+    - **Flight (spinners):** three side-on loops.
+
+    Release and effort are `role="slider"` (arrow keys, Home/End); flight is a radiogroup. The preview's warnings show under the dials, and ball condition is one strip of meters. In the fitted desk the dials take the tab's spare height.
+  - *Length & line*: the length picker beside the line picker and the predicted path.
+    - **Compare last ball** (on by default) overlays this bowler's last ball on the plan: the plan in purple, the last ball's aim dotted blue, its actual path red.
+    - It prefers a ball to this batter, otherwise the bowler's last ball to anyone.
+    - A one-line read follows, for example "Against the plan: 0.3 m fuller, 2 cm further to the off side". The *Ball tracking* dialog still shows the last ball in full for everyone. Both pickers draw at the size of their card (`useElementSize`). The length picker is zoomed to where balls pitch (about 0–13 m), not the whole pitch. The line picker is stretched across its card (`stumpsProjector(..., stretch)`), so each corridor is wider. The predicted path keeps true proportions and is only scaled, so swing, turn and bounce are not distorted.
 - **Fixed parts:** the header and the *Auto / Same again / Bowl this plan* bar never move. The chosen tab is kept from ball to ball.
 - **One field for every order:** *Auto* bowls the AI's delivery, and *Same again* the previous delivery, both with the field on the ground. What is shown is always what is set.
 - **Field book** (`game/field-book.ts`, stored per match in `localStorage`): a field you change is saved when you bowl with it, for that bowler, batter and end. The next time they meet, the field returns. The lookup falls back to the same bowler and batter from either end, then the bowler from this end, then the bowler's latest field. A saved field that is illegal now (for example after the powerplay) is skipped in favour of the AI suggestion, then the presets. Untouched AI suggestions are not saved, so they keep adapting to the situation.

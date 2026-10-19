@@ -2419,17 +2419,7 @@ body:has(.live-match) .site-footer {
 .quick-plan-details > summary span { color: var(--muted); font-weight: 400; }
 .quick-plan-details[open] > summary { border-bottom: 1px solid var(--border); }
 .quick-plan-details .quick-plans { margin: 0; padding: 7px; }
-.delivery-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr);
-  gap: 10px;
-  min-height: 0;
-  overflow-y: auto;
-}
-.delivery-controls,
-.delivery-context { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.delivery-family-control,
-.effort-flight-control {
+.delivery-family-control {
   min-width: 0;
   margin: 0;
   padding: 8px 9px;
@@ -2447,25 +2437,6 @@ body:has(.live-match) .site-footer {
 .family-options button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
 .family-options button[aria-pressed="true"] small { color: #e7efe2; }
 .family-options button small { color: var(--muted); font-size: 9px; }
-.effort-flight-control { display: grid; gap: 8px; }
-.effort-flight-control .plan-field legend { margin: 0 0 4px; }
-.effort-flight-control .plan-field .segmented { margin: 0; }
-.delivery-readout,
-.ball-condition {
-  min-width: 0;
-  padding: 9px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--raised);
-}
-.delivery-readout { display: flex; flex-direction: column; gap: 4px; }
-.delivery-readout .eyebrow { margin: 0; font-size: 9px; }
-.delivery-readout > strong { font: 17px/1.2 Georgia, serif; }
-.delivery-readout > span,
-.delivery-readout > small { color: var(--muted); font-size: 10px; }
-.delivery-readout .delivery-estimate { margin: 2px 0; font-size: 11px; line-height: 1.4; }
-.delivery-readout .plan-warnings { margin: 0; padding-left: 16px; font-size: 10px; }
-.delivery-context .ball-condition { background: transparent; }
 .plan-field-tab {
   gap: 8px;
 }
@@ -2533,40 +2504,6 @@ body:has(.live-match) .site-footer {
   padding: 3px 7px;
   font-size: 11px;
 }
-.release-angle-control {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 5px;
-  margin: 0;
-  padding: 7px 9px 6px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-}
-.release-angle-control > legend {
-  padding: 0 4px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.release-angle-control .plan-field {
-  padding: 0;
-  border: 0;
-}
-.release-angle-control .plan-field legend { display: none; }
-.release-angle-control .plan-field .segmented { margin-left: 0; }
-.plan-slider {
-  display: grid;
-  gap: 3px;
-  font-size: 11px;
-}
-.plan-slider > span,
-.plan-slider > small {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.plan-slider output { color: var(--muted); font: 10px monospace; }
-.plan-slider input { width: 100%; margin: 0; accent-color: var(--accent); }
-.plan-slider small { color: var(--muted); font-size: 9px; }
 .control-hint,
 .fatigue-hint {
   margin: 0;
@@ -2574,16 +2511,6 @@ body:has(.live-match) .site-footer {
   font-size: 9px;
   line-height: 1.3;
 }
-.ball-condition {
-  padding: 7px 9px;
-}
-.ball-condition-heading { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; }
-.ball-condition-heading span { color: var(--muted); }
-.ball-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 5px; }
-.ball-metrics label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 5px; color: var(--muted); font-size: 9px; }
-.ball-metrics meter { grid-column: 1; width: 100%; height: 6px; }
-.ball-metrics label > :last-child { grid-column: 2; grid-row: 1 / span 2; font: 9px monospace; }
-.ball-condition > p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.3; }
 .plan-card {
   display: flex;
   flex-direction: column;
@@ -2959,9 +2886,6 @@ body:has(.live-match) .site-footer {
     display: none;
   }
 }
-@container plan (max-width: 560px) {
-  .delivery-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-}
 /* Short panels keep every quick plan on two rows; the full name is in the tooltip. */
 @container plan (max-height: 560px) {
   .bowling-panel .quick-plans {
@@ -3003,5 +2927,292 @@ body:has(.live-match) .site-footer {
 @media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {
   .match-conditions span:not(.toss-note):first-child {
     display: none;
+  }
+}
+
+/* ── Delivery dials: release lane, effort gauge, flight loops ── */
+.delivery-dials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+.dial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--raised);
+}
+.flight-card {
+  grid-column: 1 / -1;
+}
+.dial-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dial-head > strong {
+  font-size: 12px;
+}
+.dial-head .plan-field legend {
+  display: none;
+}
+.dial-head .plan-field .segmented {
+  margin: 0;
+}
+.dial-presets {
+  display: flex;
+  gap: 3px;
+}
+.dial-presets button {
+  padding: 3px 7px;
+  font-size: 10px;
+  background: var(--surface);
+}
+.dial-presets button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.dial-surface {
+  position: relative;
+  width: 100%;
+  height: 140px;
+  overflow: hidden;
+}
+.flight-card .dial-surface {
+  height: 96px;
+}
+.dial-surface > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  max-width: none;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+.release-picker,
+.effort-gauge {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.release-picker[aria-disabled="true"],
+.effort-gauge[aria-disabled="true"],
+.flight-picker[aria-disabled="true"] .flight-arc {
+  cursor: wait;
+}
+.release-picker:focus-visible,
+.effort-gauge:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.dial-pitch {
+  fill: var(--pitch);
+}
+.dial-marking {
+  stroke: var(--pitch-line);
+  stroke-width: 1.5;
+}
+.dial-marking.ground {
+  stroke: #b8a57b;
+}
+.dial-stump {
+  fill: #f5efe0;
+  stroke: #5a4a2c;
+  stroke-width: 0.8;
+}
+.release-lane rect {
+  fill: rgba(255, 255, 255, 0.35);
+  stroke: rgba(70, 60, 40, 0.35);
+}
+.release-lane.active rect {
+  fill: rgba(71, 109, 62, 0.25);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.dial-side {
+  font: bold 9px monospace;
+  letter-spacing: 0.1em;
+  fill: #4a3f2a;
+  text-anchor: middle;
+}
+.release-lane.active .dial-side {
+  fill: var(--accent);
+}
+.release-tick line {
+  stroke: #4a3f2a;
+  stroke-width: 1;
+}
+.release-tick.natural line {
+  stroke-dasharray: 2 2;
+}
+.release-tick text {
+  font-size: 8px;
+  fill: #4a3f2a;
+  text-anchor: middle;
+}
+.release-marker {
+  fill: var(--track-plan);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.release-point {
+  fill: none;
+  stroke: var(--track-plan);
+  stroke-width: 2;
+}
+.gauge-track,
+.gauge-fill {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.gauge-track {
+  stroke: #dfe5d9;
+}
+.gauge-fill {
+  stroke: url(#effort-fill);
+}
+.gauge-tick {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+.gauge-needle {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.gauge-knob {
+  fill: #ffffff;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.gauge-hub {
+  fill: var(--text);
+}
+.gauge-speed {
+  font: 22px Georgia, serif;
+  fill: var(--text);
+  text-anchor: middle;
+}
+.gauge-unit {
+  font: 9px monospace;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.flight-arc {
+  cursor: pointer;
+}
+.flight-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+}
+.flight-line {
+  fill: none;
+  stroke: #9aa892;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.flight-arc.selected .flight-line {
+  stroke: var(--track-plan);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.flight-arc text {
+  font-size: 9px;
+  fill: var(--muted);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.flight-arc.selected text {
+  fill: var(--track-plan);
+  font-weight: 700;
+}
+.flight-arc:focus-visible {
+  outline: none;
+}
+.flight-arc:focus-visible .flight-line {
+  stroke: var(--text);
+}
+.compare-switch {
+  font-size: 11px;
+}
+.compare-readout {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text);
+}
+.release-picker .lane-end {
+  font-size: 8px;
+  fill: #6b5f45;
+  text-anchor: middle;
+}
+.delivery-dials.with-flight {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.delivery-dials.with-flight .flight-card {
+  grid-column: auto;
+}
+.dial-card .control-hint,
+.dial-card .fatigue-hint {
+  margin: 0;
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ball-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.ball-strip > strong {
+  color: var(--text);
+}
+.ball-strip label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 400;
+}
+.ball-strip meter {
+  width: 44px;
+  height: 6px;
+}
+.ball-strip-age {
+  margin-left: auto;
+}
+.plan-delivery > .plan-warnings {
+  margin: 0;
+}
+@media (min-width: 1024px) and (min-height: 600px) {
+  /* The dials take the height the tab has to spare. */
+  .plan-delivery .delivery-dials {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .plan-delivery .dial-card {
+    min-height: 0;
+  }
+  .plan-delivery .dial-surface {
+    flex: 1 1 0;
+    min-height: 60px;
+    height: auto;
   }
 }

@@ -49,11 +49,28 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await panel.getByRole("radio", { name: "Side-on" }).click();
   await expect(panel.getByRole("img", { name: /Planned path, side view/ })).toBeVisible();
   await panel.getByRole("tab", { name: "Delivery" }).click();
+  // Effort and crease are dials, operable from the keyboard.
+  const effort = panel.getByRole("slider", { name: "Effort" });
+  await effort.focus();
+  await page.keyboard.press("Home");
+  await expect(effort).toHaveAttribute("aria-valuenow", "0.5");
+  await page.keyboard.press("End");
+  await expect(effort).toHaveAttribute("aria-valuetext", /^everything/);
+  const crease = panel.getByRole("slider", { name: /^Crease position/ });
+  await crease.focus();
+  await page.keyboard.press("Home");
+  await expect(crease).toHaveAttribute("aria-valuetext", /^close to the stumps/);
   await panel.getByRole("radio", { name: "Around", exact: true }).click();
   await expect(panel.locator(".plan-summary")).toContainText("around the wicket");
 
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await panel.getByRole("button", { name: "Bowl this plan" }).click();
+  // The next plan can be compared with the last ball, aimed and bowled.
+  await panel.getByRole("tab", { name: "Length & line" }).click();
+  await expect(panel.getByRole("switch", { name: /^Compare last ball/ })).toBeChecked();
+  await expect(panel.getByRole("img", { name: /with the last ball aimed and bowled/ })).toBeVisible();
+  await expect(panel.locator(".compare-readout")).toContainText("Last ball:");
+  await panel.getByRole("tab", { name: "Delivery" }).click();
   // The tab the captain was on is kept for the next ball.
   await expect(panel.getByRole("tab", { name: "Delivery" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Ball tracking", exact: true }).click();
