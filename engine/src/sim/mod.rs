@@ -28,8 +28,8 @@ use crate::rng::{hash_key, MatchSeed, Stream};
 use crate::rules::state::Innings;
 use crate::rules::Ruleset;
 use crate::tactics::{
-    batting_intent, choose_bowler, choose_field, eligible_bowlers, plan_delivery, sector_of,
-    RecentBall, ScoringZones, Situation,
+    batting_intent, batting_quality, choose_bowler, choose_field, eligible_bowlers, plan_delivery,
+    sector_of, OverWatch, RecentBall, ScoringZones, Situation,
 };
 use crate::timeline::Timeline;
 use crate::tracking::{DeliveryPreview, DeliveryTracking};
@@ -267,7 +267,37 @@ impl Match {
             striker,
             &rope,
             &zones,
+            &self.over_watch(),
         )
+    }
+
+    /// What the fielding captain has seen so far this over.
+    fn over_watch(&self) -> OverWatch {
+        let inn = self.current().expect("innings in progress");
+        let batters = &self.setup.teams[inn.batting];
+        let idx = self.current_index();
+        let over = inn.over_index();
+        let boundaries = if self.over.is_some() {
+            self.records
+                .iter()
+                .rev()
+                .take_while(|r| r.innings == idx && r.over == over)
+                .filter(|r| r.striker == inn.striker && r.facts.boundary.is_some())
+                .filter_map(|r| r.hit.as_ref().map(|h| h.region_angle))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        OverWatch {
+            boundaries,
+            striker_balls: inn.batter(inn.striker).balls,
+            balls_this_over: inn.over_legal,
+            striker_quality: batting_quality(batters.player(inn.striker)),
+            partner_quality: batting_quality(batters.player(inn.non_striker)),
+        }
     }
 
     pub fn ai_delivery(&self) -> DeliveryIntent {

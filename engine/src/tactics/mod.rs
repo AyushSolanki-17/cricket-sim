@@ -11,7 +11,7 @@ use crate::batting::footwork::Premeditation;
 use crate::conditions::ConditionsRead;
 use crate::content::Team;
 use crate::delivery::{line, DeliveryFamily, DeliveryIntent, LengthBand, SideOfWicket};
-use crate::fielding::{nearest_position, FieldSetting};
+use crate::fielding::{nearest_position, position, positions_near, FieldSetting, Placement};
 use crate::geometry::Handedness;
 use crate::math::clamp;
 use crate::players::{n, BowlingArm, BowlingProfile, BowlingStyle, Player, PlayerId};
@@ -421,13 +421,15 @@ fn aerial_arcs(batter: &Player) -> Vec<(f64, f64)> {
 /// With only a few fielders allowed out, the captain puts them where this
 /// batter hits in the air rather than where the template has them: a
 /// power-hitter gets a cow corner, an inside-out player a deep cover.
+/// Returns whether anyone moved.
 fn protect_hitting_arcs(
     field: &mut FieldSetting,
     batter: &Player,
     rope: &dyn Fn(f64) -> f64,
     max_out: usize,
     max_behind_leg: usize,
-) {
+) -> bool {
+    let mut moved = false;
     let deep: Vec<usize> = field
         .fielders
         .iter()
@@ -460,11 +462,252 @@ fn protect_hitting_arcs(
                 .check(batter.bats, rope, max_out, max_behind_leg)
                 .is_ok()
         {
-            if !trial.name.ends_with("(scouted)") {
-                trial.name = format!("{} (scouted)", field.name);
-            }
             *field = trial;
+            moved = true;
         }
+    }
+    moved
+}
+
+/// What the captain has seen since the over began, for changing the field
+/// between balls. Built from the scoreboard and the balls already bowled.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OverWatch {
+    /// Boundaries the current striker has hit this over, oldest first:
+    /// batter-frame angle where the ball went.
+    pub boundaries: Vec<f64>,
+    /// Legal balls the current striker has faced in the innings.
+    pub striker_balls: u32,
+    /// Legal balls bowled so far this over.
+    pub balls_this_over: u32,
+    /// Batting quality (0..100) of the striker and the non-striker.
+    pub striker_quality: f64,
+    pub partner_quality: f64,
+}
+
+/// A rough batting quality for a captain's read of who is on strike.
+pub fn batting_quality(p: &Player) -> f64 {
+    let b = &p.batting;
+    (b.vs_pace + b.vs_spin + b.timing + b.bat_control + b.defence) / 5.0
+}
+
+fn angle_gap(a: f64, b: f64) -> f64 {
+    ((a - b + 540.0) % 360.0 - 180.0).abs()
+}
+
+/// Close catchers: never the fielder taken away to plug a gap.
+fn is_catcher(p: &Placement) -> bool {
+    p.name.contains("slip") || matches!(p.name.as_str(), "gully" | "short leg" | "silly point")
+}
+
+/// Fielder `i` goes to `to`, if nobody is already there and the field stays legal.
+fn try_move(
+    field: &mut FieldSetting,
+    i: usize,
+    to: Placement,
+    hand: Handedness,
+    rope: &dyn Fn(f64) -> f64,
+    max_out: usize,
+    max_behind_leg: usize,
+) -> bool {
+    if field.fielders.iter().any(|p| p.name == to.name) {
+        return false;
+    }
+    let mut trial = field.clone();
+    trial.fielders[i] = to;
+    if trial.check(hand, rope, max_out, max_behind_leg).is_err() {
+        return false;
+    }
+    *field = trial;
+    true
+}
+
+/// Bring deep fielders up to the ring, preferring those named first, at most
+/// `limit` of them. Returns how many came in.
+fn bring_up(
+    field: &mut FieldSetting,
+    prefer: &[&str],
+    limit: usize,
+    hand: Handedness,
+    rope: &dyn Fn(f64) -> f64,
+    max_out: usize,
+    max_behind_leg: usize,
+) -> usize {
+    let mut deep: Vec<usize> = (0..field.fielders.len())
+        .filter(|&i| field.fielders[i].dist <= 0.0)
+        .collect();
+    let rank = |i: &usize| {
+        prefer
+            .iter()
+            .position(|n| *n == field.fielders[*i].name)
+            .unwrap_or(prefer.len())
+    };
+    deep.sort_by_key(rank);
+    let mut moved = 0;
+    for i in deep {
+        if moved == limit {
+            break;
+        }
+        // The nearest free spot in the ring, if one is close enough.
+        let angle = field.fielders[i].angle;
+        let came_in = positions_near(angle, false)
+            .into_iter()
+            .take_while(|p| angle_gap(p.angle, angle) < 50.0)
+            .any(|to| try_move(field, i, to, hand, rope, max_out, max_behind_leg));
+        if came_in {
+            moved += 1;
+        }
+    }
+    moved
+}
+
+/// The captain's changes between balls (MASTER_SPEC §7.5, §12.1). The field
+/// set at the start of the over stays put unless something happens: a new
+/// batter gets a catcher, a boundary through an empty region gets a man on
+/// the rope there, a tailender on strike gets the field up to keep him there,
+/// and the end of a chase brings everyone in or sends them back. Each change
+/// is named in the field's name so both sides can see what the captain did.
+fn captain_moves(
+    field: &mut FieldSetting,
+    sit: &Situation,
+    watch: &OverWatch,
+    spin: bool,
+    batter: &Player,
+    rope: &dyn Fn(f64) -> f64,
+    rules: &Ruleset,
+) {
+    let max_out = rules.max_outside_circle_at(sit.over);
+    let max_behind_leg = rules.max_behind_square_leg;
+    let hand = batter.bats;
+    let mut reasons: Vec<String> = Vec::new();
+    let need = sit.runs_needed.map(|r| (r, sit.balls_left));
+
+    // The last runs of a chase: stop the single, or guard the rope.
+    if let Some((runs, balls)) = need {
+        if runs <= 2 && balls <= 6 {
+            if bring_up(field, &[], 9, hand, rope, max_out, max_behind_leg) > 0 {
+                field.name = format!("{}: everyone in to save the single", field.name);
+            }
+            return;
+        }
+        if balls <= 18
+            && runs >= 2 * balls
+            && protect_hitting_arcs(field, batter, rope, max_out, max_behind_leg)
+        {
+            reasons.push("boundary riders on his hitting arcs".into());
+        }
+    }
+
+    // A new batter: a catcher in while they play themselves in, unless the
+    // runs matter more than the wicket.
+    let chasing_hard = sit.required_rate().is_some_and(|r| r >= 10.0);
+    if sit.wickets > 0 && watch.striker_balls < 4 && sit.phase != Phase::Death && !chasing_hard {
+        let (catchers, donors): (&[&str], &[&str]) = if spin {
+            (
+                &["slip", "short leg", "silly point"],
+                &[
+                    "deep square",
+                    "deep backward square",
+                    "long-on",
+                    "deep cover",
+                    "deep midwicket",
+                    "deep point",
+                    "mid-off",
+                    "cover",
+                ],
+            )
+        } else {
+            (
+                &["slip", "second slip", "gully"],
+                &[
+                    "third man",
+                    "deep point",
+                    "long-on",
+                    "long-off",
+                    "deep cover",
+                    "fine leg",
+                    "mid-on",
+                    "cover",
+                ],
+            )
+        };
+        let catcher = catchers
+            .iter()
+            .find(|c| !field.fielders.iter().any(|p| p.name == **c));
+        if let Some(&c) = catcher {
+            let moved = donors.iter().any(|d| {
+                field
+                    .fielders
+                    .iter()
+                    .position(|p| p.name == *d)
+                    .is_some_and(|i| {
+                        try_move(field, i, position(c), hand, rope, max_out, max_behind_leg)
+                    })
+            });
+            if moved {
+                reasons.push(format!("{c} for the new batter"));
+            }
+        }
+    }
+
+    // A tailender on strike with a batter at the other end: field up to deny
+    // the single, but let them have it off the last ball of the over.
+    let tail =
+        watch.striker_quality < 45.0 && watch.partner_quality >= watch.striker_quality + 20.0;
+    if tail && sit.phase != Phase::Powerplay && watch.balls_this_over < 5 {
+        let prefer = [
+            "long-on",
+            "long-off",
+            "deep cover",
+            "deep midwicket",
+            "deep point",
+            "deep square",
+        ];
+        if bring_up(field, &prefer, 2, hand, rope, max_out, max_behind_leg) > 0 {
+            reasons.push("field up to keep the tailender on strike".into());
+        }
+    }
+
+    // Boundaries this over through regions nobody guards: a man to the rope
+    // there, taken from the deep region furthest from where they are scoring.
+    for &angle in &watch.boundaries {
+        let guarded = field
+            .fielders
+            .iter()
+            .any(|p| p.dist <= 0.0 && angle_gap(p.angle, angle) < 22.0);
+        if guarded {
+            continue;
+        }
+        let to = nearest_position(angle, true);
+        let far = |p: &Placement| {
+            watch
+                .boundaries
+                .iter()
+                .map(|&b| angle_gap(p.angle, b))
+                .fold(f64::INFINITY, f64::min)
+        };
+        let mut donors: Vec<usize> = (0..field.fielders.len())
+            .filter(|&i| !is_catcher(&field.fielders[i]) && far(&field.fielders[i]) > 40.0)
+            .collect();
+        // Deep men first (the move keeps the count outside the circle), the
+        // one furthest from the scoring first.
+        donors.sort_by(|&a, &b| {
+            let (pa, pb) = (&field.fielders[a], &field.fielders[b]);
+            (pb.dist <= 0.0)
+                .cmp(&(pa.dist <= 0.0))
+                .then(far(pb).total_cmp(&far(pa)))
+        });
+        for i in donors {
+            let from = field.fielders[i].name.clone();
+            if try_move(field, i, to.clone(), hand, rope, max_out, max_behind_leg) {
+                reasons.push(format!("{from} to {} after the boundary", to.name));
+                break;
+            }
+        }
+    }
+
+    if !reasons.is_empty() {
+        field.name = format!("{}: {}", field.name, reasons.join(", "));
     }
 }
 
@@ -475,6 +718,7 @@ pub fn choose_field(
     batter: &Player,
     rope: &dyn Fn(f64) -> f64,
     zones: &ScoringZones,
+    watch: &OverWatch,
 ) -> FieldSetting {
     let hand = batter.bats;
     let spin = prof.style.is_spin();
@@ -490,22 +734,29 @@ pub fn choose_field(
     let max_out = rules.max_outside_circle_at(sit.over);
     let mut f = preset(name);
     if f.check(hand, rope, max_out, rules.max_behind_square_leg)
-        .is_ok()
+        .is_err()
     {
-        if sit.phase == Phase::Powerplay {
-            protect_hitting_arcs(&mut f, batter, rope, max_out, rules.max_behind_square_leg);
-        }
-        adapt_field(
-            &mut f,
-            zones,
-            hand,
-            rope,
-            max_out,
-            rules.max_behind_square_leg,
-        );
-        return f;
+        // The template does not fit (the death-pace field has six out): the
+        // captain's changes still apply to the fallback.
+        let mut fallback = preset("powerplay pace");
+        captain_moves(&mut fallback, sit, watch, spin, batter, rope, rules);
+        return fallback;
     }
-    preset("powerplay pace")
+    if sit.phase == Phase::Powerplay
+        && protect_hitting_arcs(&mut f, batter, rope, max_out, rules.max_behind_square_leg)
+    {
+        f.name = format!("{} (scouted)", f.name);
+    }
+    adapt_field(
+        &mut f,
+        zones,
+        hand,
+        rope,
+        max_out,
+        rules.max_behind_square_leg,
+    );
+    captain_moves(&mut f, sit, watch, spin, batter, rope, rules);
+    f
 }
 
 struct Plan {
@@ -1007,9 +1258,7 @@ pub fn batting_intent(
     }
     a += 0.1 * (0.5 - liveliness);
     let _ = rules;
-    BattingIntent {
-        aggression: clamp(a, 0.05, 1.0),
-    }
+    BattingIntent::natural(clamp(a, 0.05, 1.0))
 }
 
 #[cfg(test)]
@@ -1162,6 +1411,7 @@ mod tests {
             &slogger,
             &rope,
             &[0.0; 8],
+            &OverWatch::default(),
         );
         assert!(
             f.fielders
@@ -1170,5 +1420,138 @@ mod tests {
             "{:?}",
             f.fielders.iter().map(|p| &p.name).collect::<Vec<_>>()
         );
+    }
+    #[test]
+    fn the_captain_changes_the_field_only_when_something_happens() {
+        let pacer = player(
+            "Pacer",
+            Some(BowlSpec {
+                arm: BowlingArm::Right,
+                archetype: BowlArchetype::ExpressPace,
+                tier: 80.0,
+                natural_swing: None,
+                craft: None,
+            }),
+        );
+        let prof = pacer.bowling.as_ref().unwrap();
+        let batter = player("Batter", None);
+        let rules = Ruleset::ipl();
+        let rope = |_: f64| 70.0;
+        let middle = Situation {
+            phase: Phase::Middle,
+            over: 10,
+            runs: 80,
+            wickets: 2,
+            balls_left: 57,
+            runs_needed: None,
+            free_hit: false,
+        };
+        let set = OverWatch {
+            striker_balls: 20,
+            balls_this_over: 2,
+            striker_quality: 75.0,
+            partner_quality: 75.0,
+            ..Default::default()
+        };
+        let field = |sit: &Situation, watch: &OverWatch| {
+            let f = choose_field(&rules, sit, prof, &batter, &rope, &[0.0; 8], watch);
+            assert!(f
+                .check(
+                    batter.bats,
+                    &rope,
+                    rules.max_outside_circle_at(sit.over),
+                    rules.max_behind_square_leg
+                )
+                .is_ok());
+            f
+        };
+        let quiet = field(&middle, &set);
+        assert_eq!(
+            quiet.name, "middle overs pace",
+            "nothing happened, nothing moves"
+        );
+
+        let fresh = field(
+            &middle,
+            &OverWatch {
+                striker_balls: 0,
+                ..set.clone()
+            },
+        );
+        assert!(
+            fresh.fielders.iter().any(|p| p.name == "slip"),
+            "{}",
+            fresh.name
+        );
+        assert!(fresh.name.contains("for the new batter"));
+
+        // Hit for four over midwicket where nobody is on the rope.
+        let angle = -60.0;
+        assert!(!quiet
+            .fielders
+            .iter()
+            .any(|p| p.dist <= 0.0 && angle_gap(p.angle, angle) < 22.0));
+        let plugged = field(
+            &middle,
+            &OverWatch {
+                boundaries: vec![angle],
+                ..set.clone()
+            },
+        );
+        assert!(
+            plugged
+                .fielders
+                .iter()
+                .any(|p| p.dist <= 0.0 && angle_gap(p.angle, angle) < 22.0),
+            "{}",
+            plugged.name
+        );
+        assert!(plugged.name.contains("after the boundary"));
+
+        // One to win off the last two balls: everyone comes in.
+        let last = Situation {
+            phase: Phase::Death,
+            over: 19,
+            runs: 160,
+            wickets: 7,
+            balls_left: 2,
+            runs_needed: Some(1),
+            free_hit: false,
+        };
+        let saving = field(&last, &set);
+        assert!(
+            saving.fielders.iter().all(|p| p.dist > 0.0),
+            "{}",
+            saving.name
+        );
+
+        // A tailender on strike with a batter at the other end: field up,
+        // except off the last ball of the over.
+        let death = Situation {
+            phase: Phase::Death,
+            over: 17,
+            runs: 150,
+            wickets: 8,
+            balls_left: 16,
+            runs_needed: None,
+            free_hit: false,
+        };
+        let tail = OverWatch {
+            striker_quality: 30.0,
+            partner_quality: 78.0,
+            ..set.clone()
+        };
+        let deep = |f: &FieldSetting| f.fielders.iter().filter(|p| p.dist <= 0.0).count();
+        let base = field(&death, &set);
+        let up = field(&death, &tail);
+        assert!(deep(&up) < deep(&base), "{}", up.name);
+        let last_ball = field(
+            &death,
+            &OverWatch {
+                balls_this_over: 5,
+                ..tail
+            },
+        );
+        assert_eq!(deep(&last_ball), deep(&base));
     }
 }

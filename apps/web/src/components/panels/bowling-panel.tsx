@@ -29,7 +29,7 @@ const WARNINGS: Record<PlanWarning, string> = {
   full_toss: "Arrives as a full toss",
 };
 
-function Segmented<T extends string | number>({ label, short, options, value, onChange, disabled }: { label: string; short?: string; options: Array<{ value: T; label: string; hint?: string }>; value: T; onChange(value: T): void; disabled?: boolean }) {
+export function Segmented<T extends string | number>({ label, short, options, value, onChange, disabled }: { label: string; short?: string; options: Array<{ value: T; label: string; hint?: string }>; value: T; onChange(value: T): void; disabled?: boolean }) {
   return (
     <fieldset className="plan-field" disabled={disabled}>
       <legend>{short ?? label}</legend>

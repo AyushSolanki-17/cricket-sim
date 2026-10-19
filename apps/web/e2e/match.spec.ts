@@ -75,7 +75,7 @@ test("a human can start and accept every decision through to the result", async 
   await expect(page.locator(".scoreboard")).not.toContainText("Ready to play");
   await expect(
     page.getByRole("heading", {
-      name: "Deccan Thunder won 5 wickets (28 balls left)",
+      name: "Deccan Thunder won 6 wickets (3 balls left)",
       exact: true,
     }),
   ).toBeVisible();
