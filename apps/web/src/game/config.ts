@@ -1,4 +1,4 @@
-import type { Catalog, Controller, MatchConfig } from "@cricket-sim/engine";
+import type { Catalog, Controller, MatchConfig, PitchProfile, Weather } from "@cricket-sim/engine";
 
 export type Setup = {
   team: string;
@@ -6,6 +6,8 @@ export type Setup = {
   controller: Controller;
   ground: string;
   pitch: string;
+  pitchProfile: PitchProfile;
+  weather: Weather;
   seed: string;
 };
 
@@ -24,7 +26,8 @@ export function createConfig(catalog: Catalog, setup: Setup): MatchConfig {
     teams: [team, opponent],
     controllers: [setup.controller, "ai"],
     ground,
-    pitch: pitch.profile,
+    pitch: setup.pitchProfile,
+    weather: setup.weather,
   };
 }
 

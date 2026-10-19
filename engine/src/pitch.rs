@@ -25,20 +25,75 @@ pub struct PitchProfile {
     pub unevenness: f64,
     /// How quickly the surface wears under play, 0..1.
     pub wear_rate: f64,
+    /// User-authored local surface treatments in the fixed ground frame.
+    #[serde(default)]
+    pub patches: Vec<PitchPatch>,
+}
+
+/// A local, circular preparation treatment. Coordinates are metres from the
+/// ground centre; +x points towards end B and +y is ground-left.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PitchPatch {
+    pub x_m: f64,
+    pub y_m: f64,
+    pub radius_m: f64,
+    /// Target local properties (0..1), blended into the base profile at impact.
+    pub hardness: f64,
+    pub grass: f64,
+    pub moisture: f64,
+    pub abrasiveness: f64,
+    pub unevenness: f64,
 }
 
 impl PitchProfile {
     pub fn flat_batting() -> PitchProfile {
-        PitchProfile { name: "Flat batting deck".into(), hardness: 0.7, grass: 0.1, moisture: 0.05, abrasiveness: 0.25, unevenness: 0.05, wear_rate: 0.3 }
+        PitchProfile {
+            name: "Flat batting deck".into(),
+            hardness: 0.7,
+            grass: 0.1,
+            moisture: 0.05,
+            abrasiveness: 0.25,
+            unevenness: 0.05,
+            wear_rate: 0.3,
+            patches: Vec::new(),
+        }
     }
     pub fn slow_turner() -> PitchProfile {
-        PitchProfile { name: "Dry slow turner".into(), hardness: 0.4, grass: 0.02, moisture: 0.02, abrasiveness: 0.8, unevenness: 0.35, wear_rate: 0.8 }
+        PitchProfile {
+            name: "Dry slow turner".into(),
+            hardness: 0.4,
+            grass: 0.02,
+            moisture: 0.02,
+            abrasiveness: 0.8,
+            unevenness: 0.35,
+            wear_rate: 0.8,
+            patches: Vec::new(),
+        }
     }
     pub fn green_seamer() -> PitchProfile {
-        PitchProfile { name: "Green seamer".into(), hardness: 0.6, grass: 0.75, moisture: 0.45, abrasiveness: 0.15, unevenness: 0.15, wear_rate: 0.3 }
+        PitchProfile {
+            name: "Green seamer".into(),
+            hardness: 0.6,
+            grass: 0.75,
+            moisture: 0.45,
+            abrasiveness: 0.15,
+            unevenness: 0.15,
+            wear_rate: 0.3,
+            patches: Vec::new(),
+        }
     }
     pub fn pace_and_bounce() -> PitchProfile {
-        PitchProfile { name: "Hard, true pace and bounce".into(), hardness: 0.95, grass: 0.3, moisture: 0.1, abrasiveness: 0.2, unevenness: 0.1, wear_rate: 0.25 }
+        PitchProfile {
+            name: "Hard, true pace and bounce".into(),
+            hardness: 0.95,
+            grass: 0.3,
+            moisture: 0.1,
+            abrasiveness: 0.2,
+            unevenness: 0.1,
+            wear_rate: 0.25,
+            patches: Vec::new(),
+        }
     }
     pub fn by_key(key: &str) -> Option<PitchProfile> {
         Some(match key {
@@ -88,7 +143,13 @@ impl PitchSurface {
     pub fn new(profile: PitchProfile, texture_seed: u64) -> PitchSurface {
         let nx = (2.0 * STRIP_HALF_LEN / CELL).ceil() as usize;
         let ny = (2.0 * STRIP_HALF_WIDTH / CELL).ceil() as usize;
-        PitchSurface { profile, nx, ny, cells: vec![Cell::default(); nx * ny], texture_seed }
+        PitchSurface {
+            profile,
+            nx,
+            ny,
+            cells: vec![Cell::default(); nx * ny],
+            texture_seed,
+        }
     }
 
     fn index(&self, g: Vec2) -> Option<usize> {
@@ -107,11 +168,43 @@ impl PitchSurface {
 
     fn props_for(&self, c: &Cell) -> SurfaceProps {
         let p = &self.profile;
+        self.props_for_values(
+            c,
+            p.hardness,
+            p.grass,
+            p.moisture,
+            p.abrasiveness,
+            p.unevenness,
+        )
+    }
+
+    fn props_for_values(
+        &self,
+        c: &Cell,
+        hardness: f64,
+        grass: f64,
+        moisture: f64,
+        abrasiveness: f64,
+        unevenness: f64,
+    ) -> SurfaceProps {
         SurfaceProps {
-            restitution: clamp(0.50 + 0.18 * (p.hardness - 0.5) - 0.10 * p.moisture + 0.03 * p.grass - 0.06 * c.wear, 0.3, 0.7),
-            friction: clamp(0.17 + 0.16 * p.abrasiveness + 0.16 * c.wear + 0.22 * c.footmark + 0.04 * p.grass - 0.06 * p.moisture, 0.12, 0.7),
-            seam_response: clamp(0.12 + 0.7 * p.grass * (0.6 + 0.4 * p.moisture) + 0.2 * p.moisture - 0.2 * c.wear, 0.05, 1.0),
-            tilt_sd: 0.003 + 0.012 * p.unevenness + 0.02 * c.wear + 0.02 * c.footmark,
+            restitution: clamp(
+                0.50 + 0.18 * (hardness - 0.5) - 0.10 * moisture + 0.03 * grass - 0.06 * c.wear,
+                0.3,
+                0.7,
+            ),
+            friction: clamp(
+                0.17 + 0.16 * abrasiveness + 0.16 * c.wear + 0.22 * c.footmark + 0.04 * grass
+                    - 0.06 * moisture,
+                0.12,
+                0.7,
+            ),
+            seam_response: clamp(
+                0.12 + 0.7 * grass * (0.6 + 0.4 * moisture) + 0.2 * moisture - 0.2 * c.wear,
+                0.05,
+                1.0,
+            ),
+            tilt_sd: 0.003 + 0.012 * unevenness + 0.02 * c.wear + 0.02 * c.footmark,
         }
     }
 
@@ -119,7 +212,26 @@ impl PitchSurface {
     pub fn props_at(&self, p_world: Vec2, striker_end: End) -> SurfaceProps {
         let g = world_to_ground(p_world, striker_end);
         match self.index(g) {
-            Some(i) => self.props_for(&self.cells[i]),
+            Some(i) => {
+                let cell = self.cells[i].clone();
+                let mut hardness = self.profile.hardness;
+                let mut grass = self.profile.grass;
+                let mut moisture = self.profile.moisture;
+                let mut abrasiveness = self.profile.abrasiveness;
+                let mut unevenness = self.profile.unevenness;
+                for patch in &self.profile.patches {
+                    let d = g.dist(Vec2::new(patch.x_m, patch.y_m));
+                    if d < patch.radius_m {
+                        let influence = (1.0 - d / patch.radius_m.max(0.05)) * 0.75;
+                        hardness += (patch.hardness - hardness) * influence;
+                        grass += (patch.grass - grass) * influence;
+                        moisture += (patch.moisture - moisture) * influence;
+                        abrasiveness += (patch.abrasiveness - abrasiveness) * influence;
+                        unevenness += (patch.unevenness - unevenness) * influence;
+                    }
+                }
+                self.props_for_values(&cell, hardness, grass, moisture, abrasiveness, unevenness)
+            }
             None => self.nominal_props(),
         }
     }
@@ -129,7 +241,9 @@ impl PitchSurface {
     /// crack behave alike. Returned in the world frame.
     pub fn local_tilt(&self, p_world: Vec2, striker_end: End) -> Vec2 {
         let g = world_to_ground(p_world, striker_end);
-        let Some(i) = self.index(g) else { return Vec2::ZERO };
+        let Some(i) = self.index(g) else {
+            return Vec2::ZERO;
+        };
         let sd = self.props_for(&self.cells[i]).tilt_sd;
         let mut r = Rng::from_seed(hash_key(self.texture_seed, &[i as u64]));
         let t = Vec2::new(r.normal() * sd, r.normal() * sd);
@@ -171,12 +285,16 @@ impl PitchSurface {
         for &(x, y) in &[(17.2, 0.65), (15.8, 0.9), (14.6, 1.1)] {
             let p = Vec2::new(x, y * side_y_world.signum());
             let g = world_to_ground(p, striker_end);
-            self.bump(g, 0.3, |c, w| c.footmark = clamp(c.footmark + 0.002 * rate * w, 0.0, 1.0));
+            self.bump(g, 0.3, |c, w| {
+                c.footmark = clamp(c.footmark + 0.002 * rate * w, 0.0, 1.0)
+            });
         }
     }
 
     pub fn max_wear(&self) -> (f64, f64) {
-        self.cells.iter().fold((0.0, 0.0), |(w, f), c| (w.max(c.wear), f.max(c.footmark)))
+        self.cells
+            .iter()
+            .fold((0.0, 0.0), |(w, f), c| (w.max(c.wear), f.max(c.footmark)))
     }
 }
 
@@ -206,5 +324,26 @@ mod tests {
         assert!(turner.friction > flat.friction);
         assert!(green.seam_response > flat.seam_response);
         assert!(flat.restitution > turner.restitution);
+    }
+
+    #[test]
+    fn painted_patch_changes_only_its_local_ball_response() {
+        let mut profile = PitchProfile::flat_batting();
+        profile.patches.push(PitchPatch {
+            x_m: 0.0,
+            y_m: 0.0,
+            radius_m: 1.2,
+            hardness: 0.35,
+            grass: 0.0,
+            moisture: 0.0,
+            abrasiveness: 1.0,
+            unevenness: 0.9,
+        });
+        let surface = PitchSurface::new(profile, 4);
+        let painted = surface.props_at(Vec2::new(10.06, 0.0), End::A);
+        let untouched = surface.props_at(Vec2::new(10.06, 1.4), End::A);
+        assert!(painted.friction > untouched.friction);
+        assert!(painted.tilt_sd > untouched.tilt_sd);
+        assert!(painted.restitution < untouched.restitution);
     }
 }

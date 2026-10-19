@@ -82,6 +82,7 @@ export type * from "./PerceptionSummary.js";
 export type * from "./Perspective.js";
 export type * from "./Phase.js";
 export type * from "./Physical.js";
+export type * from "./PitchPatch.js";
 export type * from "./PitchPreset.js";
 export type * from "./PitchProfile.js";
 export type * from "./Placement.js";
