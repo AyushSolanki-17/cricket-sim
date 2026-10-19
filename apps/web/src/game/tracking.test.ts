@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BallTrack } from "@cricket-sim/engine";
-import { behindBowlerProjector, describeDelivery, nearest, offSign, pitchProjector, sideProjector, splitAtStop, stumpsProjector, zones } from "./tracking";
+import type { BallTrack, DeliveryEvent } from "@cricket-sim/engine";
+import { ballsOfOver, behindBowlerProjector, keeperProjector, comparePlan, describeDelivery, nearest, offSign, pitchProjector, sideProjector, spellBalls, splitAtStop, stumpsProjector, trackForHand, zones } from "./tracking";
 
 function track(overrides: Partial<BallTrack> = {}): BallTrack {
   const release = { t: 0, x: 18.5, off: -0.3, z: 2.1 };
@@ -105,5 +105,69 @@ describe("stretched stumps view", () => {
     const [trueOff] = stumpsProjector("Right", 600, 200, -0.45, 1, 1.2)(1, 0);
     const [trueLeg] = stumpsProjector("Right", 600, 200, -0.45, 1, 1.2)(-0.45, 0);
     expect(Math.abs(trueOff - trueLeg)).toBeLessThan(600);
+  });
+});
+
+describe("over and spell selection", () => {
+  const ball = (innings: number, over: number, bowler: number, seq: number) => ({ record: { innings, over, bowler, seq } }) as unknown as DeliveryEvent;
+  const deliveries = [ball(0, 0, 7, 1), ball(0, 0, 7, 2), ball(0, 1, 8, 3), ball(0, 2, 7, 4), ball(0, 2, 7, 5), ball(0, 2, 7, 6), ball(0, 3, 8, 7), ball(0, 6, 7, 8), ball(1, 6, 7, 9)];
+
+  it("numbers the balls of one over from one", () => {
+    expect(ballsOfOver(deliveries, 0, 2).map((b) => [b.delivery.record.seq, b.number])).toEqual([[4, 1], [5, 2], [6, 3]]);
+  });
+
+  it("takes a bowler's latest unbroken spell in the innings", () => {
+    expect(spellBalls(deliveries, 0, 7).map((b) => b.delivery.record.seq)).toEqual([8]);
+    expect(spellBalls(deliveries.slice(0, 7), 0, 7).map((b) => b.delivery.record.seq)).toEqual([1, 2, 4, 5, 6]);
+    expect(spellBalls(deliveries, 0, 9)).toEqual([]);
+  });
+});
+
+describe("comparePlan", () => {
+  it("states how the plan differs from a ball already bowled", () => {
+    const bowled = track({ pitched: { t: 0.4, x: 5.4, off: 0.2, z: 0.036 }, stumps: { off: 0.1, z: 0.5, verdict: "hitting", projected: false } });
+    const plan = track({ pitched: { t: 0.4, x: 6, off: 0.2, z: 0.036 }, stumps: { off: 0.16, z: 0.5, verdict: "missing", projected: false } });
+    expect(comparePlan(plan, bowled, "ball 3")).toBe("This plan against ball 3: pitches 0.6 m shorter, passes the stumps 6 cm wider of off.");
+    expect(comparePlan(bowled, bowled, "ball 3")).toBe("This plan follows ball 3's line and length.");
+  });
+});
+
+describe("trackForHand", () => {
+  it("puts a ball to a left-hander on the same physical pitch as one to a right-hander", () => {
+    const toLeft = track({ stopped: { by: "pad", at: { t: 0.5, x: 1.7, off: 0.2, z: 0.4 }, line: "outside_off" } });
+    const seen = trackForHand(toLeft, "Left", "Right");
+    expect(seen.pitched?.off).toBe(-0.2);
+    expect(seen.path.every((p, i) => p.off === -toLeft.path[i]!.off)).toBe(true);
+    expect(seen.pitched_line).toBe("outside_leg");
+    expect(seen.stopped?.line).toBe("outside_leg");
+    expect(seen.swing).toBe(-0.04);
+    expect(trackForHand(toLeft, "Left", "Left")).toBe(toLeft);
+    // Projected through the right-hander's frame, the mirrored ball lands where the original did through the left-hander's.
+    expect(pitchProjector("Right", 170, 340)(6, seen.pitched!.off)).toEqual(pitchProjector("Left", 170, 340)(6, toLeft.pitched!.off));
+  });
+});
+
+describe("keeperProjector", () => {
+  const keeper = keeperProjector("Right", 340, 260);
+
+  it("shows a higher release point higher on screen, and far things smaller", () => {
+    const tall = keeper(18.9, 0.2, 2.35)!;
+    const short = keeper(18.9, 0.2, 1.95)!;
+    expect(tall[1]).toBeLessThan(short[1]);
+    const nearWidth = Math.abs(keeper(1, 1, 0)![0] - keeper(1, -1, 0)![0]);
+    const farWidth = Math.abs(keeper(20, 1, 0)![0] - keeper(20, -1, 0)![0]);
+    expect(farWidth).toBeLessThan(nearWidth);
+    expect(keeper(-3, 0, 0)).toBeNull();
+  });
+
+  it("puts the off side on the opposite screen side to the bowler's-end views", () => {
+    const behind = behindBowlerProjector("Right", 340, 260);
+    const [kOff] = keeper(10, 0.5, 0)!;
+    const [kLeg] = keeper(10, -0.5, 0)!;
+    const [bOff] = behind(10, 0.5, 0)!;
+    const [bLeg] = behind(10, -0.5, 0)!;
+    expect(Math.sign(kOff - kLeg)).toBe(-Math.sign(bOff - bLeg));
+    const left = keeperProjector("Left", 340, 260);
+    expect(Math.sign(left(10, 0.5, 0)![0] - left(10, -0.5, 0)![0])).toBe(-Math.sign(kOff - kLeg));
   });
 });

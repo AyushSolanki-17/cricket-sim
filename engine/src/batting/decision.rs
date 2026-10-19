@@ -8,10 +8,19 @@
 //! off — it never adds runs directly. The choice is a softmax whose
 //! temperature falls with decision-making skill, so poor decision makers pick
 //! the wrong shot more often.
+//!
+//! The feet are already committed ([`super::footwork`]): only shots playable
+//! from them are considered, judged at the plane those feet put the bat. The
+//! batter's repertoire acts as habit — a shot they are uncomfortable with is
+//! picked less often than its expected value alone suggests, and one outside
+//! their game is never picked.
 
+use super::footwork::{allows, FootworkChoice, Premeditation};
 use super::knowledge::ShotKnowledge;
 use super::perception::Perception;
-use super::{outside, spec, BatPlane, Footwork, Shot, SHOTS};
+use super::technique::plane_x;
+use super::{outside, BatPlane, Footwork, Shot, SHOTS};
+use crate::conditions::Liveliness;
 use crate::geometry::{BALL_RADIUS, WICKET_HALF_WIDTH};
 use crate::math::{clamp, exp, logistic};
 use crate::players::{n, Player};
@@ -34,12 +43,15 @@ pub struct FielderSpot {
 
 pub struct DecisionInput<'a> {
     pub perception: &'a Perception,
+    pub footwork: &'a FootworkChoice,
     pub batter: &'a Player,
     pub intent: BattingIntent,
     pub field: &'a [FielderSpot],
     /// Distance from the striker to the rope at a batter-frame angle.
     pub rope: &'a dyn Fn(f64) -> f64,
     pub knowledge: &'a ShotKnowledge,
+    /// How lively the batter reads the conditions for this type of bowling.
+    pub conditions: Liveliness,
     /// Pick shots uniformly at random (used to generate shot knowledge).
     pub explore: bool,
 }
@@ -57,6 +69,20 @@ pub struct BatDecision {
     pub utility: f64,
     /// Perceived chance the ball would hit the stumps if left alone.
     pub threat: f64,
+    /// Decided before the ball was bowled.
+    #[serde(default)]
+    pub premeditated: Option<Premeditation>,
+    /// Neither forward nor back: stuck on the crease.
+    #[serde(default)]
+    pub caught_on_crease: bool,
+    /// Back to a full ball or forward to a short one (judged on the true length).
+    #[serde(default)]
+    pub wrong_foot: bool,
+}
+
+/// The batter's own attacking intent blended with their natural aggression.
+pub fn effective_aggression(intent: f64, batter: &Player) -> f64 {
+    clamp(0.75 * intent + 0.25 * n(batter.mental.aggression), 0.0, 1.0)
 }
 
 /// Bat speed multiplier from the power rating.
@@ -95,12 +121,18 @@ fn best_ground_gap(arc: (f64, f64), field: &[FielderSpot]) -> (f64, f64) {
 }
 
 /// Best direction for a lofted shot: short rope, nobody deep. Returns (dir, rope, deep fielder nearby).
-fn best_loft(arc: (f64, f64), field: &[FielderSpot], rope: &dyn Fn(f64) -> f64) -> (f64, f64, bool) {
+fn best_loft(
+    arc: (f64, f64),
+    field: &[FielderSpot],
+    rope: &dyn Fn(f64) -> f64,
+) -> (f64, f64, bool) {
     let mut best = (0.5 * (arc.0 + arc.1), f64::INFINITY, false, f64::INFINITY);
     let mut th = arc.0;
     while th <= arc.1 + 1e-9 {
         let r = rope(th);
-        let deep = field.iter().any(|f| f.dist > 45.0 && angle_diff(th, f.angle) < 12.0);
+        let deep = field
+            .iter()
+            .any(|f| f.dist > 45.0 && angle_diff(th, f.angle) < 12.0);
         let score = r + if deep { 25.0 } else { 0.0 };
         if score < best.3 {
             best = (th, r, deep, score);
@@ -113,7 +145,10 @@ fn best_loft(arc: (f64, f64), field: &[FielderSpot], rope: &dyn Fn(f64) -> f64) 
 pub fn decide(inp: &DecisionInput, rng: &mut Rng) -> BatDecision {
     let p = inp.perception;
     let b = &inp.batter.batting;
-    let aggr = clamp(0.75 * inp.intent.aggression + 0.25 * n(inp.batter.mental.aggression), 0.0, 1.0);
+    let aggr = effective_aggression(inp.intent.aggression, inp.batter);
+    let tech = &inp.batter.technique;
+    let fw = inp.footwork;
+    let temp = 0.35 + 1.2 * (1.0 - n(inp.batter.mental.decisions));
     let wicket_cost = 4.0 + 22.0 * (1.0 - aggr);
     let len = p.length_eff();
     let pace_ms = p.pace_kmh / 3.6;
@@ -121,52 +156,86 @@ pub fn decide(inp: &DecisionInput, rng: &mut Rng) -> BatDecision {
     // Would the perceived ball hit the stumps? Judgement of the off-stump line sharpens with the leave skill.
     let stump_edge = WICKET_HALF_WIDTH + BALL_RADIUS;
     let judgement = 0.012 + 0.03 * (1.0 - n(b.leave));
-    let threat = logistic((stump_edge - p.line_at_stumps.abs()) / judgement) * logistic((0.78 - p.height_at_stumps) / 0.05);
+    // Vertical threat follows the batter's stature: 0.78 m is the reference
+    // contact height for a 1.72 m batter, not a fixed height for every player.
+    let contact_height = 0.78 * (inp.batter.physical.height_m / 1.72);
+    let threat = logistic((stump_edge - p.line_at_stumps.abs()) / judgement)
+        * logistic((contact_height - p.height_at_stumps) / 0.05);
 
     let learned = !inp.knowledge.is_empty();
     let mut options: Vec<(Shot, f64, f64, f64)> = Vec::new(); // (shot, utility, direction, fit)
+    let x_c = plane_x(fw.footwork, p.vs_spin, tech);
     for s in SHOTS {
-        if s.spin_only && !p.vs_spin {
+        let comfort = tech.comfort(s.shot);
+        if s.spin_only && !p.vs_spin || !allows(fw, s.shot) || comfort <= 0.0 {
             continue;
         }
         if inp.explore {
-            let dir = if s.lofted { best_loft(s.arc, inp.field, inp.rope).0 } else if s.attacking { best_ground_gap(s.arc, inp.field).0 } else { 0.0 };
+            let dir = if s.lofted {
+                best_loft(s.arc, inp.field, inp.rope).0
+            } else if s.attacking {
+                best_ground_gap(s.arc, inp.field).0
+            } else {
+                0.0
+            };
             options.push((s.shot, 0.0, dir, 1.0));
             continue;
         }
         if s.shot == Shot::Leave {
             let u = if learned {
-                let e = inp.knowledge.estimate(p.vs_spin, len, p.line_at_stumps, Shot::Leave);
+                let e = inp.knowledge.estimate(
+                    p.vs_spin,
+                    inp.conditions,
+                    len,
+                    p.line_at_stumps,
+                    Shot::Leave,
+                );
                 let judge = 1.0 + 0.8 * (0.65 - n(b.leave));
                 e.runs * (0.35 + 1.3 * aggr) - e.out * judge * wicket_cost
             } else {
                 0.9 * logistic((p.line_at_stumps - 0.9) / 0.04) - 0.85 * threat * wicket_cost
             };
+            // Hard hands go looking for the ball outside off.
+            let u = u - 0.4 * tech.hard_hands * aggr;
             options.push((Shot::Leave, u, 0.0, 1.0));
             continue;
         }
-        let x_c = s.footwork.contact_x(p.vs_spin);
-        let Some((line_c, h_c, _)) = p.believed_at(x_c) else { continue };
-        let mut fit = exp(-(outside(len, s.len) / 1.2).powi(2)) * exp(-(outside(line_c, s.line) / 0.12).powi(2)) * exp(-(outside(h_c, s.height) / 0.15).powi(2));
+        let Some((line_c, h_c, _)) = p.believed_at(x_c) else {
+            continue;
+        };
+        let stature = inp.batter.physical.height_m / 1.72;
+        let shot_height = (s.height.0 * stature, s.height.1 * stature);
+        let mut fit = exp(-(outside(len, s.len) / 1.2).powi(2))
+            * exp(-(outside(line_c, s.line) / 0.12).powi(2))
+            * exp(-(outside(h_c, shot_height) / 0.15).powi(2));
         if matches!(s.shot, Shot::Sweep | Shot::SlogSweep | Shot::ReverseSweep) && !p.vs_spin {
             fit *= clamp(1.0 - (p.pace_kmh - 115.0) / 30.0, 0.15, 1.0);
         }
-        let foot = match s.footwork {
+        let foot = match fw.footwork {
             Footwork::Front => b.front_foot,
             Footwork::Back => b.back_foot,
             Footwork::Advance => 0.5 * (b.front_foot + b.vs_spin),
             Footwork::Stay => 0.5 * (b.front_foot + b.back_foot),
         };
-        let p_good = fit * (0.45 + 0.55 * n((s.skill)(b))) * (0.8 + 0.2 * n(foot));
+        let p_good =
+            fit * (0.45 + 0.55 * n((s.skill)(b))) * (0.8 + 0.2 * n(foot)) * (0.7 + 0.5 * comfort);
         let miss_threat = threat * (1.0 - p_good);
 
         let (ev, risk, dir) = if !s.attacking {
             match s.shot {
                 Shot::Glance => {
                     let (dir, gap) = best_ground_gap(s.arc, inp.field);
-                    (p_good * (0.4 + 1.6 * gap), (1.0 - p_good) * 0.08 + miss_threat * 0.45, dir)
+                    (
+                        p_good * (0.4 + 1.6 * gap),
+                        (1.0 - p_good) * 0.08 + miss_threat * 0.45,
+                        dir,
+                    )
                 }
-                _ => (0.25 * p_good, (1.0 - p_good) * 0.08 + miss_threat * 0.35, 0.0),
+                _ => (
+                    0.25 * p_good,
+                    (1.0 - p_good) * 0.08 + miss_threat * 0.35,
+                    0.0,
+                ),
             }
         } else if s.lofted {
             let (dir, rope, deep) = best_loft(s.arc, inp.field, inp.rope);
@@ -175,19 +244,26 @@ pub fn decide(inp: &DecisionInput, rng: &mut Rng) -> BatDecision {
             let p_clear = logistic((carry - rope) / 6.0);
             let catch_risk = if deep { 0.35 } else { 0.08 };
             let ev = p_good * (6.0 * p_clear + 1.5 * (1.0 - p_clear));
-            let risk = (1.0 - p_good) * 0.30 + p_good * (1.0 - p_clear) * catch_risk + miss_threat * 0.4;
+            let risk =
+                (1.0 - p_good) * 0.30 + p_good * (1.0 - p_clear) * catch_risk + miss_threat * 0.4;
             (ev, risk, dir)
         } else {
             let (dir, gap) = best_ground_gap(s.arc, inp.field);
             let speed = s.bat_speed * power_factor(b.power) / 25.0;
             let ev = p_good * (0.6 + 3.0 * gap * speed);
-            let edge_risk = if s.plane == BatPlane::Horizontal { 0.16 } else { 0.10 };
+            let edge_risk = if s.plane == BatPlane::Horizontal {
+                0.16
+            } else {
+                0.10
+            };
             (ev, (1.0 - p_good) * edge_risk + miss_threat * 0.4, dir)
         };
         let (ev, risk) = if learned {
-            let e = inp.knowledge.estimate(p.vs_spin, len, p.line_at_stumps, s.shot);
+            let e =
+                inp.knowledge
+                    .estimate(p.vs_spin, inp.conditions, len, p.line_at_stumps, s.shot);
             // Relative to the average batter the knowledge was learned from.
-            let rel = n((s.skill)(b)) - 0.65;
+            let rel = n((s.skill)(b)) - 0.65 + 0.3 * (comfort - 0.5);
             let mut runs = e.runs * (1.0 + 0.8 * rel);
             let mut out = e.out * (1.0 - 1.2 * rel).max(0.3);
             if s.lofted {
@@ -204,13 +280,38 @@ pub fn decide(inp: &DecisionInput, rng: &mut Rng) -> BatDecision {
         } else {
             (ev, risk)
         };
-        let utility = ev * (0.35 + 1.3 * aggr) - risk * wicket_cost;
+        // Habit: comfortable shots come out more readily than their value alone suggests.
+        let habit = temp * (comfort / 0.5).ln();
+        // A premeditated batter bails out of the plan only reluctantly.
+        let bail = if fw.premeditated.is_some() && !s.attacking {
+            -1.0
+        } else {
+            0.0
+        };
+        let utility = ev * (0.35 + 1.3 * aggr) - risk * wicket_cost + habit + bail;
         options.push((s.shot, utility, dir, fit));
     }
 
-    let temp = 0.35 + 1.2 * (1.0 - n(inp.batter.mental.decisions));
-    let max_u = options.iter().map(|o| o.1).fold(f64::NEG_INFINITY, f64::max);
+    if options.is_empty() {
+        // Nothing playable from these feet at this ball: let it go.
+        options.push((Shot::Leave, 0.0, 0.0, 1.0));
+    }
+    let max_u = options
+        .iter()
+        .map(|o| o.1)
+        .fold(f64::NEG_INFINITY, f64::max);
     let weights: Vec<f64> = options.iter().map(|o| exp((o.1 - max_u) / temp)).collect();
     let (shot, utility, direction, fit) = options[rng.weighted(&weights)];
-    BatDecision { shot, footwork: spec(shot).footwork, direction, effort: 0.85 + 0.15 * aggr, fit, utility, threat }
+    BatDecision {
+        shot,
+        footwork: fw.footwork,
+        direction,
+        effort: 0.85 + 0.15 * aggr,
+        fit,
+        utility,
+        threat,
+        premeditated: fw.premeditated,
+        caught_on_crease: fw.caught_on_crease,
+        wrong_foot: false,
+    }
 }

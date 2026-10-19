@@ -15,7 +15,9 @@
 
 use crate::ballistics::{DeliveryPath, PathSample};
 use crate::delivery::LengthBand;
-use crate::geometry::{y_to_off, Handedness, BAIL_TOP, BALL_RADIUS, STUMP_HEIGHT, WICKET_HALF_WIDTH};
+use crate::geometry::{
+    y_to_off, Handedness, BAIL_TOP, BALL_RADIUS, STUMP_HEIGHT, WICKET_HALF_WIDTH,
+};
 use crate::math::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -175,7 +177,12 @@ pub(crate) fn stump_line(off: f64) -> StumpLine {
 }
 
 /// Swing/drift before pitching (if it pitched) and seam/turn after, off positive.
-pub(crate) fn movement(path: &DeliveryPath, release_pos: Vec3, release_vel: Vec3, hand: Handedness) -> (Option<f64>, f64) {
+pub(crate) fn movement(
+    path: &DeliveryPath,
+    release_pos: Vec3,
+    release_vel: Vec3,
+    hand: Handedness,
+) -> (Option<f64>, f64) {
     let bounce = path.first_bounce().filter(|b| b.pos.x > -0.5);
     let start_dir = release_vel.xy();
     let air = bounce.map(|b| {
@@ -194,8 +201,19 @@ pub(crate) fn movement(path: &DeliveryPath, release_pos: Vec3, release_vel: Vec3
 
 /// Track a delivery path up to the stumps. `stopped` is where bat or body
 /// interrupted it.
-pub(crate) fn track(path: &DeliveryPath, release_pos: Vec3, release_vel: Vec3, hand: Handedness, stopped: Option<(PathSample, Interceptor)>) -> BallTrack {
-    let point = |t: f64, p: Vec3| TrackPoint { t, x: p.x, off: y_to_off(p.y, hand), z: p.z };
+pub(crate) fn track(
+    path: &DeliveryPath,
+    release_pos: Vec3,
+    release_vel: Vec3,
+    hand: Handedness,
+    stopped: Option<(PathSample, Interceptor)>,
+) -> BallTrack {
+    let point = |t: f64, p: Vec3| TrackPoint {
+        t,
+        x: p.x,
+        off: y_to_off(p.y, hand),
+        z: p.z,
+    };
     let crossing = path.at_x(0.0);
     let end_t = crossing.map(|s| s.t).unwrap_or_else(|| path.last().t);
 
@@ -207,7 +225,12 @@ pub(crate) fn track(path: &DeliveryPath, release_pos: Vec3, release_vel: Vec3, h
             next = s.t + STEP;
         }
     }
-    pts.extend(path.bounces.iter().filter(|b| b.t < end_t).map(|b| point(b.t, b.pos)));
+    pts.extend(
+        path.bounces
+            .iter()
+            .filter(|b| b.t < end_t)
+            .map(|b| point(b.t, b.pos)),
+    );
     pts.extend(crossing.map(|s| point(s.t, s.pos)));
     pts.sort_by(|a, b| a.t.total_cmp(&b.t));
     pts.dedup_by(|a, b| (a.t - b.t).abs() < 1e-6);
@@ -215,7 +238,11 @@ pub(crate) fn track(path: &DeliveryPath, release_pos: Vec3, release_vel: Vec3, h
     let bounce = path.first_bounce().filter(|b| b.pos.x > -0.5);
     let pitched = bounce.filter(|b| b.pos.x > 0.0).map(|b| point(b.t, b.pos));
     let (swing, deviation) = movement(path, release_pos, release_vel, hand);
-    let stopped = stopped.map(|(s, by)| Interception { by, at: point(s.t, s.pos), line: stump_line(y_to_off(s.pos.y, hand)) });
+    let stopped = stopped.map(|(s, by)| Interception {
+        by,
+        at: point(s.t, s.pos),
+        line: stump_line(y_to_off(s.pos.y, hand)),
+    });
     BallTrack {
         release: point(path.samples[0].t, release_pos),
         speed_kmh: release_vel.len() * 3.6,

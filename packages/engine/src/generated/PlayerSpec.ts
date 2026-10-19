@@ -2,5 +2,10 @@
 import type { BatArchetype } from "./BatArchetype.js";
 import type { BowlSpec } from "./BowlSpec.js";
 import type { Handedness } from "./Handedness.js";
+import type { TechniqueSpec } from "./TechniqueSpec.js";
 
-export type PlayerSpec = { name: string, bats: Handedness, overseas: boolean, keeper: boolean, batting: BatArchetype, batting_tier: number, bowling: BowlSpec | null, fielding_tier: number, };
+export type PlayerSpec = { name: string, bats: Handedness, overseas: boolean, keeper: boolean, batting: BatArchetype, batting_tier: number, bowling: BowlSpec | null, fielding_tier: number, technique: TechniqueSpec | null,
+/**
+ * Standing height; generated from the role when absent.
+ */
+height_m: number | null, };

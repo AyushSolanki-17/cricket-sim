@@ -10,19 +10,22 @@ export type FieldPeople = {
   nonStriker?: Player;
   bowler?: Player;
   keeper?: Player;
+  fielders: Player[];
 };
 
 export function fieldPeople(view: MatchView): FieldPeople {
   const live = view.live;
-  if (!live) return {};
+  if (!live) return { fielders: [] };
   const batting = view.teams[live.batting]?.players ?? [];
   const bowling = view.teams[live.bowling]?.players ?? [];
   const find = (players: Player[], id: number | null) => players.find((player) => player.id === id);
+  const keeper = bowling.find((player) => player.role === "WicketKeeper");
   return {
     striker: find(batting, live.striker),
     nonStriker: find(batting, live.non_striker),
     bowler: find(bowling, live.bowler),
-    keeper: bowling.find((player) => player.role === "WicketKeeper"),
+    keeper,
+    fielders: bowling.filter((player) => player.id !== keeper?.id && player.id !== live.bowler),
   };
 }
 
@@ -91,9 +94,11 @@ function withinBoundary(point: Vec2, polygon: readonly Vec2[], inset: number): V
 /**
  * The field for the next ball, drawn over the ground. The nine placed
  * fielders are where the engine resolves them; the keeper, bowler and batters
- * appear at nominal spots. Position names are not drawn, since positions
- * move; they are in each marker's tooltip and accessible label. Editable
- * fielders can be dragged or moved with the arrow keys.
+ * appear at nominal spots. Unassigned slots use engine roster order so each
+ * marker can show the fielder's initials. Position names stay in tooltips and
+ * accessible labels; no assigned position name is shown on the marker because
+ * the captain can move that player anywhere on the ground. Editable fielders
+ * can be dragged or moved with the arrow keys.
  */
 export function FieldOverlay({
   camera,
@@ -132,6 +137,17 @@ export function FieldOverlay({
   ];
 
   const points = positions.map((position, index) => (dragging?.index === index ? dragging.at : camera.point(position.ground)));
+  const assignedIds = new Set(positions.flatMap((position) => position.player === null ? [] : [position.player]));
+  const pool = people.fielders.filter((player) => player.id !== people.keeper?.id && player.id !== people.bowler?.id && !assignedIds.has(player.id));
+  let poolIndex = 0;
+  const fieldPlayers = positions.map((position) => {
+    const assigned = position.player === null ? undefined : players.get(position.player);
+    return assigned ?? pool[poolIndex++];
+  });
+  const umpireSpots = [
+    { key: "bowler-umpire", title: "Bowler's-end umpire", at: { x: bowlers.x + towardsBowler * 1.6, y: 0 } },
+    { key: "square-leg-umpire", title: "Square-leg umpire", at: { x: striker.x + towardsBowler * 0.5, y: people.striker?.bats === "Left" ? -13.7 : 13.7 } },
+  ];
 
   function boundedPixel(pixel: Vec2): Vec2 {
     const ground = withinBoundary(camera.ground(pixel), venue.boundary, 10 / camera.scale);
@@ -177,10 +193,21 @@ export function FieldOverlay({
           </g>
         );
       })}
+      {umpireSpots.map((spot) => {
+        const p = camera.point(spot.at);
+        return <g key={spot.key} className="field-marker umpire" role="img" aria-label={spot.title}>
+          <title>{spot.title}</title>
+          <circle cx={p.x} cy={p.y} r={7} />
+          <text x={p.x} y={p.y + 0.5}>U</text>
+        </g>;
+      })}
       {positions.map((position, index) => {
         const p = points[index]!;
-        const who = position.player === null ? undefined : players.get(position.player);
-        const name = `${position.name}${who ? `, ${who.name}` : ""}`;
+        const who = fieldPlayers[index];
+        const name = who?.name ?? "Fielder";
+        const labelWidth = Math.min(150, Math.max(48, name.length * 4.8 + 10));
+        const labelX = p.x + labelWidth + 22 > camera.width ? p.x - labelWidth - 11 : p.x + 11;
+        const labelY = Math.max(9, p.y - 17);
         return (
           <g
             key={`${position.name}-${index}`}
@@ -189,7 +216,7 @@ export function FieldOverlay({
               ? {
                   role: "button",
                   tabIndex: 0,
-                  "aria-label": `Move ${name}`,
+                  "aria-label": `Move fielder ${name}`,
                   onPointerDown: (event: React.PointerEvent<SVGGElement>) => {
                     event.preventDefault();
                     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
@@ -208,6 +235,10 @@ export function FieldOverlay({
             <title>{name}</title>
             <circle cx={p.x} cy={p.y} r={8} />
             {who && <text x={p.x} y={p.y + 0.5}>{initials(who.name)}</text>}
+            {who && <g className="fielder-name-tooltip" aria-hidden="true">
+              <rect x={labelX} y={labelY - 8} width={labelWidth} height={17} rx={4} />
+              <text x={labelX + 5} y={labelY + 0.5}>{name}</text>
+            </g>}
           </g>
         );
       })}

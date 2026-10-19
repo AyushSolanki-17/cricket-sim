@@ -7,6 +7,8 @@
 //! scoreboard, never the pitch's hidden local state or future random draws.
 
 use crate::batting::decision::BattingIntent;
+use crate::batting::footwork::Premeditation;
+use crate::conditions::ConditionsRead;
 use crate::content::Team;
 use crate::delivery::{line, DeliveryFamily, DeliveryIntent, LengthBand, SideOfWicket};
 use crate::fielding::{nearest_position, FieldSetting};
@@ -65,12 +67,16 @@ impl Situation {
     }
 
     pub fn required_rate(&self) -> Option<f64> {
-        self.runs_needed.map(|r| r as f64 * 6.0 / self.balls_left.max(1) as f64)
+        self.runs_needed
+            .map(|r| r as f64 * 6.0 / self.balls_left.max(1) as f64)
     }
 
     /// 0..1 pressure on the batting side.
     pub fn pressure(&self) -> f64 {
-        let chase = self.required_rate().map(|r| clamp((r - 8.0) / 8.0, 0.0, 1.0)).unwrap_or(0.0);
+        let chase = self
+            .required_rate()
+            .map(|r| clamp((r - 8.0) / 8.0, 0.0, 1.0))
+            .unwrap_or(0.0);
         let wickets = clamp((self.wickets as f64 - 3.0) / 6.0, 0.0, 1.0);
         let late = if self.balls_left < 18 { 0.3 } else { 0.0 };
         clamp(0.15 + 0.5 * chase + 0.3 * wickets + late, 0.0, 1.0)
@@ -99,7 +105,16 @@ fn general_skill(p: &BowlingProfile) -> f64 {
 fn feasible(quotas: &[(PlayerId, u32)], overs_left: u32, last: Option<PlayerId>) -> bool {
     let cap_other = overs_left.div_ceil(2);
     let cap_last = overs_left / 2;
-    let total: u32 = quotas.iter().map(|&(id, q)| q.min(if Some(id) == last { cap_last } else { cap_other })).sum();
+    let total: u32 = quotas
+        .iter()
+        .map(|&(id, q)| {
+            q.min(if Some(id) == last {
+                cap_last
+            } else {
+                cap_other
+            })
+        })
+        .sum();
     total >= overs_left
 }
 
@@ -107,12 +122,25 @@ fn feasible(quotas: &[(PlayerId, u32)], overs_left: u32, last: Option<PlayerId>)
 /// bowler, and the remaining overs still coverable afterwards.
 pub fn eligible_bowlers(rules: &Ruleset, inn: &Innings, team: &Team) -> Vec<PlayerId> {
     let overs_left = rules.overs - inn.over_index();
-    let quotas: Vec<(PlayerId, u32)> = team.bowlers().map(|p| (p.id, rules.max_overs_per_bowler.saturating_sub(inn.overs_bowled_by(p.id)))).collect();
+    let quotas: Vec<(PlayerId, u32)> = team
+        .bowlers()
+        .map(|p| {
+            (
+                p.id,
+                rules
+                    .max_overs_per_bowler
+                    .saturating_sub(inn.overs_bowled_by(p.id)),
+            )
+        })
+        .collect();
     quotas
         .iter()
         .filter(|&&(id, q)| q > 0 && inn.last_over_bowler != Some(id))
         .filter(|&&(id, _)| {
-            let after: Vec<(PlayerId, u32)> = quotas.iter().map(|&(i, qq)| (i, if i == id { qq - 1 } else { qq })).collect();
+            let after: Vec<(PlayerId, u32)> = quotas
+                .iter()
+                .map(|&(i, qq)| (i, if i == id { qq - 1 } else { qq }))
+                .collect();
             feasible(&after, overs_left - 1, Some(id))
         })
         .map(|&(id, _)| id)
@@ -120,10 +148,19 @@ pub fn eligible_bowlers(rules: &Ruleset, inn: &Innings, team: &Team) -> Vec<Play
 }
 
 /// Pick the next bowler: best phase fit and matchup among eligible bowlers.
-pub fn choose_bowler(rules: &Ruleset, inn: &Innings, team: &Team, striker: &Player, rng: &mut Rng) -> PlayerId {
+pub fn choose_bowler(
+    rules: &Ruleset,
+    inn: &Innings,
+    team: &Team,
+    striker: &Player,
+    rng: &mut Rng,
+) -> PlayerId {
     let over = inn.over_index();
     let phase = Phase::of(rules, over);
-    let best_death = team.bowlers().map(|p| death_skill(p.bowling.as_ref().unwrap())).fold(f64::MIN, f64::max);
+    let best_death = team
+        .bowlers()
+        .map(|p| death_skill(p.bowling.as_ref().unwrap()))
+        .fold(f64::MIN, f64::max);
     let eligible = eligible_bowlers(rules, inn, team);
 
     let mut best = (f64::MIN, eligible[0]);
@@ -146,17 +183,27 @@ pub fn choose_bowler(rules: &Ruleset, inn: &Innings, team: &Team, striker: &Play
         // Spinners turning the ball away from the bat are preferred.
         let away = matches!(
             (prof.style, prof.arm, striker.bats),
-            (BowlingStyle::FingerSpin, BowlingArm::Right, Handedness::Left)
-                | (BowlingStyle::FingerSpin, BowlingArm::Left, Handedness::Right)
-                | (BowlingStyle::WristSpin, BowlingArm::Right, Handedness::Right)
-                | (BowlingStyle::WristSpin, BowlingArm::Left, Handedness::Left)
+            (
+                BowlingStyle::FingerSpin,
+                BowlingArm::Right,
+                Handedness::Left
+            ) | (
+                BowlingStyle::FingerSpin,
+                BowlingArm::Left,
+                Handedness::Right
+            ) | (
+                BowlingStyle::WristSpin,
+                BowlingArm::Right,
+                Handedness::Right
+            ) | (BowlingStyle::WristSpin, BowlingArm::Left, Handedness::Left)
         );
         if spin && away {
             u += 3.0;
         }
         // Bowlers are rested after long spells.
         if let Some(c) = inn.bowler_card(p.id) {
-            u += 0.3 * (c.wickets as f64) - 0.4 * (c.runs as f64 / (c.legal_balls.max(1) as f64 / 6.0) - 8.0).max(0.0);
+            u += 0.3 * (c.wickets as f64)
+                - 0.4 * (c.runs as f64 / (c.legal_balls.max(1) as f64 / 6.0) - 8.0).max(0.0);
         }
         u += rng.gauss(0.0, 2.0);
         if u > best.0 {
@@ -181,8 +228,19 @@ fn sector_centre(i: usize) -> f64 {
 /// Captain's adaptation: if the batter keeps scoring in an uncovered sector,
 /// move the fielder from the quietest sector there (on the rope if they are
 /// clearing the infield), as long as the field stays legal.
-fn adapt_field(field: &mut FieldSetting, zones: &ScoringZones, hand: Handedness, rope: &dyn Fn(f64) -> f64, max_out: usize, max_behind_leg: usize) {
-    let (hot, &hot_runs) = zones.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap();
+fn adapt_field(
+    field: &mut FieldSetting,
+    zones: &ScoringZones,
+    hand: Handedness,
+    rope: &dyn Fn(f64) -> f64,
+    max_out: usize,
+    max_behind_leg: usize,
+) {
+    let (hot, &hot_runs) = zones
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .unwrap();
     if hot_runs < 8.0 {
         return;
     }
@@ -203,7 +261,13 @@ fn adapt_field(field: &mut FieldSetting, zones: &ScoringZones, hand: Handedness,
     for deep in [deep_needed, false] {
         let mut trial = field.clone();
         trial.fielders[i] = nearest_position(centre, deep);
-        if trial.fielders.iter().filter(|p| p.name == trial.fielders[i].name).count() > 1 {
+        if trial
+            .fielders
+            .iter()
+            .filter(|p| p.name == trial.fielders[i].name)
+            .count()
+            > 1
+        {
             continue;
         }
         if trial.check(hand, rope, max_out, max_behind_leg).is_ok() {
@@ -215,19 +279,120 @@ fn adapt_field(field: &mut FieldSetting, zones: &ScoringZones, hand: Handedness,
 }
 
 const PRESETS: &[(&str, bool, [&str; 9])] = &[
-    ("new-ball attack", false, ["slip", "second slip", "gully", "point", "cover", "mid-off", "mid-on", "square leg", "fine leg"]),
-    ("powerplay pace", false, ["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "third man", "fine leg"]),
-    ("powerplay spin", true, ["slip", "point", "cover", "mid-off", "mid-on", "midwicket", "square leg", "long-on", "deep square"]),
-    ("middle overs pace", false, ["point", "cover", "mid-off", "mid-on", "midwicket", "third man", "fine leg", "deep point", "long-on"]),
-    ("middle overs spin", true, ["point", "cover", "mid-on", "midwicket", "short fine leg", "deep cover", "long-on", "deep midwicket", "deep square"]),
-    ("death pace", false, ["short third", "point", "cover", "square leg", "deep point", "long-off", "long-on", "deep midwicket", "fine leg"]),
-    ("death spin", true, ["point", "cover", "midwicket", "short fine leg", "deep cover", "long-off", "long-on", "deep midwicket", "deep square"]),
+    (
+        "new-ball attack",
+        false,
+        [
+            "slip",
+            "second slip",
+            "gully",
+            "point",
+            "cover",
+            "mid-off",
+            "mid-on",
+            "square leg",
+            "fine leg",
+        ],
+    ),
+    (
+        "powerplay pace",
+        false,
+        [
+            "slip",
+            "point",
+            "cover",
+            "mid-off",
+            "mid-on",
+            "midwicket",
+            "square leg",
+            "third man",
+            "fine leg",
+        ],
+    ),
+    (
+        "powerplay spin",
+        true,
+        [
+            "slip",
+            "point",
+            "cover",
+            "mid-off",
+            "mid-on",
+            "midwicket",
+            "square leg",
+            "long-on",
+            "deep square",
+        ],
+    ),
+    (
+        "middle overs pace",
+        false,
+        [
+            "point",
+            "cover",
+            "mid-off",
+            "mid-on",
+            "midwicket",
+            "third man",
+            "fine leg",
+            "deep point",
+            "long-on",
+        ],
+    ),
+    (
+        "middle overs spin",
+        true,
+        [
+            "point",
+            "cover",
+            "mid-on",
+            "midwicket",
+            "short fine leg",
+            "deep cover",
+            "long-on",
+            "deep midwicket",
+            "deep square",
+        ],
+    ),
+    (
+        "death pace",
+        false,
+        [
+            "short third",
+            "point",
+            "cover",
+            "square leg",
+            "deep point",
+            "long-off",
+            "long-on",
+            "deep midwicket",
+            "fine leg",
+        ],
+    ),
+    (
+        "death spin",
+        true,
+        [
+            "point",
+            "cover",
+            "midwicket",
+            "short fine leg",
+            "deep cover",
+            "long-off",
+            "long-on",
+            "deep midwicket",
+            "deep square",
+        ],
+    ),
 ];
 
 /// The named field presets. Whether each is legal depends on the phase and
 /// the batter; check with [`FieldSetting::check`].
 pub fn field_presets() -> Vec<FieldSetting> {
-    PRESETS.iter().map(|(name, keeper_up, names)| FieldSetting::from_names(name, *keeper_up, names)).collect()
+    PRESETS
+        .iter()
+        .map(|(name, keeper_up, names)| FieldSetting::from_names(name, *keeper_up, names))
+        .collect()
 }
 
 fn preset(name: &str) -> FieldSetting {
@@ -235,7 +400,83 @@ fn preset(name: &str) -> FieldSetting {
     FieldSetting::from_names(n, *up, names)
 }
 
-pub fn choose_field(rules: &Ruleset, sit: &Situation, prof: &BowlingProfile, hand: Handedness, rope: &dyn Fn(f64) -> f64, zones: &ScoringZones) -> FieldSetting {
+/// Where a batter hits the ball in the air, from the shots in their game:
+/// (batter-frame angle, weight). A captain's scouting report.
+fn aerial_arcs(batter: &Player) -> Vec<(f64, f64)> {
+    use crate::batting::Shot::*;
+    let c = |s| batter.technique.comfort(s);
+    vec![
+        (-40.0, c(Slog)),
+        (-62.0, 0.7 * c(SlogSweep)),
+        (-90.0, 0.8 * c(Pull)),
+        (-125.0, 0.6 * c(Hook)),
+        (0.0, c(LoftedDrive)),
+        (-12.0, 0.5 * c(AdvanceLoft)),
+        (55.0, 0.8 * c(InsideOut)),
+        (135.0, 0.5 * c(UpperCut)),
+        (-170.0, 0.4 * c(Scoop)),
+    ]
+}
+
+/// With only a few fielders allowed out, the captain puts them where this
+/// batter hits in the air rather than where the template has them: a
+/// power-hitter gets a cow corner, an inside-out player a deep cover.
+fn protect_hitting_arcs(
+    field: &mut FieldSetting,
+    batter: &Player,
+    rope: &dyn Fn(f64) -> f64,
+    max_out: usize,
+    max_behind_leg: usize,
+) {
+    let deep: Vec<usize> = field
+        .fielders
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.dist <= 0.0)
+        .map(|(i, _)| i)
+        .collect();
+    let mut arcs = aerial_arcs(batter);
+    let diff = |a: f64, b: f64| ((a - b + 540.0) % 360.0 - 180.0).abs();
+    for i in deep {
+        let Some(&(angle, w)) = arcs.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else {
+            break;
+        };
+        if w < 0.45 {
+            break;
+        }
+        for a in arcs.iter_mut().filter(|a| diff(a.0, angle) < 35.0) {
+            a.1 = 0.0;
+        }
+        let mut trial = field.clone();
+        trial.fielders[i] = nearest_position(angle, true);
+        let duplicate = trial
+            .fielders
+            .iter()
+            .filter(|p| p.name == trial.fielders[i].name)
+            .count()
+            > 1;
+        if !duplicate
+            && trial
+                .check(batter.bats, rope, max_out, max_behind_leg)
+                .is_ok()
+        {
+            if !trial.name.ends_with("(scouted)") {
+                trial.name = format!("{} (scouted)", field.name);
+            }
+            *field = trial;
+        }
+    }
+}
+
+pub fn choose_field(
+    rules: &Ruleset,
+    sit: &Situation,
+    prof: &BowlingProfile,
+    batter: &Player,
+    rope: &dyn Fn(f64) -> f64,
+    zones: &ScoringZones,
+) -> FieldSetting {
+    let hand = batter.bats;
     let spin = prof.style.is_spin();
     let name = match (sit.phase, spin) {
         (Phase::Powerplay, false) if sit.over < 2 => "new-ball attack",
@@ -248,8 +489,20 @@ pub fn choose_field(rules: &Ruleset, sit: &Situation, prof: &BowlingProfile, han
     };
     let max_out = rules.max_outside_circle_at(sit.over);
     let mut f = preset(name);
-    if f.check(hand, rope, max_out, rules.max_behind_square_leg).is_ok() {
-        adapt_field(&mut f, zones, hand, rope, max_out, rules.max_behind_square_leg);
+    if f.check(hand, rope, max_out, rules.max_behind_square_leg)
+        .is_ok()
+    {
+        if sit.phase == Phase::Powerplay {
+            protect_hitting_arcs(&mut f, batter, rope, max_out, rules.max_behind_square_leg);
+        }
+        adapt_field(
+            &mut f,
+            zones,
+            hand,
+            rope,
+            max_out,
+            rules.max_behind_square_leg,
+        );
         return f;
     }
     preset("powerplay pace")
@@ -263,61 +516,376 @@ struct Plan {
     label: &'static str,
 }
 
+/// One of the current bowler's earlier balls this innings, as the current
+/// striker would remember it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RecentBall {
+    pub family: DeliveryFamily,
+    /// Air movement, off positive for the current striker.
+    pub swing: f64,
+    /// Bowled to the current striker, rather than watched from the other end.
+    pub faced: bool,
+}
+
+/// Swing a batter has come to expect from the bowler's recent balls
+/// (most recent first), off positive. Balls watched from the non-striker's end count half.
+pub fn expected_swing(recent: &[RecentBall]) -> f64 {
+    let (mut num, mut den) = (0.0, 0.0);
+    for (i, r) in recent.iter().take(6).enumerate() {
+        let w = 0.7_f64.powi(i as i32);
+        num += w * r.swing * if r.faced { 1.0 } else { 0.5 };
+        den += w;
+    }
+    if den > 0.0 {
+        num / den
+    } else {
+        0.0
+    }
+}
+
+/// How many of the latest balls to this batter swung the same way (≥3 cm), and which way.
+fn run_of_swing(recent: &[RecentBall]) -> (usize, f64) {
+    let mut faced = recent.iter().filter(|r| r.faced);
+    let Some(first) = faced.next().filter(|r| r.swing.abs() > 0.03) else {
+        return (0, 0.0);
+    };
+    let dir = first.swing.signum();
+    (
+        1 + faced
+            .take_while(|r| r.swing.abs() > 0.03 && r.swing.signum() == dir)
+            .count(),
+        dir,
+    )
+}
+
+/// How much more a crafty bowler wants this plan against this batter's technique.
+fn weakness_factor(p: &Plan, batter: &Player, craft: f64, spin: bool) -> f64 {
+    use DeliveryFamily::*;
+    let t = &batter.technique;
+    let full = p.len <= LengthBand::Full.metres(spin) + 1.0;
+    let at_stumps = p.line.abs() <= line::OFF_STUMP + 0.02;
+    let channel = p.line >= line::FOURTH_STUMP - 0.02 && p.line <= line::OUTSIDE_OFF + 0.05;
+    let good = (p.len - LengthBand::Good.metres(spin)).abs() < 1.0;
+    let mut f = 1.0;
+    if spin {
+        // Crease-bound batters: skid it on straight. Big strides: hold it back, flatter.
+        if matches!(p.family, Slider | Quicker | TopSpinner) && at_stumps {
+            f += 1.2 * (1.0 - t.decisiveness) + 0.6 * (1.0 - t.stride);
+        }
+        if p.label == "flatter and wider" {
+            f += 0.8 * t.stride;
+        }
+    } else {
+        if p.family == Inswinger || (full && at_stumps) {
+            f += 1.5 * t.head_fall + 1.0 * t.gate;
+        }
+        if p.label == "bouncer" {
+            f += 2.0 * (1.0 - t.short_ball);
+        }
+        if p.len < LengthBand::Full.metres(false) - 1.0 {
+            f += 1.5 * t.backlift;
+        }
+        if channel {
+            f += 1.0 * t.hard_hands;
+        }
+    }
+    if good {
+        f += 0.8 * (1.0 - t.decisiveness);
+    }
+    // Only a crafty bowler plans around a technique; the rest bowl their stock plans.
+    1.0 + craft * (f - 1.0) * 0.6
+}
+
 /// Choose the next delivery: a weighted mix of plans for the phase, adjusted
-/// to the bowler's strengths and the batter's hand.
-pub fn plan_delivery(sit: &Situation, bowler: &Player, batter: &Player, ball_shine: f64, rng: &mut Rng) -> DeliveryIntent {
+/// to the bowler's strengths, the batter's hand and technique, what the
+/// conditions are doing, and — for a crafty bowler — what the last few balls
+/// have set up.
+pub fn plan_delivery(
+    sit: &Situation,
+    bowler: &Player,
+    batter: &Player,
+    conditions: &ConditionsRead,
+    recent: &[RecentBall],
+    rng: &mut Rng,
+) -> DeliveryIntent {
     let prof = bowler.bowling.as_ref().expect("bowler can bowl");
     let s = &prof.skills;
     let spin = prof.style.is_spin();
+    let craft = prof.technique.craft;
+    // A run of balls moving one way sets up the one that goes the other way.
+    let (run, run_dir) = run_of_swing(recent);
+    let setup = if run >= 2 {
+        1.0 + 2.5 * craft * (run.min(4) - 1) as f64 / 3.0
+    } else {
+        1.0
+    };
+    // A given bounce reaches higher on a shorter batter. Bias pace plans
+    // toward the bouncer when that relative height makes it a bigger threat.
+    let bouncer_factor = clamp(1.0 + (1.72 - batter.physical.height_m) * 0.7, 0.75, 1.3);
     let has = |f: DeliveryFamily| prof.repertoire.contains(&f);
     let m = |b: LengthBand| b.metres(spin);
     let mut plans: Vec<Plan> = Vec::new();
     let mut push = |w: f64, family: DeliveryFamily, len: f64, line: f64, label: &'static str| {
-        if w > 0.0 && (has(family) || family == DeliveryFamily::SeamUp || family == DeliveryFamily::StockSpin) {
-            plans.push(Plan { w, family, len, line, label });
+        if w > 0.0
+            && (has(family)
+                || family == DeliveryFamily::SeamUp
+                || family == DeliveryFamily::StockSpin)
+        {
+            plans.push(Plan {
+                w,
+                family,
+                len,
+                line,
+                label,
+            });
         }
     };
     use DeliveryFamily::*;
     if !spin {
-        let swinging = ball_shine > 0.8 && n(s.swing) > 0.55;
+        // Bowl for what the conditions are giving: pitch it up only if it's
+        // swinging, hit a length hard if it's seaming, and when nothing is
+        // happening a crafty bowler takes pace off and goes to variations.
+        let swing = conditions.swinging() * (0.4 + 0.6 * n(s.swing));
+        let seam = conditions.seaming();
+        let vary = 1.0 + craft * (1.0 - conditions.liveliness_index(false));
         match sit.phase {
             Phase::Powerplay => {
-                push(if swinging { 3.0 } else { 0.8 }, Outswinger, m(LengthBand::Full) + 0.6, line::FOURTH_STUMP, "full and swinging away");
-                push(if swinging { 1.5 } else { 0.5 }, Inswinger, m(LengthBand::Full) + 1.0, line::MIDDLE, "inswinger at the stumps");
-                push(3.0, SeamUp, m(LengthBand::Good) + 0.5, line::FOURTH_STUMP, "hard length in the channel");
-                push(0.6 * n(s.bouncer) + 0.2, SeamUp, m(LengthBand::Bouncer), line::MIDDLE, "bouncer");
-                push(0.6 * n(s.cutters), OffCutter, m(LengthBand::BackOfLength), line::OFF_STUMP, "cutter into the pitch");
+                push(
+                    (0.4 + 2.2 * swing) * (if run_dir < 0.0 { setup } else { 1.0 }),
+                    Outswinger,
+                    m(LengthBand::Full) + 0.6,
+                    line::FOURTH_STUMP,
+                    "full and swinging away",
+                );
+                push(
+                    (0.3 + 1.1 * swing) * (if run_dir > 0.0 { setup } else { 1.0 }),
+                    Inswinger,
+                    m(LengthBand::Full) + 1.0,
+                    line::MIDDLE,
+                    "inswinger at the stumps",
+                );
+                push(
+                    2.2 + 1.2 * seam,
+                    SeamUp,
+                    m(LengthBand::Good) + 0.5,
+                    line::FOURTH_STUMP,
+                    "hard length in the channel",
+                );
+                push(
+                    1.2 * seam,
+                    SeamUp,
+                    m(LengthBand::Good) + 0.2,
+                    line::OFF_STUMP,
+                    "seam it on a length at off stump",
+                );
+                push(
+                    (0.6 * n(s.bouncer) + 0.2) * bouncer_factor,
+                    SeamUp,
+                    m(LengthBand::Bouncer),
+                    line::MIDDLE,
+                    "bouncer",
+                );
+                push(
+                    0.6 * n(s.cutters) * vary,
+                    OffCutter,
+                    m(LengthBand::BackOfLength),
+                    line::OFF_STUMP,
+                    "cutter into the pitch",
+                );
+                push(
+                    0.4 * n(s.slower_ball) * (vary - 1.0),
+                    KnuckleBall,
+                    m(LengthBand::BackOfLength),
+                    line::FOURTH_STUMP,
+                    "pace off on a flat deck",
+                );
             }
             Phase::Middle => {
-                push(3.0, SeamUp, m(LengthBand::BackOfLength), line::OFF_STUMP, "back of a length");
-                push(1.5, WobbleSeam, m(LengthBand::Good) + 0.8, line::FOURTH_STUMP, "wobble seam on a length");
-                push(2.0 * n(s.cutters), OffCutter, m(LengthBand::BackOfLength), line::OFF_STUMP, "off-cutter");
-                push(1.2 * n(s.cutters), LegCutter, m(LengthBand::BackOfLength), line::FOURTH_STUMP, "leg-cutter");
-                push(0.8 * n(s.bouncer), SeamUp, m(LengthBand::Bouncer), line::MIDDLE, "bouncer");
-                push(1.0 * n(s.slower_ball), KnuckleBall, m(LengthBand::Good), line::OFF_STUMP, "knuckle ball");
+                push(
+                    3.0,
+                    SeamUp,
+                    m(LengthBand::BackOfLength),
+                    line::OFF_STUMP,
+                    "back of a length",
+                );
+                push(
+                    1.0 + 1.0 * seam,
+                    WobbleSeam,
+                    m(LengthBand::Good) + 0.8,
+                    line::FOURTH_STUMP,
+                    "wobble seam on a length",
+                );
+                push(
+                    2.0 * n(s.cutters) * vary,
+                    OffCutter,
+                    m(LengthBand::BackOfLength),
+                    line::OFF_STUMP,
+                    "off-cutter",
+                );
+                push(
+                    1.2 * n(s.cutters) * vary,
+                    LegCutter,
+                    m(LengthBand::BackOfLength),
+                    line::FOURTH_STUMP,
+                    "leg-cutter",
+                );
+                push(
+                    0.8 * n(s.bouncer) * bouncer_factor,
+                    SeamUp,
+                    m(LengthBand::Bouncer),
+                    line::MIDDLE,
+                    "bouncer",
+                );
+                push(
+                    1.0 * n(s.slower_ball) * vary,
+                    KnuckleBall,
+                    m(LengthBand::Good),
+                    line::OFF_STUMP,
+                    "knuckle ball",
+                );
+                if run_dir > 0.0 {
+                    push(
+                        0.6 * (setup - 1.0),
+                        Inswinger,
+                        m(LengthBand::Full) + 1.0,
+                        line::MIDDLE,
+                        "the set-up: back in at the stumps",
+                    );
+                } else if run_dir < 0.0 {
+                    push(
+                        0.6 * (setup - 1.0),
+                        Outswinger,
+                        m(LengthBand::Full) + 0.8,
+                        line::FOURTH_STUMP,
+                        "the set-up: one that leaves him",
+                    );
+                }
             }
             Phase::Death => {
-                push(3.0 * n(s.yorker), SeamUp, m(LengthBand::Yorker), line::MIDDLE, "yorker at the stumps");
-                push(2.0 * n(s.yorker), SeamUp, m(LengthBand::Yorker) + 0.1, line::WIDE_OFF, "wide yorker");
-                push(1.8 * n(s.slower_ball), KnuckleBall, m(LengthBand::BackOfLength), line::FOURTH_STUMP, "slower ball into the pitch");
-                push(1.2 * n(s.slower_ball), BackOfHand, m(LengthBand::Full), line::OFF_STUMP, "slower ball full");
-                push(1.0 * n(s.cutters), OffCutter, m(LengthBand::BackOfLength), line::OUTSIDE_OFF, "cutter wide of off");
-                push(1.0 * n(s.bouncer) + 0.2, SeamUp, m(LengthBand::Bouncer), line::MIDDLE, "bouncer");
-                push(0.8, SeamUp, m(LengthBand::BackOfLength), line::OUTSIDE_OFF, "hard length wide");
+                push(
+                    3.0 * n(s.yorker),
+                    SeamUp,
+                    m(LengthBand::Yorker),
+                    line::MIDDLE,
+                    "yorker at the stumps",
+                );
+                push(
+                    2.0 * n(s.yorker),
+                    SeamUp,
+                    m(LengthBand::Yorker) + 0.1,
+                    line::WIDE_OFF,
+                    "wide yorker",
+                );
+                push(
+                    1.8 * n(s.slower_ball) * vary,
+                    KnuckleBall,
+                    m(LengthBand::BackOfLength),
+                    line::FOURTH_STUMP,
+                    "slower ball into the pitch",
+                );
+                push(
+                    1.2 * n(s.slower_ball) * vary,
+                    BackOfHand,
+                    m(LengthBand::Full),
+                    line::OFF_STUMP,
+                    "slower ball full",
+                );
+                push(
+                    1.0 * n(s.cutters) * vary,
+                    OffCutter,
+                    m(LengthBand::BackOfLength),
+                    line::OUTSIDE_OFF,
+                    "cutter wide of off",
+                );
+                push(
+                    (1.0 * n(s.bouncer) + 0.2) * bouncer_factor,
+                    SeamUp,
+                    m(LengthBand::Bouncer),
+                    line::MIDDLE,
+                    "bouncer",
+                );
+                push(
+                    0.8,
+                    SeamUp,
+                    m(LengthBand::BackOfLength),
+                    line::OUTSIDE_OFF,
+                    "hard length wide",
+                );
             }
         }
     } else {
+        // Turning: give it a rip and some air. Not turning: flatter, quicker, wider.
+        let turn = conditions.turning();
+        let dead = craft * (1.0 - conditions.liveliness_index(true));
         let flat = sit.phase == Phase::Death;
-        push(4.0, StockSpin, m(LengthBand::Good), line::OFF_STUMP - 0.05, "stock ball on the stumps");
-        push(if flat { 2.0 } else { 0.8 }, StockSpin, m(LengthBand::Good) + 0.6, line::OUTSIDE_OFF, "flatter and wider");
-        push(1.0 * n(s.disguise), WrongUn, m(LengthBand::Good), line::OFF_STUMP, "wrong'un");
-        push(1.2, Quicker, m(LengthBand::Good) + 0.4, line::MIDDLE, "quicker, darted in");
-        push(0.7, TopSpinner, m(LengthBand::Good) - 0.2, line::OFF_STUMP, "top-spinner");
-        push(0.8, Slider, m(LengthBand::Good) + 0.2, line::OFF_STUMP, "skidder");
-        push(0.5, Flipper, m(LengthBand::Good) + 0.5, line::MIDDLE, "flipper");
-        push(if flat { 0.2 } else { 0.8 }, StockSpin, m(LengthBand::Full) + 0.4, line::OFF_STUMP, "tossed up");
+        push(
+            3.0 + 1.5 * turn,
+            StockSpin,
+            m(LengthBand::Good),
+            line::OFF_STUMP - 0.05,
+            "stock ball on the stumps",
+        );
+        push(
+            (if flat { 2.0 } else { 0.8 }) * (1.0 + dead),
+            StockSpin,
+            m(LengthBand::Good) + 0.6,
+            line::OUTSIDE_OFF,
+            "flatter and wider",
+        );
+        // After a string of stock balls the wrong'un is the one they're not looking for.
+        let stock_run = recent
+            .iter()
+            .filter(|r| r.faced)
+            .take_while(|r| r.family == StockSpin)
+            .count();
+        let wrong_setup = 1.0 + craft * (stock_run.min(4) as f64) / 2.0;
+        push(
+            1.0 * n(s.disguise) * wrong_setup,
+            WrongUn,
+            m(LengthBand::Good),
+            line::OFF_STUMP,
+            "wrong'un",
+        );
+        push(
+            1.2 * (1.0 + 0.5 * dead),
+            Quicker,
+            m(LengthBand::Good) + 0.4,
+            line::MIDDLE,
+            "quicker, darted in",
+        );
+        push(
+            0.7,
+            TopSpinner,
+            m(LengthBand::Good) - 0.2,
+            line::OFF_STUMP,
+            "top-spinner",
+        );
+        push(
+            0.8,
+            Slider,
+            m(LengthBand::Good) + 0.2,
+            line::OFF_STUMP,
+            "skidder",
+        );
+        push(
+            0.5,
+            Flipper,
+            m(LengthBand::Good) + 0.5,
+            line::MIDDLE,
+            "flipper",
+        );
+        push(
+            (if flat { 0.2 } else { 0.8 }) * (0.6 + 0.8 * turn),
+            StockSpin,
+            m(LengthBand::Full) + 0.4,
+            line::OFF_STUMP,
+            "tossed up",
+        );
     }
-    let weights: Vec<f64> = plans.iter().map(|p| p.w).collect();
+    let weights: Vec<f64> = plans
+        .iter()
+        .map(|p| p.w * weakness_factor(p, batter, craft, spin))
+        .collect();
     let pick = &plans[rng.weighted(&weights)];
 
     // Angle: come around the wicket when the natural angle helps against this hand.
@@ -329,8 +897,16 @@ pub fn plan_delivery(sit: &Situation, bowler: &Player, batter: &Player, ball_shi
         (BowlingStyle::Pace, BowlingArm::Left, Handedness::Right) => 0.2,
         _ => 0.05,
     };
-    let side = if rng.chance(around_p) { SideOfWicket::Around } else { SideOfWicket::Over };
-    let crease = if rng.chance(0.15) { 0.85 } else { prof.action.natural_crease };
+    let side = if rng.chance(around_p) {
+        SideOfWicket::Around
+    } else {
+        SideOfWicket::Over
+    };
+    let crease = if rng.chance(0.15) {
+        0.85
+    } else {
+        prof.action.natural_crease
+    };
     let flight = match (spin, pick.label) {
         (true, "tossed up") => 0.9,
         (true, _) if sit.phase == Phase::Death => 0.15,
@@ -349,8 +925,66 @@ pub fn plan_delivery(sit: &Situation, bowler: &Player, batter: &Player, ball_shi
     }
 }
 
-/// How hard the batter should go, from the scoreboard and how set they are.
-pub fn batting_intent(rules: &Ruleset, sit: &Situation, balls_faced: u32) -> BattingIntent {
+/// A batter who moves early — down the pitch, down on one knee, across for
+/// the ramp — can be seen in the delivery stride. A bowler who spots it (more
+/// often the craftier they are) changes the ball: drags it wide of the
+/// charging batter, fires it in flat at the sweep, follows the ramp with a wide
+/// yorker. Returns the changed ball, or `None` if the bowler didn't see it.
+pub fn react_to_early_movement(
+    intent: &DeliveryIntent,
+    premeditated: Premeditation,
+    bowler: &Player,
+    rng: &mut Rng,
+) -> Option<DeliveryIntent> {
+    let prof = bowler.bowling.as_ref()?;
+    let craft = prof.technique.craft;
+    let spin = prof.style.is_spin();
+    let spot = match premeditated {
+        Premeditation::Advance => 0.15 + 0.45 * craft,
+        Premeditation::Sweep => 0.1 + 0.3 * craft,
+        Premeditation::Ramp => 0.1 + 0.35 * craft,
+    };
+    if !rng.chance(spot) {
+        return None;
+    }
+    let quicker = |it: &mut DeliveryIntent| {
+        if spin && prof.repertoire.contains(&DeliveryFamily::Quicker) {
+            it.family = DeliveryFamily::Quicker;
+        }
+        it.flight = 0.1;
+    };
+    let mut it = intent.clone();
+    match premeditated {
+        Premeditation::Advance => {
+            it.length_m += if spin { 0.9 } else { 1.5 };
+            it.line_m = (it.line_m + 0.3).clamp(line::OUTSIDE_OFF, line::WIDE_OFF);
+            quicker(&mut it);
+            it.label = "sees him coming: dragged wide".into();
+        }
+        Premeditation::Sweep => {
+            it.length_m += 0.7;
+            it.line_m = line::MIDDLE;
+            quicker(&mut it);
+            it.label = "fired in flat at the sweep".into();
+        }
+        Premeditation::Ramp => {
+            it.family = DeliveryFamily::SeamUp;
+            it.length_m = LengthBand::Yorker.metres(false) + 0.1;
+            it.line_m = line::WIDE_OFF;
+            it.label = "follows him across: wide yorker".into();
+        }
+    }
+    Some(it)
+}
+
+/// How hard the batter should go, from the scoreboard, how set they are, and
+/// how lively the conditions look (a flat deck raises the par score).
+pub fn batting_intent(
+    rules: &Ruleset,
+    sit: &Situation,
+    balls_faced: u32,
+    liveliness: f64,
+) -> BattingIntent {
     let mut a: f64 = match sit.phase {
         Phase::Powerplay => 0.62,
         Phase::Middle => 0.5,
@@ -371,6 +1005,170 @@ pub fn batting_intent(rules: &Ruleset, sit: &Situation, balls_faced: u32) -> Bat
     if sit.free_hit {
         a += 0.3;
     }
+    a += 0.1 * (0.5 - liveliness);
     let _ = rules;
-    BattingIntent { aggression: clamp(a, 0.05, 1.0) }
+    BattingIntent {
+        aggression: clamp(a, 0.05, 1.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::content::{build_player, BatArchetype, BowlArchetype, BowlSpec, PlayerSpec};
+
+    fn player(name: &str, bowling: Option<BowlSpec>) -> Player {
+        let spec = PlayerSpec {
+            name: name.into(),
+            bats: Handedness::Right,
+            overseas: false,
+            keeper: false,
+            batting: BatArchetype::Anchor,
+            batting_tier: 70.0,
+            bowling,
+            fielding_tier: 60.0,
+            technique: None,
+            height_m: None,
+        };
+        build_player(&spec, 1)
+    }
+
+    #[test]
+    fn a_crafty_bowler_follows_away_swingers_with_the_inswinger() {
+        let bowler = player(
+            "Crafty",
+            Some(BowlSpec {
+                arm: BowlingArm::Right,
+                archetype: BowlArchetype::SwingNewBall,
+                tier: 80.0,
+                natural_swing: None,
+                craft: Some(1.0),
+            }),
+        );
+        let batter = player("Batter", None);
+        let sit = Situation {
+            phase: Phase::Powerplay,
+            over: 3,
+            runs: 20,
+            wickets: 0,
+            balls_left: 96,
+            runs_needed: None,
+            free_hit: false,
+        };
+        let away = RecentBall {
+            family: DeliveryFamily::Outswinger,
+            swing: 0.12,
+            faced: true,
+        };
+        let inswingers = |recent: &[RecentBall]| {
+            let mut rng = Rng::from_seed(4);
+            let read = ConditionsRead {
+                swing: 0.09,
+                seam: 0.03,
+                turn: 0.12,
+                ..Default::default()
+            };
+            (0..3000)
+                .filter(|_| {
+                    plan_delivery(&sit, &bowler, &batter, &read, recent, &mut rng).family
+                        == DeliveryFamily::Inswinger
+                })
+                .count()
+        };
+        let fresh = inswingers(&[]);
+        let set_up = inswingers(&[away, away, away]);
+        assert!(
+            set_up as f64 > 1.8 * fresh as f64,
+            "inswingers fresh {fresh}, after three away-swingers {set_up}"
+        );
+        assert!(
+            expected_swing(&[away, away, away]) > 0.1,
+            "the batter now expects it to leave him"
+        );
+    }
+
+    #[test]
+    fn a_spinner_who_sees_the_charge_drags_it_wide_and_short() {
+        let spinner = player(
+            "Spinner",
+            Some(BowlSpec {
+                arm: BowlingArm::Right,
+                archetype: BowlArchetype::FingerSpinner,
+                tier: 80.0,
+                natural_swing: None,
+                craft: Some(1.0),
+            }),
+        );
+        let stock = DeliveryIntent {
+            family: DeliveryFamily::StockSpin,
+            side: SideOfWicket::Over,
+            crease: 0.2,
+            length_m: 4.3,
+            line_m: line::OFF_STUMP,
+            effort: 0.95,
+            flight: 0.5,
+            label: "stock".into(),
+        };
+        let mut rng = Rng::from_seed(2);
+        let seen: Vec<DeliveryIntent> = (0..400)
+            .filter_map(|_| {
+                react_to_early_movement(&stock, Premeditation::Advance, &spinner, &mut rng)
+            })
+            .collect();
+        assert!(
+            seen.len() > 180 && seen.len() < 320,
+            "a crafty spinner spots most charges: {}",
+            seen.len()
+        );
+        assert!(seen.iter().all(|it| it.length_m > stock.length_m + 0.5
+            && it.line_m >= line::OUTSIDE_OFF
+            && it.flight < 0.2));
+    }
+
+    #[test]
+    fn the_powerplay_outfielders_go_where_the_batter_hits() {
+        let mut slogger = player("Slogger", None);
+        for c in &mut slogger.technique.repertoire {
+            c.comfort = if c.shot == crate::batting::Shot::Slog {
+                1.0
+            } else {
+                0.2
+            };
+        }
+        let sit = Situation {
+            phase: Phase::Powerplay,
+            over: 3,
+            runs: 20,
+            wickets: 0,
+            balls_left: 96,
+            runs_needed: None,
+            free_hit: false,
+        };
+        let spinner = player(
+            "Spinner",
+            Some(BowlSpec {
+                arm: BowlingArm::Right,
+                archetype: BowlArchetype::ExpressPace,
+                tier: 80.0,
+                natural_swing: None,
+                craft: None,
+            }),
+        );
+        let rope = |_: f64| 70.0;
+        let f = choose_field(
+            &Ruleset::ipl(),
+            &sit,
+            spinner.bowling.as_ref().unwrap(),
+            &slogger,
+            &rope,
+            &[0.0; 8],
+        );
+        assert!(
+            f.fielders
+                .iter()
+                .any(|p| p.dist <= 0.0 && (-60.0..=-25.0).contains(&p.angle)),
+            "{:?}",
+            f.fielders.iter().map(|p| &p.name).collect::<Vec<_>>()
+        );
+    }
 }

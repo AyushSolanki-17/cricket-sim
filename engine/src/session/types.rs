@@ -80,12 +80,23 @@ pub enum Perspective {
 #[allow(clippy::large_enum_variant)]
 pub enum Decision {
     /// Won the toss: bat or bowl first? Answer with [`Command::Toss`].
-    Toss { team: TeamIndex, recommended_bat_first: bool },
+    Toss {
+        team: TeamIndex,
+        recommended_bat_first: bool,
+    },
     /// Pick the bowler for the next over. Answer with [`Command::ChooseBowler`].
-    ChooseBowler { team: TeamIndex, eligible: Vec<BowlerOption>, recommended: PlayerId },
+    ChooseBowler {
+        team: TeamIndex,
+        eligible: Vec<BowlerOption>,
+        recommended: PlayerId,
+    },
     /// A wicket fell: `incoming` is next in the order; any of `candidates`
     /// may go in instead. Answer with [`Command::ChooseBatter`].
-    ChooseBatter { team: TeamIndex, incoming: PlayerId, candidates: Vec<PlayerId> },
+    ChooseBatter {
+        team: TeamIndex,
+        incoming: PlayerId,
+        candidates: Vec<PlayerId>,
+    },
     /// Field and delivery for the next ball. Answer with [`Command::Bowl`].
     Bowl {
         team: TeamIndex,
@@ -97,13 +108,22 @@ pub enum Decision {
         previous: Option<BowlingOrders>,
     },
     /// Batting intent for the next ball. Answer with [`Command::Bat`].
-    Bat { team: TeamIndex, striker: PlayerId, recommended: BattingOrders, previous: Option<BattingOrders> },
+    Bat {
+        team: TeamIndex,
+        striker: PlayerId,
+        recommended: BattingOrders,
+        previous: Option<BattingOrders>,
+    },
 }
 
 impl Decision {
     pub fn team(&self) -> TeamIndex {
         match self {
-            Decision::Toss { team, .. } | Decision::ChooseBowler { team, .. } | Decision::ChooseBatter { team, .. } | Decision::Bowl { team, .. } | Decision::Bat { team, .. } => *team,
+            Decision::Toss { team, .. }
+            | Decision::ChooseBowler { team, .. }
+            | Decision::ChooseBatter { team, .. }
+            | Decision::Bowl { team, .. }
+            | Decision::Bat { team, .. } => *team,
         }
     }
 
@@ -213,7 +233,9 @@ pub struct SettingChoice {
 pub enum FieldOrder {
     /// Let the AI captain set the field.
     Auto,
-    Set { field: FieldSetting },
+    Set {
+        field: FieldSetting,
+    },
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -222,7 +244,9 @@ pub enum FieldOrder {
 pub enum DeliveryOrder {
     /// Let the AI choose the delivery.
     Auto,
-    Plan { intent: DeliveryIntent },
+    Plan {
+        intent: DeliveryIntent,
+    },
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -252,17 +276,36 @@ pub struct BattingOrders {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Command {
-    Toss { team: TeamIndex, bat_first: bool },
-    ChooseBowler { team: TeamIndex, bowler: PlayerId },
-    ChooseBatter { team: TeamIndex, batter: PlayerId },
-    Bowl { team: TeamIndex, orders: BowlingOrders },
-    Bat { team: TeamIndex, orders: BattingOrders },
+    Toss {
+        team: TeamIndex,
+        bat_first: bool,
+    },
+    ChooseBowler {
+        team: TeamIndex,
+        bowler: PlayerId,
+    },
+    ChooseBatter {
+        team: TeamIndex,
+        batter: PlayerId,
+    },
+    Bowl {
+        team: TeamIndex,
+        orders: BowlingOrders,
+    },
+    Bat {
+        team: TeamIndex,
+        orders: BattingOrders,
+    },
 }
 
 impl Command {
     pub fn team(&self) -> TeamIndex {
         match self {
-            Command::Toss { team, .. } | Command::ChooseBowler { team, .. } | Command::ChooseBatter { team, .. } | Command::Bowl { team, .. } | Command::Bat { team, .. } => *team,
+            Command::Toss { team, .. }
+            | Command::ChooseBowler { team, .. }
+            | Command::ChooseBatter { team, .. }
+            | Command::Bowl { team, .. }
+            | Command::Bat { team, .. } => *team,
         }
     }
 
@@ -282,15 +325,34 @@ impl Command {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CommandError {
     MatchComplete,
-    UnknownTeam { team: TeamIndex },
-    NotHumanControlled { team: TeamIndex },
+    UnknownTeam {
+        team: TeamIndex,
+    },
+    NotHumanControlled {
+        team: TeamIndex,
+    },
     /// The command answers nothing the match is waiting for from this team.
-    NotExpected { expected: Vec<String> },
-    IneligibleBowler { bowler: PlayerId, reason: String },
-    InvalidBatter { batter: PlayerId, reason: String },
-    IllegalField { reason: String },
-    InvalidDelivery { reason: String },
-    InvalidValue { field: String, reason: String },
+    NotExpected {
+        expected: Vec<String>,
+    },
+    IneligibleBowler {
+        bowler: PlayerId,
+        reason: String,
+    },
+    InvalidBatter {
+        batter: PlayerId,
+        reason: String,
+    },
+    IllegalField {
+        reason: String,
+    },
+    InvalidDelivery {
+        reason: String,
+    },
+    InvalidValue {
+        field: String,
+        reason: String,
+    },
 }
 
 impl fmt::Display for CommandError {
@@ -298,11 +360,21 @@ impl fmt::Display for CommandError {
         match self {
             CommandError::MatchComplete => write!(f, "the match is over"),
             CommandError::UnknownTeam { team } => write!(f, "there is no team {team}"),
-            CommandError::NotHumanControlled { team } => write!(f, "team {team} is controlled by the AI"),
-            CommandError::NotExpected { expected } if expected.is_empty() => write!(f, "nothing is expected from this team right now"),
-            CommandError::NotExpected { expected } => write!(f, "expected one of: {}", expected.join(", ")),
-            CommandError::IneligibleBowler { bowler, reason } => write!(f, "player {bowler} cannot bowl: {reason}"),
-            CommandError::InvalidBatter { batter, reason } => write!(f, "player {batter} cannot bat now: {reason}"),
+            CommandError::NotHumanControlled { team } => {
+                write!(f, "team {team} is controlled by the AI")
+            }
+            CommandError::NotExpected { expected } if expected.is_empty() => {
+                write!(f, "nothing is expected from this team right now")
+            }
+            CommandError::NotExpected { expected } => {
+                write!(f, "expected one of: {}", expected.join(", "))
+            }
+            CommandError::IneligibleBowler { bowler, reason } => {
+                write!(f, "player {bowler} cannot bowl: {reason}")
+            }
+            CommandError::InvalidBatter { batter, reason } => {
+                write!(f, "player {batter} cannot bat now: {reason}")
+            }
             CommandError::IllegalField { reason } => write!(f, "illegal field: {reason}"),
             CommandError::InvalidDelivery { reason } => write!(f, "invalid delivery: {reason}"),
             CommandError::InvalidValue { field, reason } => write!(f, "{field}: {reason}"),
@@ -316,20 +388,48 @@ impl std::error::Error for CommandError {}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SessionError {
-    InvalidConfig { reason: String },
+    InvalidConfig {
+        reason: String,
+    },
     /// A save from a different API or simulation model cannot be replayed faithfully.
-    IncompatibleVersion { what: String, expected: String, found: String },
-    ReplayFailed { command_index: usize, error: CommandError },
-    ReplayDiverged { expected_hash: String, actual_hash: String },
+    IncompatibleVersion {
+        what: String,
+        expected: String,
+        found: String,
+    },
+    ReplayFailed {
+        command_index: usize,
+        error: CommandError,
+    },
+    ReplayDiverged {
+        expected_hash: String,
+        actual_hash: String,
+    },
 }
 
 impl fmt::Display for SessionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SessionError::InvalidConfig { reason } => write!(f, "invalid match config: {reason}"),
-            SessionError::IncompatibleVersion { what, expected, found } => write!(f, "incompatible {what}: this build is {expected}, the save is {found}"),
-            SessionError::ReplayFailed { command_index, error } => write!(f, "replay failed at command {command_index}: {error}"),
-            SessionError::ReplayDiverged { expected_hash, actual_hash } => write!(f, "replay diverged: expected state {expected_hash}, got {actual_hash}"),
+            SessionError::IncompatibleVersion {
+                what,
+                expected,
+                found,
+            } => write!(
+                f,
+                "incompatible {what}: this build is {expected}, the save is {found}"
+            ),
+            SessionError::ReplayFailed {
+                command_index,
+                error,
+            } => write!(f, "replay failed at command {command_index}: {error}"),
+            SessionError::ReplayDiverged {
+                expected_hash,
+                actual_hash,
+            } => write!(
+                f,
+                "replay diverged: expected state {expected_hash}, got {actual_hash}"
+            ),
         }
     }
 }
@@ -368,16 +468,49 @@ pub struct DeliveryEvent {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    TossWon { team: TeamIndex },
-    Elected { team: TeamIndex, bat_first: bool },
-    InningsStarted { innings: usize, batting: TeamIndex, bowling: TeamIndex, target: Option<u32> },
-    OverStarted { innings: usize, over: u32, bowler: PlayerId, striker_end: End },
+    TossWon {
+        team: TeamIndex,
+    },
+    Elected {
+        team: TeamIndex,
+        bat_first: bool,
+    },
+    InningsStarted {
+        innings: usize,
+        batting: TeamIndex,
+        bowling: TeamIndex,
+        target: Option<u32>,
+    },
+    OverStarted {
+        innings: usize,
+        over: u32,
+        bowler: PlayerId,
+        striker_end: End,
+    },
     /// A batter walked in; `replaced` is set when the batting side changed the order.
-    BatterIn { innings: usize, batter: PlayerId, replaced: Option<PlayerId> },
-    Delivery { delivery: Box<DeliveryEvent> },
-    OverCompleted { innings: usize, over: u32, bowler: PlayerId, runs: u32, wickets: u32 },
-    InningsCompleted { innings: usize, score: ScoreLine },
-    MatchCompleted { result: MatchResult, summary: String },
+    BatterIn {
+        innings: usize,
+        batter: PlayerId,
+        replaced: Option<PlayerId>,
+    },
+    Delivery {
+        delivery: Box<DeliveryEvent>,
+    },
+    OverCompleted {
+        innings: usize,
+        over: u32,
+        bowler: PlayerId,
+        runs: u32,
+        wickets: u32,
+    },
+    InningsCompleted {
+        innings: usize,
+        score: ScoreLine,
+    },
+    MatchCompleted {
+        result: MatchResult,
+        summary: String,
+    },
 }
 
 /// What one call to `step` produced.

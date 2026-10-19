@@ -26,6 +26,8 @@ pub enum Stream {
     Running = 8,
     Tactics = 9,
     Umpiring = 10,
+    /// Premeditation and committing the feet.
+    Footwork = 11,
 }
 
 #[inline]
@@ -151,9 +153,24 @@ mod tests {
     #[test]
     fn streams_are_reproducible_and_independent() {
         let seed = MatchSeed(42);
-        let a1: Vec<u64> = (0..4).map(|_| 0).scan(seed.rng(Stream::Execution, &[1, 2]), |r, _| Some(r.next_u64())).collect();
-        let a2: Vec<u64> = (0..4).map(|_| 0).scan(seed.rng(Stream::Execution, &[1, 2]), |r, _| Some(r.next_u64())).collect();
-        let b: Vec<u64> = (0..4).map(|_| 0).scan(seed.rng(Stream::Contact, &[1, 2]), |r, _| Some(r.next_u64())).collect();
+        let a1: Vec<u64> = (0..4)
+            .map(|_| 0)
+            .scan(seed.rng(Stream::Execution, &[1, 2]), |r, _| {
+                Some(r.next_u64())
+            })
+            .collect();
+        let a2: Vec<u64> = (0..4)
+            .map(|_| 0)
+            .scan(seed.rng(Stream::Execution, &[1, 2]), |r, _| {
+                Some(r.next_u64())
+            })
+            .collect();
+        let b: Vec<u64> = (0..4)
+            .map(|_| 0)
+            .scan(seed.rng(Stream::Contact, &[1, 2]), |r, _| {
+                Some(r.next_u64())
+            })
+            .collect();
         assert_eq!(a1, a2);
         assert_ne!(a1, b);
     }

@@ -85,8 +85,22 @@ pub struct ApplyOutcome {
 }
 
 impl Innings {
-    pub fn new(batting: usize, bowling: usize, order: Vec<PlayerId>, target: Option<u32>) -> Innings {
-        let card = |id| BatterCard { id, runs: 0, balls: 0, fours: 0, sixes: 0, dots: 0, out: None, bowler: None };
+    pub fn new(
+        batting: usize,
+        bowling: usize,
+        order: Vec<PlayerId>,
+        target: Option<u32>,
+    ) -> Innings {
+        let card = |id| BatterCard {
+            id,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            dots: 0,
+            out: None,
+            bowler: None,
+        };
         Innings {
             batting,
             bowling,
@@ -123,11 +137,17 @@ impl Innings {
     }
 
     pub fn batter(&self, id: PlayerId) -> &BatterCard {
-        self.batters.iter().find(|b| b.id == id).expect("batter has a card")
+        self.batters
+            .iter()
+            .find(|b| b.id == id)
+            .expect("batter has a card")
     }
 
     fn batter_mut(&mut self, id: PlayerId) -> &mut BatterCard {
-        self.batters.iter_mut().find(|b| b.id == id).expect("batter has a card")
+        self.batters
+            .iter_mut()
+            .find(|b| b.id == id)
+            .expect("batter has a card")
     }
 
     pub fn bowler_card(&self, id: PlayerId) -> Option<&BowlerCard> {
@@ -138,7 +158,18 @@ impl Innings {
         if let Some(i) = self.bowlers.iter().position(|b| b.id == id) {
             return &mut self.bowlers[i];
         }
-        self.bowlers.push(BowlerCard { id, legal_balls: 0, runs: 0, wickets: 0, wides: 0, no_balls: 0, dots: 0, maidens: 0, fours: 0, sixes: 0 });
+        self.bowlers.push(BowlerCard {
+            id,
+            legal_balls: 0,
+            runs: 0,
+            wickets: 0,
+            wides: 0,
+            no_balls: 0,
+            dots: 0,
+            maidens: 0,
+            fours: 0,
+            sixes: 0,
+        });
         self.bowlers.last_mut().unwrap()
     }
 
@@ -168,11 +199,20 @@ impl Innings {
     /// Send `batter` in instead of the batter who has just walked in.
     /// Returns the batter who goes back to the pavilion.
     pub fn replace_incoming(&mut self, batter: PlayerId) -> Result<PlayerId, String> {
-        let old = self.incoming().ok_or("no batter is waiting to take guard")?;
+        let old = self
+            .incoming()
+            .ok_or("no batter is waiting to take guard")?;
         if old == batter {
             return Ok(old);
         }
-        let j = self.yet_to_bat().iter().position(|&p| p == batter).ok_or(format!("player {batter} has already batted or is not in the side"))? + self.next_in;
+        let j = self
+            .yet_to_bat()
+            .iter()
+            .position(|&p| p == batter)
+            .ok_or(format!(
+                "player {batter} has already batted or is not in the side"
+            ))?
+            + self.next_in;
         self.order.swap(self.next_in - 1, j);
         self.batters.last_mut().unwrap().id = batter;
         for end in [&mut self.striker, &mut self.non_striker] {
@@ -192,7 +232,12 @@ impl Innings {
     }
 
     /// Apply an adjudicated delivery. `run_out_end` says at which end a run-out wicket fell.
-    pub fn apply(&mut self, rules: &Ruleset, adj: &Adjudication, run_out_end: Option<RunEnd>) -> ApplyOutcome {
+    pub fn apply(
+        &mut self,
+        rules: &Ruleset,
+        adj: &Adjudication,
+        run_out_end: Option<RunEnd>,
+    ) -> ApplyOutcome {
         debug_assert!(!self.complete, "delivery applied to a completed innings");
         let before = (self.runs, self.legal_balls, self.wickets);
         let bowler = self.bowler.expect("an over is in progress");
@@ -260,16 +305,38 @@ impl Innings {
             {
                 let b = self.batter_mut(w.batter);
                 b.out = Some(w);
-                b.bowler = if w.bowler_credited { Some(bowler) } else { None };
+                b.bowler = if w.bowler_credited {
+                    Some(bowler)
+                } else {
+                    None
+                };
             }
-            self.fall.push(FallOfWicket { runs: self.runs, wickets: self.wickets, legal_balls: self.legal_balls, batter: w.batter });
+            self.fall.push(FallOfWicket {
+                runs: self.runs,
+                wickets: self.wickets,
+                legal_balls: self.legal_balls,
+                batter: w.batter,
+            });
             self.partnership_runs = 0;
             self.partnership_balls = 0;
-            let survivor = if w.batter == self.striker { self.non_striker } else { self.striker };
+            let survivor = if w.batter == self.striker {
+                self.non_striker
+            } else {
+                self.striker
+            };
             if self.wickets < 10 && self.next_in < self.order.len() {
                 let newb = self.order[self.next_in];
                 self.next_in += 1;
-                self.batters.push(BatterCard { id: newb, runs: 0, balls: 0, fours: 0, sixes: 0, dots: 0, out: None, bowler: None });
+                self.batters.push(BatterCard {
+                    id: newb,
+                    runs: 0,
+                    balls: 0,
+                    fours: 0,
+                    sixes: 0,
+                    dots: 0,
+                    out: None,
+                    bowler: None,
+                });
                 out.new_batter = Some(newb);
                 // Caught: new batter faces (Law 18.11). Run out: new batter takes the end where the wicket fell.
                 let new_on_strike = match w.kind {
@@ -304,7 +371,9 @@ impl Innings {
             out.innings_complete = true;
         }
 
-        debug_assert!(self.runs >= before.0 && self.legal_balls >= before.1 && self.wickets >= before.2);
+        debug_assert!(
+            self.runs >= before.0 && self.legal_balls >= before.1 && self.wickets >= before.2
+        );
         debug_assert!(self.legal_balls - before.1 == adj.legal as u32);
         debug_assert!(self.striker != self.non_striker);
         out
@@ -333,7 +402,11 @@ mod tests {
                 inn.start_over(100 + over % 5);
                 over += 1;
                 loop {
-                    let mut f = DeliveryFacts { runs_completed: rng.below(4) as u32, bat_contact: rng.chance(0.7), ..Default::default() };
+                    let mut f = DeliveryFacts {
+                        runs_completed: rng.below(4) as u32,
+                        bat_contact: rng.chance(0.7),
+                        ..Default::default()
+                    };
                     if rng.chance(0.05) {
                         f.wide_line = Some(super::super::WideReason::OffSide);
                         f.bat_contact = false;
@@ -345,13 +418,29 @@ mod tests {
                         f.boundary = Some(if rng.chance(0.6) { 4 } else { 6 });
                     }
                     if rng.chance(0.05) {
-                        let kind = [DismissalKind::Bowled, DismissalKind::Caught, DismissalKind::RunOut][rng.below(3)];
-                        let batter = if kind == DismissalKind::RunOut && rng.chance(0.5) { inn.non_striker } else { inn.striker };
-                        f.dismissal = Some(DismissalFact { kind, batter, fielder: None });
+                        let kind = [
+                            DismissalKind::Bowled,
+                            DismissalKind::Caught,
+                            DismissalKind::RunOut,
+                        ][rng.below(3)];
+                        let batter = if kind == DismissalKind::RunOut && rng.chance(0.5) {
+                            inn.non_striker
+                        } else {
+                            inn.striker
+                        };
+                        f.dismissal = Some(DismissalFact {
+                            kind,
+                            batter,
+                            fielder: None,
+                        });
                     }
                     let runs_before = inn.runs;
                     let adj = adjudicate(&rules, &f, inn.free_hit, inn.over_bouncers);
-                    let end = if rng.chance(0.5) { RunEnd::Keeper } else { RunEnd::Bowler };
+                    let end = if rng.chance(0.5) {
+                        RunEnd::Keeper
+                    } else {
+                        RunEnd::Bowler
+                    };
                     let o = inn.apply(&rules, &adj, Some(end));
                     assert!(inn.runs >= runs_before);
                     assert!(inn.wickets <= 10);
@@ -362,10 +451,14 @@ mod tests {
                     }
                 }
             }
-            let card_runs: u32 = inn.batters.iter().map(|b| b.runs).sum::<u32>() + inn.extras.total();
+            let card_runs: u32 =
+                inn.batters.iter().map(|b| b.runs).sum::<u32>() + inn.extras.total();
             assert_eq!(card_runs, inn.runs, "scorecard must add up");
             let bowler_runs: u32 = inn.bowlers.iter().map(|b| b.runs).sum();
-            assert_eq!(bowler_runs + inn.extras.byes + inn.extras.leg_byes, inn.runs);
+            assert_eq!(
+                bowler_runs + inn.extras.byes + inn.extras.leg_byes,
+                inn.runs
+            );
         }
     }
 }

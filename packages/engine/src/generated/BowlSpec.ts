@@ -2,4 +2,12 @@
 import type { BowlArchetype } from "./BowlArchetype.js";
 import type { BowlingArm } from "./BowlingArm.js";
 
-export type BowlSpec = { arm: BowlingArm, archetype: BowlArchetype, tier: number, };
+export type BowlSpec = { arm: BowlingArm, archetype: BowlArchetype, tier: number,
+/**
+ * Overrides the generated natural shape of the stock ball (−1..1, positive away).
+ */
+natural_swing: number | null,
+/**
+ * Overrides the generated craft (0..1).
+ */
+craft: number | null, };

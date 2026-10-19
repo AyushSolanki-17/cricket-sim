@@ -390,6 +390,35 @@ h2 {
   font-size: 9px;
   margin-top: 5px;
 }
+.player-classification {
+  display: flex !important;
+  align-items: center;
+  gap: 5px;
+}
+.player-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--team-color, var(--accent));
+  vertical-align: middle;
+}
+.player-icon--fast,
+.player-icon--spinner {
+  color: #c98d3d;
+}
+.player-icon--keeper {
+  color: #84a6bd;
+}
+.choice-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .player-info small {
   color: var(--team-color);
   font-size: 8px;
@@ -865,6 +894,13 @@ code {
 }
 .player-figures span {
   font-size: 11px;
+}
+.player-figures .player-style-label {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font: 9px monospace;
+  white-space: nowrap;
 }
 .player-figures strong {
   font: 14px monospace;
@@ -1863,6 +1899,23 @@ svg[aria-disabled="true"] .zone {
   stroke: #b9c7cd;
   stroke-dasharray: 2 3;
 }
+.batter-height-waist .height-guide {
+  stroke: #d39c39;
+  stroke-dasharray: 4 2;
+}
+.batter-height-shoulder .height-guide {
+  stroke: #c27448;
+  stroke-dasharray: 4 2;
+}
+.batter-height-head .height-guide {
+  stroke: #a45b66;
+  stroke-dasharray: 4 2;
+}
+.tracking-height-note {
+  margin: 0.35rem 0;
+  color: #68756b;
+  font-size: 0.78rem;
+}
 .axis-label {
   font-size: 8px;
   fill: #5c6c5e;
@@ -2219,12 +2272,52 @@ body:has(.live-match) .site-footer {
 .field-marker.batter circle {
   fill: #efd5a4;
 }
+.field-marker.umpire circle {
+  fill: #f1c85c;
+  stroke: #15251b;
+  stroke-width: 1.5;
+}
+.field-marker.umpire text {
+  font-size: 8px;
+}
+.ground-legend .umpire-key {
+  color: #f1c85c;
+}
+.umpire-key b {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: bold 8px Arial, sans-serif;
+}
 .field-marker text {
   font: bold 8px Arial, sans-serif;
   fill: #142017;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
+}
+.fielder-name-tooltip {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.field-marker.fielder:hover .fielder-name-tooltip,
+.field-marker.fielder:focus-visible .fielder-name-tooltip {
+  opacity: 1;
+}
+.fielder-name-tooltip rect {
+  fill: #f4f0e5;
+  stroke: #15251b;
+  stroke-width: 1;
+}
+.field-marker .fielder-name-tooltip text {
+  fill: #142017;
+  font: 8px Arial, sans-serif;
+  text-anchor: start;
+  dominant-baseline: middle;
 }
 .field-overlay.editable .fielder {
   cursor: grab;
@@ -3217,6 +3310,372 @@ body:has(.live-match) .site-footer {
   }
 }
 
+/* ── Over tracking: many balls in one drawing, full window ──── */
+.tracking-full {
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 32px);
+  max-height: none;
+}
+/* The tracking dialogs hold their header directly, not inside a padded section. */
+.tracking-dialog > .analysis-head {
+  top: 0;
+  margin: 0;
+}
+.tracking-full .tracking-card {
+  display: grid;
+  gap: 12px;
+  padding: 12px 20px 20px;
+}
+.over-replay {
+  display: grid;
+  gap: 12px;
+}
+.over-replay-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.over-replay-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.over-replay-head button {
+  min-width: 36px;
+  font-size: 18px;
+  line-height: 1;
+}
+.over-tracking-views {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(260px, 1fr);
+  grid-template-areas:
+    "behind pitch aside"
+    "side pitch aside";
+  gap: 12px 20px;
+  align-items: start;
+}
+.over-aside {
+  grid-area: aside;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.over-view {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+.over-view figcaption {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.over-view-main {
+  grid-area: behind;
+}
+.over-view-main figcaption {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.over-view-side {
+  grid-area: side;
+}
+.over-view-pitch {
+  grid-area: pitch;
+  justify-items: center;
+}
+.over-tracking-views .track-drawing {
+  max-width: none;
+}
+/* Sized to the window so all three views, the balls and the controls fit together. */
+.over-tracking-views .track-drawing {
+  width: auto;
+  max-width: 100%;
+}
+.over-view-main .track-drawing {
+  height: clamp(240px, calc(100dvh - 500px), 560px);
+}
+.over-view-side .track-drawing {
+  height: clamp(130px, 22dvh, 240px);
+}
+.over-view-pitch .track-drawing {
+  height: clamp(320px, calc(100dvh - 300px), 820px);
+}
+.track-ball .track-line {
+  stroke: #47584a;
+  stroke-width: 1.6;
+  opacity: 0.55;
+}
+.track-ball .track-pitch {
+  stroke: #47584a;
+  stroke-width: 1.5;
+}
+.track-ball .track-end {
+  fill: #47584a;
+}
+.track-ball .track-shadow,
+.track-ball .track-projection {
+  display: none;
+}
+.track-ball.tone-boundary .track-line,
+.track-ball.tone-boundary .track-pitch {
+  stroke: #2e6f2a;
+}
+.track-ball.tone-boundary .track-end {
+  fill: #2e6f2a;
+}
+.track-ball.tone-wicket .track-line,
+.track-ball.tone-wicket .track-pitch {
+  stroke: #9b2f22;
+  opacity: 0.85;
+}
+.track-ball.tone-wicket .track-end {
+  fill: #9b2f22;
+}
+.track-ball.tone-extra .track-line,
+.track-ball.tone-extra .track-pitch {
+  stroke: #a5650f;
+  stroke-dasharray: 3 2;
+}
+.track-ball.tone-extra .track-end {
+  fill: #a5650f;
+}
+.track-tag {
+  font-size: 9px;
+  font-weight: 700;
+  fill: #1c2a1f;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 2.5px;
+}
+.track-actual .track-tag {
+  fill: var(--track-actual);
+}
+.legend-ball::before {
+  border-color: #47584a !important;
+  border-top-width: 2px !important;
+}
+.tone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tone-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border-radius: 50%;
+  background: #47584a;
+}
+.tone-legend .tone-boundary::before {
+  background: #2e6f2a;
+}
+.tone-legend .tone-wicket::before {
+  background: #9b2f22;
+}
+.tone-legend .tone-extra::before {
+  background: #a5650f;
+}
+.ball-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ball-strip > button,
+.ball-strip-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.ball-strip-plan {
+  border: 1px solid var(--track-plan);
+  border-radius: 6px;
+  color: var(--track-plan);
+  font-weight: 600;
+}
+.ball-strip-plan input,
+.ball-strip-item input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.ball-strip-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 280px;
+  padding-left: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--raised);
+}
+.ball-strip-item button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+.ball-strip-item.is-hidden button {
+  opacity: 0.5;
+}
+.ball-strip-item:has(button[aria-pressed="true"]),
+.ball-strip > button[aria-pressed="true"] {
+  border-color: var(--track-actual);
+  box-shadow: inset 0 0 0 1px var(--track-actual);
+  background: var(--surface);
+}
+.ball-strip .ball-chip {
+  min-width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.ball-strip-number {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ball-strip-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.ball-details {
+  display: grid;
+  gap: 6px;
+}
+.ball-details .eyebrow,
+.ball-details-commentary {
+  margin: 0;
+}
+.ball-details-commentary {
+  font-size: 13px;
+}
+.plan-tracking-bar {
+  display: grid;
+  gap: 8px;
+}
+.plan-tracking-controls {
+  display: grid;
+  gap: 8px;
+}
+.plan-tracking-controls .plan-readout,
+.plan-tracking-controls .compare-readout {
+  margin: 0;
+}
+.plan-tracking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.plan-tracking-actions .nudges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-tracking-actions .primary {
+  flex-basis: 100%;
+}
+.expand-button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .over-tracking-views {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas:
+      "behind pitch"
+      "side pitch"
+      "aside aside";
+  }
+}
+@media (max-width: 800px) {
+  .over-tracking-views {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "behind"
+      "pitch"
+      "side"
+      "aside";
+  }
+  .over-tracking-views .track-drawing,
+  .over-view-main .track-drawing,
+  .over-view-side .track-drawing {
+    width: 100%;
+    height: auto;
+  }
+  .over-view-pitch .track-drawing {
+    width: auto;
+    height: 60dvh;
+  }
+}
+
+/* Release point: where the ball left the hand, at the bowler's own height. */
+.track-release {
+  fill: #ffffff;
+  stroke: #1c2a1f;
+  stroke-width: 1.2;
+}
+.track-actual .track-release {
+  stroke: var(--track-actual);
+}
+.track-plan .track-release {
+  stroke: var(--track-plan);
+}
+.track-intended .track-release,
+.track-ball .track-release {
+  display: none;
+}
+.track-release-label {
+  font-size: 8px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 2.5px;
+}
+.track-actual .track-release-label {
+  fill: var(--track-actual);
+}
+.track-plan .track-release-label {
+  fill: var(--track-plan);
+}
+.stump-near {
+  stroke: rgba(247, 241, 225, 0.55);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.release-guides .height-guide {
+  stroke: #8fa3ad;
+}
+.plan-preview-head .segmented {
+  margin-left: auto;
+}
+.plan-preview-head .expand-button {
+  padding: 2px 8px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
 .pitch-workshop {
   margin: 28px 0 24px;
   padding: 26px;
@@ -3269,6 +3728,13 @@ body:has(.live-match) .site-footer {
 .profile-controls label { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; color: var(--muted); font-size: 11px; }
 .profile-controls output { color: var(--text); font-variant-numeric: tabular-nums; }
 .profile-controls input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.fine-tune { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.fine-tune summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 650; }
+.fine-tune .profile-controls { margin-top: 12px; }
+.preparation-presets, .weather-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.preparation-presets button, .weather-presets button { text-align: left; padding: 9px 10px; font-size: 12px; font-weight: 650; }
+.preparation-presets button span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 400; }
+.weather-presets button { text-align: center; }
 .weather-controls { grid-template-columns: 1fr 1fr; }
 .impact-note { margin: 18px 0 0; padding: 12px; border-left: 3px solid var(--accent); background: #eef3e9; }
 .pitch-condition-card { margin-top: 14px; padding: 16px 18px 12px; border: 1px solid var(--border); border-radius: 8px; background: #f8faf5; }
@@ -3311,10 +3777,3 @@ body:has(.live-match) .site-footer {
   .prep-tools button { min-height: 0; }
   .profile-controls, .weather-controls { grid-template-columns: 1fr; }
 }
-.fine-tune { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-.fine-tune summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 650; }
-.fine-tune .profile-controls { margin-top: 12px; }
-.preparation-presets, .weather-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.preparation-presets button, .weather-presets button { text-align: left; padding: 9px 10px; font-size: 12px; font-weight: 650; }
-.preparation-presets button span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 400; }
-.weather-presets button { text-align: center; }

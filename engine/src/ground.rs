@@ -22,7 +22,11 @@ pub struct Outfield {
 
 impl Default for Outfield {
     fn default() -> Self {
-        Outfield { rolling_decel: 1.9, restitution: 0.42, friction: 0.45 }
+        Outfield {
+            rolling_decel: 1.9,
+            restitution: 0.42,
+            friction: 0.45,
+        }
     }
 }
 
@@ -57,12 +61,24 @@ impl Ground {
         for i in 0..N {
             let th = TAU * i as f64 / N as f64;
             let (c, s) = (cos(th), sin(th));
-            let a = if c >= 0.0 { spec.straight_b } else { spec.straight_a };
-            let b = if s >= 0.0 { spec.square_pos } else { spec.square_neg };
+            let a = if c >= 0.0 {
+                spec.straight_b
+            } else {
+                spec.straight_a
+            };
+            let b = if s >= 0.0 {
+                spec.square_pos
+            } else {
+                spec.square_neg
+            };
             let r = 1.0 / sqrt((c * c) / (a * a) + (s * s) / (b * b));
             boundary.push(Vec2::new(r * c, r * s));
         }
-        Ground { name: spec.name.clone(), boundary, outfield: spec.outfield.clone() }
+        Ground {
+            name: spec.name.clone(),
+            boundary,
+            outfield: spec.outfield.clone(),
+        }
     }
 
     /// Point-in-polygon (ray casting), ground frame.
@@ -110,7 +126,11 @@ impl Ground {
         if self.boundary.len() < 8 {
             return Err(format!("{}: boundary needs at least 8 vertices", self.name));
         }
-        if self.boundary.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()) {
+        if self
+            .boundary
+            .iter()
+            .any(|p| !p.x.is_finite() || !p.y.is_finite())
+        {
             return Err(format!("{}: non-finite boundary vertex", self.name));
         }
         for &stumps in &[Vec2::new(-HALF_PITCH, 0.0), Vec2::new(HALF_PITCH, 0.0)] {
@@ -118,7 +138,10 @@ impl Ground {
                 let dir = Vec2::from_angle(PI * 2.0 * k as f64 / 16.0);
                 let d = self.distance_to_rope(stumps, dir);
                 if !(40.0..=110.0).contains(&d) {
-                    return Err(format!("{}: boundary {d:.1} m from a set of stumps is outside 40–110 m", self.name));
+                    return Err(format!(
+                        "{}: boundary {d:.1} m from a set of stumps is outside 40–110 m",
+                        self.name
+                    ));
                 }
             }
         }
@@ -135,7 +158,8 @@ pub struct GroundView<'a> {
 
 impl<'a> GroundView<'a> {
     pub fn contains(&self, p_world: Vec2) -> bool {
-        self.ground.contains(world_to_ground(p_world, self.striker_end))
+        self.ground
+            .contains(world_to_ground(p_world, self.striker_end))
     }
 
     pub fn distance_to_rope(&self, from_world: Vec2, dir_world: Vec2) -> f64 {
@@ -184,8 +208,14 @@ mod tests {
     fn view_flips_with_ends() {
         let g = Ground::from_spec(&spec());
         // Straight hit from the striker: rope is behind the *bowler's* end.
-        let a = GroundView { ground: &g, striker_end: End::A };
-        let b = GroundView { ground: &g, striker_end: End::B };
+        let a = GroundView {
+            ground: &g,
+            striker_end: End::A,
+        };
+        let b = GroundView {
+            ground: &g,
+            striker_end: End::B,
+        };
         let da = a.distance_to_rope(Vec2::ZERO, Vec2::new(1.0, 0.0));
         let db = b.distance_to_rope(Vec2::ZERO, Vec2::new(1.0, 0.0));
         assert!((da - (70.0 + HALF_PITCH)).abs() < 0.3, "{da}");

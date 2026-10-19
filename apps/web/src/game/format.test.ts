@@ -27,8 +27,8 @@ describe("bowling labels mirror players.rs", () => {
   ] as const)("labels %s %s", (arm, style, label) =>
     expect(bowlingLabel(bowler(arm, style, 80))).toBe(label),
   );
-  it("identifies players who do not bowl", () =>
-    expect(bowlingLabel({ bowling: null } as Player)).toBe("Does not bowl"));
+  it("identifies the wicketkeeper as the bowling exception", () =>
+    expect(bowlingLabel({ bowling: null, role: "WicketKeeper" } as Player)).toBe("Cannot bowl (WK)"));
 });
 
 it("shows ties without inventing a super over", () => {

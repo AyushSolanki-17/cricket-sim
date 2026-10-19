@@ -42,8 +42,16 @@ pub fn bowler(arm: BowlingArm, archetype: BowlArchetype, tier: f64) -> Player {
             keeper: false,
             batting: cts_engine::content::BatArchetype::Tailender,
             batting_tier: 30.0,
-            bowling: Some(BowlSpec { arm, archetype, tier }),
+            bowling: Some(BowlSpec {
+                arm,
+                archetype,
+                tier,
+                natural_swing: None,
+                craft: None,
+            }),
             fielding_tier: 60.0,
+            technique: None,
+            height_m: None,
         },
         1,
     )

@@ -52,17 +52,41 @@ pub struct SpinRecipe {
 impl DeliveryFamily {
     pub fn is_pace(self) -> bool {
         use DeliveryFamily::*;
-        matches!(self, SeamUp | Outswinger | Inswinger | WobbleSeam | OffCutter | LegCutter | KnuckleBall | BackOfHand)
+        matches!(
+            self,
+            SeamUp
+                | Outswinger
+                | Inswinger
+                | WobbleSeam
+                | OffCutter
+                | LegCutter
+                | KnuckleBall
+                | BackOfHand
+        )
     }
 
     /// Disguised out of the hand: the batter must read it.
     pub fn is_variation(self) -> bool {
         use DeliveryFamily::*;
-        matches!(self, OffCutter | LegCutter | KnuckleBall | BackOfHand | Quicker | TopSpinner | Slider | WrongUn | Flipper)
+        matches!(
+            self,
+            OffCutter
+                | LegCutter
+                | KnuckleBall
+                | BackOfHand
+                | Quicker
+                | TopSpinner
+                | Slider
+                | WrongUn
+                | Flipper
+        )
     }
 
     pub fn is_slower_ball(self) -> bool {
-        matches!(self, DeliveryFamily::KnuckleBall | DeliveryFamily::BackOfHand)
+        matches!(
+            self,
+            DeliveryFamily::KnuckleBall | DeliveryFamily::BackOfHand
+        )
     }
 
     /// The stock ball a batter assumes if they fail to read this one.
@@ -90,7 +114,13 @@ impl DeliveryFamily {
 
     pub fn spin_recipe(self) -> SpinRecipe {
         use DeliveryFamily::*;
-        let r = |turn, top, side, rpm, reverses| SpinRecipe { turn, top, side, rpm, reverses };
+        let r = |turn, top, side, rpm, reverses| SpinRecipe {
+            turn,
+            top,
+            side,
+            rpm,
+            reverses,
+        };
         match self {
             SeamUp | Outswinger | Inswinger => r(0.0, -1.0, 0.0, 1.0, false),
             WobbleSeam => r(0.1, -0.9, 0.0, 0.8, false),
@@ -115,7 +145,11 @@ impl DeliveryFamily {
             BowlingStyle::WristSpin => -1.0,
             _ => 1.0,
         };
-        let flip = if self.spin_recipe().reverses { -1.0 } else { 1.0 };
+        let flip = if self.spin_recipe().reverses {
+            -1.0
+        } else {
+            1.0
+        };
         arm.sign() * base * flip
     }
 
@@ -171,7 +205,14 @@ pub enum LengthBand {
 }
 
 impl LengthBand {
-    pub const ALL: [LengthBand; 6] = [LengthBand::Yorker, LengthBand::Full, LengthBand::Good, LengthBand::BackOfLength, LengthBand::Short, LengthBand::Bouncer];
+    pub const ALL: [LengthBand; 6] = [
+        LengthBand::Yorker,
+        LengthBand::Full,
+        LengthBand::Good,
+        LengthBand::BackOfLength,
+        LengthBand::Short,
+        LengthBand::Bouncer,
+    ];
 
     pub fn metres(self, spin: bool) -> f64 {
         use LengthBand::*;
@@ -233,7 +274,15 @@ pub enum LineBand {
 }
 
 impl LineBand {
-    pub const ALL: [LineBand; 7] = [LineBand::WideOutsideOff, LineBand::OutsideOff, LineBand::FourthStump, LineBand::OffStump, LineBand::Middle, LineBand::LegStump, LineBand::Pads];
+    pub const ALL: [LineBand; 7] = [
+        LineBand::WideOutsideOff,
+        LineBand::OutsideOff,
+        LineBand::FourthStump,
+        LineBand::OffStump,
+        LineBand::Middle,
+        LineBand::LegStump,
+        LineBand::Pads,
+    ];
 
     /// Off side positive, metres from middle stump.
     pub fn metres(self) -> f64 {

@@ -1,4 +1,4 @@
-import type { BallTrack, Handedness, StumpLine, StumpsVerdict } from "@cricket-sim/engine";
+import type { BallTrack, DeliveryEvent, Handedness, StumpLine, StumpsVerdict, TrackPoint } from "@cricket-sim/engine";
 
 /** Laws-of-cricket geometry in the engine's delivery frame (metres). */
 export const PITCH_LENGTH = 20.12;
@@ -16,6 +16,28 @@ export type Point = readonly [number, number];
  */
 export function offSign(hand: Handedness): 1 | -1 {
   return hand === "Right" ? -1 : 1;
+}
+
+/** Where the keeper's eye is: just behind the striker's stumps, crouched, looking at the bowler. */
+export const KEEPER_EYE = { x: -2.4, z: 1.1 };
+
+/**
+ * The wicketkeeper's view: perspective from behind the striker's stumps,
+ * looking straight down the pitch at the bowler. The camera is level, so the
+ * horizon sits at a fixed height on screen and a release point's height above
+ * or below it reads directly. Seen from this end, a right-hander's off side is
+ * on screen-right (the mirror of the bowler's-end views). Returns null for
+ * points beside or behind the camera.
+ */
+export function keeperProjector(hand: Handedness, width: number, height: number) {
+  const focal = 1.75 * width;
+  const horizon = height * 0.42;
+  const sign = -offSign(hand);
+  return (x: number, off: number, z: number): Point | null => {
+    const depth = x - KEEPER_EYE.x;
+    if (depth < 0.6) return null;
+    return [width / 2 + (focal * sign * off) / depth, horizon - (focal * (z - KEEPER_EYE.z)) / depth];
+  };
 }
 
 /** Top-down pitch, striker's stumps at the top. The lateral scale is exaggerated so movement is visible. */
@@ -159,4 +181,70 @@ export function describeDelivery(actual: BallTrack, intended: BallTrack | null, 
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A ball as it appears in an over-by-over comparison: its number in the over (1-based, extras included). */
+export type NumberedBall = { delivery: DeliveryEvent; number: number };
+
+function numbered(deliveries: readonly DeliveryEvent[]): NumberedBall[] {
+  const counts = new Map<number, number>();
+  return deliveries.map((delivery) => {
+    const n = (counts.get(delivery.record.over) ?? 0) + 1;
+    counts.set(delivery.record.over, n);
+    return { delivery, number: n };
+  });
+}
+
+/** Every delivery of one over, in order. */
+export function ballsOfOver(deliveries: readonly DeliveryEvent[], innings: number, over: number): NumberedBall[] {
+  return numbered(deliveries.filter((d) => d.record.innings === innings && d.record.over === over));
+}
+
+/** A bowler's current spell this innings: their latest over and every over they bowled before it without a break. */
+export function spellBalls(deliveries: readonly DeliveryEvent[], innings: number, bowler: number): NumberedBall[] {
+  const mine = deliveries.filter((d) => d.record.innings === innings && d.record.bowler === bowler);
+  const overs = [...new Set(mine.map((d) => d.record.over))].sort((a, b) => b - a);
+  let first = overs[0];
+  for (const over of overs.slice(1)) {
+    if (first === undefined || first - over !== 2) break;
+    first = over;
+  }
+  return first === undefined ? [] : numbered(mine.filter((d) => d.record.over >= first));
+}
+
+/** How a planned ball compares with one already bowled, in a captain's words. */
+export function comparePlan(plan: BallTrack, bowled: BallTrack, name: string): string {
+  const parts: string[] = [];
+  if (plan.pitched && bowled.pitched) {
+    const d = plan.pitched.x - bowled.pitched.x;
+    if (Math.abs(d) >= 0.1) parts.push(`pitches ${Math.abs(d).toFixed(1)} m ${d > 0 ? "shorter" : "fuller"}`);
+  } else if (plan.pitched && !bowled.pitched) parts.push("pitches, where that one was a full toss");
+  if (plan.stumps && bowled.stumps) {
+    const d = plan.stumps.off - bowled.stumps.off;
+    if (Math.abs(d) >= 0.02) parts.push(`passes the stumps ${cm(d)} ${d > 0 ? "wider of off" : "further to leg"}`);
+  }
+  return parts.length ? `This plan against ${name}: ${parts.join(", ")}.` : `This plan follows ${name}'s line and length.`;
+}
+
+const OTHER_SIDE: Record<StumpLine, StumpLine> = { outside_off: "outside_leg", in_line: "in_line", outside_leg: "outside_off" };
+
+/**
+ * A track bowled to a batter of hand `from`, expressed in the frame of a batter
+ * of hand `to`, so balls to left- and right-handers can share one drawing on
+ * the same physical pitch. The ball itself is unchanged.
+ */
+export function trackForHand(track: BallTrack, from: Handedness, to: Handedness): BallTrack {
+  if (from === to) return track;
+  const m = (p: TrackPoint): TrackPoint => ({ ...p, off: -p.off });
+  return {
+    ...track,
+    release: m(track.release),
+    pitched: track.pitched && m(track.pitched),
+    pitched_line: track.pitched_line && OTHER_SIDE[track.pitched_line],
+    swing: -track.swing,
+    deviation: -track.deviation,
+    path: track.path.map(m),
+    stopped: track.stopped && { ...track.stopped, at: m(track.stopped.at), line: OTHER_SIDE[track.stopped.line] },
+    stumps: track.stumps && { ...track.stumps, off: -track.stumps.off },
+  };
 }

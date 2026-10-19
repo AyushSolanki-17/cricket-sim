@@ -81,7 +81,7 @@ it.each(["human", "ai"] as const)(
       if (typeof speed === "number") expect(presentations).toBe(count);
       await controller.dispose();
     }
-    expect(new Set(hashes)).toEqual(new Set(["f769ac343044d941"]));
+    expect(new Set(hashes)).toEqual(new Set(["4bc1ae3b665db39e"]));
     expect(new Set(counts).size).toBe(1);
   },
 );

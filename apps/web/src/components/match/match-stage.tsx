@@ -5,7 +5,7 @@ import type { DeliveryEvent, MatchView } from "@cricket-sim/engine";
 import type { MatchController, MatchState } from "@/engine/controller";
 import { GroundView } from "@/components/ground/ground-view";
 import type { GroundCamera } from "@/components/ground/draw-ground";
-import { BallTracking } from "@/components/tracking/ball-tracking";
+import { OverReplay } from "@/components/tracking/over-tracking";
 import { deliveryKind, deliveryLabel } from "@/game/delivery-label";
 import { PlaybackControls } from "./playback-controls";
 import { PitchConditionCard } from "./pitch-condition-card";
@@ -20,8 +20,8 @@ function readBoundaryPreference(): boolean {
   }
 }
 
-/** Last-ball tracking in a dialog, so the desk never rearranges between balls. */
-function LastBallTracking({ lastBall, view }: { lastBall: DeliveryEvent | undefined; view: MatchView }) {
+/** Ball tracking of the over in a full-window dialog, so the desk never rearranges between balls. */
+function LastBallTracking({ lastBall, deliveries, view }: { lastBall: DeliveryEvent | undefined; deliveries: readonly DeliveryEvent[]; view: MatchView }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -38,7 +38,7 @@ function LastBallTracking({ lastBall, view }: { lastBall: DeliveryEvent | undefi
       >
         Ball tracking
       </button>
-      <dialog ref={dialog} className="analysis-dialog tracking-dialog" aria-label="Ball tracking" onClose={() => setOpen(false)}>
+      <dialog ref={dialog} className="analysis-dialog tracking-dialog tracking-full" aria-label="Ball tracking" onClose={() => setOpen(false)}>
         <div className="analysis-head">
           <h2>Ball tracking</h2>
           <button onClick={() => dialog.current?.close()}>
@@ -46,8 +46,8 @@ function LastBallTracking({ lastBall, view }: { lastBall: DeliveryEvent | undefi
           </button>
         </div>
         {open && lastBall && (
-          <section className="tracking-card" aria-label="Ball tracking of the last delivery">
-            <BallTracking key={`${lastBall.record.innings}-${lastBall.record.seq}`} delivery={lastBall} view={view} />
+          <section className="tracking-card" aria-label="Ball tracking of the over">
+            <OverReplay key={`${lastBall.record.innings}-${lastBall.record.seq}`} deliveries={deliveries} lastBall={lastBall} view={view} />
           </section>
         )}
       </dialog>
@@ -61,6 +61,7 @@ export function MatchStage({
   state,
   view,
   lastBall,
+  deliveries,
   planning,
   onCamera,
   onFieldSlot,
@@ -69,6 +70,7 @@ export function MatchStage({
   state: MatchState;
   view: MatchView;
   lastBall: DeliveryEvent | undefined;
+  deliveries: readonly DeliveryEvent[];
   planning: boolean;
   onCamera(camera: GroundCamera): void;
   onFieldSlot(element: HTMLDivElement | null): void;
@@ -100,7 +102,7 @@ export function MatchStage({
             <span className="last-ball-text">Awaiting the opening delivery</span>
           )}
         </p>
-        <LastBallTracking lastBall={lastBall} view={view} />
+        <LastBallTracking lastBall={lastBall} deliveries={deliveries} view={view} />
         <label className="switch">
           <input
             type="checkbox"

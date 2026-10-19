@@ -2,7 +2,9 @@
 //! (MASTER_SPEC §17.4): every claim here is a recorded fact.
 
 use crate::batting::contact::ContactKind;
-use crate::batting::{spec, Shot};
+use crate::batting::footwork::Premeditation;
+use crate::batting::technique::TechniqueFlaw;
+use crate::batting::{spec, BatPlane, Footwork, Shot};
 use crate::content::Team;
 use crate::delivery::{line, LengthBand};
 use crate::events::{DeliveryRecord, FieldingEventKind};
@@ -27,6 +29,94 @@ fn region(angle: f64) -> &'static str {
     }
 }
 
+/// How a wicket fell, as a short category (for statistics) — every part of it
+/// read from the record: the feet, the contact, the flaw, where the catch went.
+pub fn dismissal_mode(r: &DeliveryRecord) -> Option<&'static str> {
+    let w = r.adjudication.wicket?;
+    let d = &r.decision;
+    let c = &r.contact;
+    let sweeping = matches!(d.shot, Shot::Sweep | Shot::SlogSweep | Shot::ReverseSweep);
+    Some(match w.kind {
+        DismissalKind::Caught => {
+            let pos = r
+                .fielding
+                .iter()
+                .find(|f| f.kind == FieldingEventKind::Caught)
+                .map(|f| f.position.as_str())
+                .unwrap_or("");
+            match c.kind {
+                _ if w.fielder == Some(r.bowler) => "caught and bowled",
+                ContactKind::OutsideEdge | ContactKind::InsideEdge if pos == "wicketkeeper" => {
+                    "edged, caught behind"
+                }
+                ContactKind::OutsideEdge if pos.contains("slip") || pos.contains("gully") => {
+                    "edged to the cordon"
+                }
+                ContactKind::OutsideEdge | ContactKind::InsideEdge => "edged, caught",
+                ContactKind::TopEdge => "top edge, caught",
+                ContactKind::BottomEdge => "bottom edge, caught",
+                ContactKind::Glove => "gloved or fended, caught",
+                _ if ["deep", "long", "third man", "fine leg"]
+                    .iter()
+                    .any(|d| pos.contains(d))
+                    || r.hit.as_ref().is_some_and(|h| h.distance > 45.0) =>
+                {
+                    "caught in the deep"
+                }
+                _ if c.quality < 0.5 => "mistimed, caught in the ring",
+                _ => "caught in the ring",
+            }
+        }
+        DismissalKind::Bowled => match c.kind {
+            ContactKind::InsideEdge | ContactKind::BottomEdge => "played on",
+            k if k.touched_bat() => "played on",
+            _ if c.flaw == Some(TechniqueFlaw::Gate) => "bowled through the gate",
+            _ if d.shot == Shot::Leave => "bowled, shouldering arms",
+            _ if r.flight.height_at_stumps.is_some_and(|h| h < 0.2)
+                && r.flight.pitched_at.is_some_and(|p| p < 2.0) =>
+            {
+                "bowled, yorked"
+            }
+            _ if sweeping || spec(d.shot).plane == BatPlane::Horizontal => {
+                "bowled, missing across the line"
+            }
+            _ => "bowled, beaten",
+        },
+        DismissalKind::Lbw => match d.footwork {
+            _ if d.shot == Shot::Leave => "lbw, padding up",
+            _ if sweeping => "lbw, sweeping",
+            _ if d.caught_on_crease => "lbw, caught on the crease",
+            _ if c.flaw == Some(TechniqueFlaw::FallingOver) => "lbw, falling over",
+            Footwork::Back => "lbw, on the back foot",
+            _ if spec(d.shot).plane == BatPlane::Horizontal => "lbw, across the line",
+            _ => "lbw, on the front foot",
+        },
+        DismissalKind::Stumped => "stumped",
+        DismissalKind::RunOut => "run out",
+        DismissalKind::HitWicket => "hit wicket",
+    })
+}
+
+/// What the feet did, when it is worth saying.
+fn footwork_phrase(r: &DeliveryRecord) -> Option<&'static str> {
+    let d = &r.decision;
+    match d.premeditated {
+        Some(Premeditation::Advance) => return Some("Charges down the pitch"),
+        Some(Premeditation::Sweep) => return Some("Down on one knee early"),
+        Some(Premeditation::Ramp) => return Some("Stays deep for the ramp"),
+        None => {}
+    }
+    if d.caught_on_crease {
+        Some("Caught on the crease")
+    } else if d.wrong_foot && d.footwork == Footwork::Back {
+        Some("Goes back to one that was full")
+    } else if d.wrong_foot {
+        Some("Lunges forward to a short one")
+    } else {
+        None
+    }
+}
+
 pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
     let bowler = bowling.player(r.bowler);
     let batter = batting.player(r.striker);
@@ -37,17 +127,40 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
 
     // The delivery.
     let fam = r.intent.family.label(prof.style, prof.arm);
-    let len = r.flight.pitched_at.map(|l| LengthBand::classify(l, spin).name()).unwrap_or("full toss");
+    let len = r
+        .flight
+        .pitched_at
+        .map(|l| LengthBand::classify(l, spin).name())
+        .unwrap_or("full toss");
     let ln = r.flight.line_at_stumps.map(line::describe).unwrap_or("");
     s += &format!("{:.0} km/h {fam}, {len} {ln}", r.release.speed_kmh);
     let mv = r.flight.air_movement;
     if !spin && mv.abs() > 0.08 {
-        s += &format!(", {} {:.0} cm in the air", if mv > 0.0 { "swinging away" } else { "swinging in" }, mv.abs() * 100.0);
+        s += &format!(
+            ", {} {:.0} cm in the air",
+            if mv > 0.0 {
+                "swinging away"
+            } else {
+                "swinging in"
+            },
+            mv.abs() * 100.0
+        );
     }
     let pm = r.flight.pitch_movement;
     if pm.abs() > 0.06 {
-        let verb = if spin || r.intent.family == crate::delivery::DeliveryFamily::OffCutter || r.intent.family == crate::delivery::DeliveryFamily::LegCutter { "turning" } else { "seaming" };
-        s += &format!(", {verb} {} {:.0} cm", if pm > 0.0 { "away" } else { "in" }, pm.abs() * 100.0);
+        let verb = if spin
+            || r.intent.family == crate::delivery::DeliveryFamily::OffCutter
+            || r.intent.family == crate::delivery::DeliveryFamily::LegCutter
+        {
+            "turning"
+        } else {
+            "seaming"
+        };
+        s += &format!(
+            ", {verb} {} {:.0} cm",
+            if pm > 0.0 { "away" } else { "in" },
+            pm.abs() * 100.0
+        );
     }
     if r.release.reverse_grip && mv.abs() > 0.05 {
         s += " (reverse swing)";
@@ -59,12 +172,32 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
 
     // The batter.
     let shot = spec(r.decision.shot).name;
+    if let Some(f) = footwork_phrase(r) {
+        s += &format!("{f}. ");
+    }
     s += &match (r.decision.shot, r.contact.kind) {
         (Shot::Leave, _) => "Left alone".to_string(),
-        (_, ContactKind::Middle) => format!("{} {}, {}", capital(shot), if r.contact.quality > 0.75 { "beautifully timed" } else { "connects" }, r.contact.direction.map(region).unwrap_or("")),
+        (_, ContactKind::Middle)
+            if r.contact.quality < 0.45 && r.contact.launch.is_some_and(|l| l > 35.0) =>
+        {
+            format!("{} - mistimed, it goes up high", capital(shot))
+        }
+        (_, ContactKind::Middle) => format!(
+            "{} {}, {}",
+            capital(shot),
+            if r.contact.quality > 0.75 {
+                "beautifully timed"
+            } else {
+                "connects"
+            },
+            r.contact.direction.map(region).unwrap_or("")
+        ),
         (_, ContactKind::Miss) => format!("Goes for the {shot} and is beaten"),
         (_, k) => format!("{} - {}", capital(shot), k.name()),
     };
+    if let Some(f) = r.contact.flaw {
+        s += &format!(" ({})", f.describe());
+    }
     s += ". ";
 
     for f in &r.fielding {
@@ -72,8 +205,12 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
         match f.kind {
             FieldingEventKind::Dropped => s += &format!("Dropped by {who} at {}! ", f.position),
             FieldingEventKind::Misfield => s += &format!("Misfield by {who}. "),
-            FieldingEventKind::DiveStop if f.difficulty > 0.2 => s += &format!("Superb diving stop by {who}. "),
-            FieldingEventKind::DiveStop => s += &format!("Diving stop by {who} at {}. ", f.position),
+            FieldingEventKind::DiveStop if f.difficulty > 0.2 => {
+                s += &format!("Superb diving stop by {who}. ")
+            }
+            FieldingEventKind::DiveStop => {
+                s += &format!("Diving stop by {who} at {}. ", f.position)
+            }
             FieldingEventKind::KeeperMiss => s += "Keeper can't gather it. ",
             _ => {}
         }
@@ -93,17 +230,35 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
     }
     if let Some(w) = a.wicket {
         let out = batting.player(w.batter).name.as_str();
-        let by = w.fielder.map(|f| bowling.player(f).name.clone()).unwrap_or_default();
+        let by = w
+            .fielder
+            .map(|f| bowling.player(f).name.clone())
+            .unwrap_or_default();
+        let how = dismissal_mode(r).unwrap_or("");
         s += &match w.kind {
-            DismissalKind::Bowled => "BOWLED! Stumps rearranged.".to_string(),
-            DismissalKind::Lbw => "LBW! Trapped in front.".to_string(),
-            DismissalKind::Caught if w.fielder == Some(r.bowler) => "CAUGHT AND BOWLED!".to_string(),
+            DismissalKind::Bowled => format!("BOWLED! {}.", capital(how)),
+            DismissalKind::Lbw => format!("LBW! {}.", capital(how.trim_start_matches("lbw, "))),
+            DismissalKind::Caught if w.fielder == Some(r.bowler) => {
+                "CAUGHT AND BOWLED!".to_string()
+            }
             DismissalKind::Caught => {
-                let pos = r.fielding.iter().find(|f| matches!(f.kind, FieldingEventKind::Caught)).map(|f| f.position.clone()).unwrap_or_default();
-                format!("CAUGHT by {by} at {pos}!")
+                let pos = r
+                    .fielding
+                    .iter()
+                    .find(|f| matches!(f.kind, FieldingEventKind::Caught))
+                    .map(|f| f.position.clone())
+                    .unwrap_or_default();
+                format!("CAUGHT by {by} at {pos}! {}.", capital(how))
             }
             DismissalKind::Stumped => format!("STUMPED by {by}!"),
-            DismissalKind::RunOut => format!("RUN OUT! {out} is short{}", if r.running.run_out.is_some_and(|ro| ro.direct_hit) { ", direct hit" } else { "" }),
+            DismissalKind::RunOut => format!(
+                "RUN OUT! {out} is short{}",
+                if r.running.run_out.is_some_and(|ro| ro.direct_hit) {
+                    ", direct hit"
+                } else {
+                    ""
+                }
+            ),
             DismissalKind::HitWicket => "HIT WICKET!".to_string(),
         };
         s += &format!(" {out} departs.");
@@ -116,7 +271,11 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
         Some(4) => s += " Four byes.",
         _ if a.wicket.is_none() => {
             let total = a.total_runs();
-            s += &if total == 0 { "No run.".to_string() } else { format!("{total} run{}.", if total == 1 { "" } else { "s" }) };
+            s += &if total == 0 {
+                "No run.".to_string()
+            } else {
+                format!("{total} run{}.", if total == 1 { "" } else { "s" })
+            };
         }
         _ => {}
     }

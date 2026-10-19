@@ -3,6 +3,7 @@ import type { BowlingAction } from "./BowlingAction.js";
 import type { BowlingArm } from "./BowlingArm.js";
 import type { BowlingSkills } from "./BowlingSkills.js";
 import type { BowlingStyle } from "./BowlingStyle.js";
+import type { BowlingTechnique } from "./BowlingTechnique.js";
 import type { DeliveryFamily } from "./DeliveryFamily.js";
 
-export type BowlingProfile = { arm: BowlingArm, style: BowlingStyle, action: BowlingAction, skills: BowlingSkills, repertoire: Array<DeliveryFamily>, };
+export type BowlingProfile = { arm: BowlingArm, style: BowlingStyle, action: BowlingAction, skills: BowlingSkills, repertoire: Array<DeliveryFamily>, technique: BowlingTechnique, };
