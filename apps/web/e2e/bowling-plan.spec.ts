@@ -13,6 +13,7 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await bowlFirst(page);
   // Before the first ball, while the bowler is chosen, a field is already on the ground.
@@ -129,6 +130,7 @@ test("a field the captain moves is saved and comes back for the same bowler and 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await bowlFirst(page);
   const panel = page.getByRole("region", { name: "Bowling plan" });

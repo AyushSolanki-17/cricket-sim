@@ -6,6 +6,7 @@ import type { MatchController, MatchState } from "@/engine/controller";
 import { GroundView } from "@/components/ground/ground-view";
 import type { GroundCamera } from "@/components/ground/draw-ground";
 import { OverReplay } from "@/components/tracking/over-tracking";
+import { TrackDrawing, type TrackLayer } from "@/components/tracking/ball-tracking";
 import { deliveryKind, deliveryLabel } from "@/game/delivery-label";
 import { PlaybackControls } from "./playback-controls";
 import { PitchConditionCard } from "./pitch-condition-card";
@@ -76,6 +77,20 @@ export function MatchStage({
   onFieldSlot(element: HTMLDivElement | null): void;
 }) {
   const [showBoundary, setShowBoundary] = useState(readBoundaryPreference);
+  const [stageView, setStageView] = useState<"ground" | "pitch">("ground");
+  // Planning happens on the ground: switch back to it when planning starts.
+  const [wasPlanning, setWasPlanning] = useState(planning);
+  if (planning !== wasPlanning) {
+    setWasPlanning(planning);
+    if (planning) setStageView("ground");
+  }
+  const pitchLayers: TrackLayer[] = lastBall
+    ? [
+        { track: lastBall.tracking.intended, kind: "intended" },
+        { track: lastBall.tracking.actual, kind: "actual" },
+      ]
+    : [];
+  const striker = lastBall && view.teams.flatMap((team) => team.players).find((player) => player.id === lastBall.record.striker);
   function toggleBoundary(value: boolean) {
     setShowBoundary(value);
     try {
@@ -87,6 +102,10 @@ export function MatchStage({
   return (
     <section className="match-stage" aria-label="Match stage">
       <div className="stage-bar">
+        <nav className="stage-tabs" aria-label="Match view">
+          <button type="button" aria-current={stageView === "ground" ? "page" : undefined} onClick={() => setStageView("ground")}>Ground view</button>
+          <button type="button" aria-current={stageView === "pitch" ? "page" : undefined} onClick={() => setStageView("pitch")}>Pitch view</button>
+        </nav>
         <p className="last-ball" aria-live="polite" title={lastBall?.commentary}>
           {lastBall ? (
             <>
@@ -103,7 +122,7 @@ export function MatchStage({
           )}
         </p>
         <LastBallTracking lastBall={lastBall} deliveries={deliveries} view={view} />
-        <label className="switch">
+        {stageView === "ground" && <label className="switch">
           <input
             type="checkbox"
             role="switch"
@@ -111,9 +130,9 @@ export function MatchStage({
             onChange={(event) => toggleBoundary(event.target.checked)}
           />
           Boundary sizes
-        </label>
+        </label>}
       </div>
-      <div className="stage-body">
+      <div className="stage-body" hidden={stageView !== "ground"}>
         <GroundView
           controller={controller}
           state={state}
@@ -124,7 +143,14 @@ export function MatchStage({
           onFieldSlot={onFieldSlot}
         />
       </div>
-      <PitchConditionCard view={view} deliveries={deliveries} />
+      {stageView === "pitch" && <div className="pitch-stage-view">
+        <PitchConditionCard view={view} deliveries={deliveries} />
+        {lastBall ? <section className="pitch-stage-tracking" aria-label="Latest delivery pitch view">
+          <div><p className="eyebrow">LATEST DELIVERY · {lastBall.record.over + 1}.{lastBall.record.ball}</p><h2>{lastBall.record.intent.label}</h2></div>
+          <TrackDrawing hand={striker?.bats ?? "Right"} layers={pitchLayers} view="pitch" animate={false} label="Latest delivery, pitch map view" />
+          <p className="pitch-stage-caption">Dashed line: intended · Solid line: bowled</p>
+        </section> : <p className="pitch-stage-empty">The pitch map will appear after the first delivery.</p>}
+      </div>}
       <PlaybackControls controller={controller} state={state} />
     </section>
   );
