@@ -99,15 +99,23 @@ const NAMED: &[&str] = &[
 
 /// The standard position nearest to a batter-frame angle, on the rope or in the ring.
 pub fn nearest_position(angle: f64, deep: bool) -> Placement {
-    NAMED
+    positions_near(angle, deep)
+        .into_iter()
+        .next()
+        .expect("named positions")
+}
+
+/// The standard positions on the rope or in the ring, nearest to a
+/// batter-frame angle first.
+pub fn positions_near(angle: f64, deep: bool) -> Vec<Placement> {
+    let d = |p: &Placement| ((p.angle - angle + 540.0) % 360.0 - 180.0).abs();
+    let mut out: Vec<Placement> = NAMED
         .iter()
         .map(|n| position(n))
         .filter(|p| (p.dist <= 0.0) == deep && (deep || p.dist > 15.0))
-        .min_by(|a, b| {
-            let d = |p: &Placement| ((p.angle - angle + 540.0) % 360.0 - 180.0).abs();
-            d(a).total_cmp(&d(b))
-        })
-        .expect("named positions")
+        .collect();
+    out.sort_by(|a, b| d(a).total_cmp(&d(b)));
+    out
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]

@@ -6,11 +6,14 @@ import type {
   Command,
   Decision,
   DeliveryEvent,
+  Elevation,
   Event,
+  FootPlan,
   MatchView,
+  ScoringArea,
 } from "@cricket-sim/engine";
 import type { MatchController } from "@/engine/controller";
-import { BowlingPanel, type FieldDesk, type PlanTab } from "./bowling-panel";
+import { BowlingPanel, Segmented, type FieldDesk, type PlanTab } from "./bowling-panel";
 import { BowlingIcon, RoleIcon } from "./player-icon";
 
 function IntentSlider({
@@ -129,14 +132,27 @@ function BattingPanel({
   submit(command: Command): void;
   auto: React.ReactNode;
 }) {
-  const [aggression, setAggression] = useState(decision.previous?.aggression ?? decision.recommended.aggression ?? 0.5);
-  const [running, setRunning] = useState(decision.previous?.running ?? decision.recommended.running ?? 0.5);
+  const { options, previous, recommended } = decision;
+  const [aggression, setAggression] = useState(previous?.aggression ?? recommended.aggression ?? 0.5);
+  const [running, setRunning] = useState(previous?.running ?? recommended.running ?? 0.5);
+  const [area, setArea] = useState<ScoringArea | "natural">(previous?.area ?? recommended.area ?? "natural");
+  const [elevation, setElevation] = useState<Elevation | "natural">(previous?.elevation ?? recommended.elevation ?? "natural");
+  // A footwork plan for the other kind of bowler (a ramp, now facing spin) starts from natural.
+  const startFeet = previous?.feet ?? recommended.feet;
+  const [feet, setFeet] = useState<FootPlan | "natural">(options.feet.some((choice) => choice.plan === startFeet) && startFeet ? startFeet : "natural");
+  const orNull = <T,>(value: T | "natural") => (value === "natural" ? null : value);
   function send(orders: BattingOrders) { submit({ type: "bat", team: decision.team, orders }); }
   return <section className="decision-panel" aria-label="Batting intent">
     <p className="eyebrow">YOUR NEXT DECISION</p><h2>Set batting intent</h2>
-    <p>The engine picks the shot; you set the risk and the running.</p>
+    <p>The engine picks the shot; you set the risk, the running and what the batter looks for. Plans are leanings, not orders: the ball still decides.</p>
     <IntentSlider label="Aggression" low="Defend" high="Attack" value={aggression} onChange={setAggression} />
     <IntentSlider label="Running" low="Safe" high="Aggressive" value={running} onChange={setRunning} />
+    <Segmented<ScoringArea | "natural"> label="Scoring area" disabled={disabled} value={area} onChange={setArea}
+      options={[{ value: "natural", label: "anywhere" }, ...options.areas.map((choice) => ({ value: choice.area, label: choice.label }))]} />
+    <Segmented<Elevation | "natural"> label="Shots in the air" short="Elevation" disabled={disabled} value={elevation} onChange={setElevation}
+      options={[{ value: "natural", label: "natural" }, ...options.elevations.map((choice) => ({ value: choice.elevation, label: choice.label }))]} />
+    <Segmented<FootPlan | "natural"> label={`Footwork against ${options.vs_spin ? "spin" : "pace"}`} short={`Footwork vs ${options.vs_spin ? "spin" : "pace"}`} disabled={disabled} value={feet} onChange={setFeet}
+      options={[{ value: "natural", label: "instinct" }, ...options.feet.map((choice) => ({ value: choice.plan, label: choice.label }))]} />
     <div className="button-row batting-presets" aria-label="Quick batting intents">
       <button disabled={disabled} onClick={() => { setAggression(0.15); setRunning(0.15); }}>Defend</button>
       <button disabled={disabled} onClick={() => { setAggression(0.35); setRunning(0.65); }}>Rotate</button>
@@ -146,7 +162,7 @@ function BattingPanel({
     <div className="decision-actions">
       {auto}
       {decision.previous && <button disabled={disabled} onClick={() => send(decision.previous!)}>Same again</button>}
-      <button className="primary decision-submit" disabled={disabled} onClick={() => send({ aggression, running })}>Play with this intent</button>
+      <button className="primary decision-submit" disabled={disabled} onClick={() => send({ aggression, running, area: orNull(area), elevation: orNull(elevation), feet: orNull(feet) })}>Play with this intent</button>
     </div>
   </section>;
 }

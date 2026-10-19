@@ -16,6 +16,10 @@
 //!    neither way and plays from the crease with pads in line.
 //!
 //! The shot is then chosen only from the shots those feet allow.
+//!
+//! A [`FootPlan`] from the batting orders leans on the first two steps: a
+//! batter told to use their feet charges more often (but not every ball), and
+//! one told to get forward moves their front/back boundary deeper.
 
 use super::decision::effective_aggression;
 use super::perception::Perception;
@@ -36,6 +40,66 @@ pub enum Premeditation {
     Ramp,
 }
 
+/// The batter's footwork plan for the ball, from the batting orders. A lean,
+/// not a rule: the batter still reads the ball, and a plan that does not fit
+/// the bowler (a ramp to a spinner) is ignored.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FootPlan {
+    /// Read every ball on its merits: nothing premeditated.
+    OnMerit,
+    /// Look to get forward: more lengths are played off the front foot.
+    Forward,
+    /// Stay back and wait for it: more lengths are played off the back foot.
+    Back,
+    /// Use the feet to the spinner.
+    Advance,
+    /// Look for the sweep against spin.
+    Sweep,
+    /// Look for the ramp against pace.
+    Ramp,
+}
+
+impl FootPlan {
+    pub const ALL: [FootPlan; 6] = [
+        FootPlan::OnMerit,
+        FootPlan::Forward,
+        FootPlan::Back,
+        FootPlan::Advance,
+        FootPlan::Sweep,
+        FootPlan::Ramp,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FootPlan::OnMerit => "play on merit",
+            FootPlan::Forward => "get forward",
+            FootPlan::Back => "stay back",
+            FootPlan::Advance => "use the feet",
+            FootPlan::Sweep => "look to sweep",
+            FootPlan::Ramp => "look to ramp",
+        }
+    }
+
+    /// Does this plan apply against this type of bowling?
+    pub fn fits(self, vs_spin: bool) -> bool {
+        match self {
+            FootPlan::Advance | FootPlan::Sweep => vs_spin,
+            FootPlan::Ramp => !vs_spin,
+            _ => true,
+        }
+    }
+
+    /// How far (m) the plan moves the length at which the batter goes back.
+    fn boundary_shift(self) -> f64 {
+        match self {
+            FootPlan::Forward => 0.7,
+            FootPlan::Back => -0.7,
+            _ => 0.0,
+        }
+    }
+}
+
 /// What the feet did, decided before the shot.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FootworkChoice {
@@ -48,10 +112,43 @@ pub struct FootworkChoice {
 pub fn premeditate(
     batter: &Player,
     aggression: f64,
+    plan: Option<FootPlan>,
     vs_spin: bool,
     rng: &mut Rng,
 ) -> Option<Premeditation> {
     let t = &batter.technique;
+    // Ordered to make a move: they look for it often, more often the more it
+    // is in their game, but never every ball. Without the shot they rarely try.
+    let ordered = |comfort: f64, base: f64, move_: Premeditation, rng: &mut Rng| {
+        let p = if comfort > 0.0 {
+            clamp(base + 0.5 * comfort, 0.0, 0.85)
+        } else {
+            0.3 * base
+        };
+        rng.chance(p).then_some(move_)
+    };
+    match plan.filter(|p| p.fits(vs_spin)) {
+        None => {}
+        Some(FootPlan::Advance) => {
+            return ordered(
+                t.comfort(Shot::AdvanceLoft),
+                0.3,
+                Premeditation::Advance,
+                rng,
+            )
+        }
+        Some(FootPlan::Sweep) => {
+            let sweeps = [Shot::Sweep, Shot::SlogSweep, Shot::ReverseSweep]
+                .map(|s| t.comfort(s))
+                .into_iter()
+                .fold(0.0, f64::max);
+            return ordered(sweeps, 0.3, Premeditation::Sweep, rng);
+        }
+        Some(FootPlan::Ramp) => {
+            return ordered(t.comfort(Shot::Scoop), 0.15, Premeditation::Ramp, rng)
+        }
+        Some(FootPlan::OnMerit | FootPlan::Forward | FootPlan::Back) => return None,
+    }
     let a = effective_aggression(aggression, batter);
     if vs_spin {
         let charge =
@@ -86,6 +183,7 @@ pub fn commit(
     p: &Perception,
     batter: &Player,
     premeditated: Option<Premeditation>,
+    plan: Option<FootPlan>,
     rng: &mut Rng,
 ) -> FootworkChoice {
     let t = &batter.technique;
@@ -101,7 +199,8 @@ pub fn commit(
         None => {}
     }
     let len = p.length_eff();
-    let boundary = front_back_boundary(batter, p.vs_spin);
+    let boundary =
+        front_back_boundary(batter, p.vs_spin) + plan.map_or(0.0, FootPlan::boundary_shift);
     let unsure = exp(-((len - boundary) / 1.0).powi(2));
     let spin_doubt = if p.vs_spin {
         1.0 + 0.5 * (1.0 - n(batter.batting.vs_spin))
@@ -264,7 +363,7 @@ mod tests {
         };
         let mut rng = Rng::from_seed(9);
         let draws: Vec<_> = (0..4000)
-            .map(|_| premeditate(&finisher, 1.0, true, &mut rng))
+            .map(|_| premeditate(&finisher, 1.0, None, true, &mut rng))
             .collect();
         assert!(
             draws.contains(&Some(Premeditation::Advance))
@@ -275,7 +374,7 @@ mod tests {
             "nobody ramps a spinner"
         );
         let vs_pace: Vec<_> = (0..4000)
-            .map(|_| premeditate(&finisher, 1.0, false, &mut rng))
+            .map(|_| premeditate(&finisher, 1.0, None, false, &mut rng))
             .collect();
         assert!(vs_pace
             .iter()
@@ -292,9 +391,9 @@ mod tests {
                     | Shot::Scoop
             )
         });
-        assert!(
-            (0..2000).all(|_| premeditate(&anchor, 1.0, true, &mut rng).is_none()
-                && premeditate(&anchor, 1.0, false, &mut rng).is_none())
-        );
+        assert!((0..2000).all(
+            |_| premeditate(&anchor, 1.0, None, true, &mut rng).is_none()
+                && premeditate(&anchor, 1.0, None, false, &mut rng).is_none()
+        ));
     }
 }

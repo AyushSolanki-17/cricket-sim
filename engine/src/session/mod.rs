@@ -29,6 +29,8 @@ mod types;
 
 pub use types::*;
 
+use crate::batting::decision::{Elevation, ScoringArea};
+use crate::batting::footwork::FootPlan;
 use crate::commentary::line_for;
 use crate::content::Team;
 use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, LineBand};
@@ -162,9 +164,13 @@ impl MatchSession {
                     out.push(Decision::Bat {
                         team: inn.batting,
                         striker: inn.striker,
+                        options: self.batting_options(inn),
                         recommended: BattingOrders {
                             aggression: Some(bi.aggression),
                             running: Some(running),
+                            area: bi.area,
+                            elevation: bi.elevation,
+                            feet: bi.feet,
                         },
                         previous: self.last_bat[inn.batting].clone(),
                     });
@@ -199,6 +205,46 @@ impl MatchSession {
             team: inn.bowling,
             eligible,
             recommended: self.m.ai_bowler(),
+        }
+    }
+
+    fn batting_options(&self, inn: &Innings) -> BattingOptions {
+        let bowler = inn.bowler.expect("over in progress");
+        let vs_spin = self.m.setup.teams[inn.bowling]
+            .player(bowler)
+            .bowling
+            .as_ref()
+            .is_some_and(|b| b.style.is_spin());
+        BattingOptions {
+            bowler,
+            vs_spin,
+            areas: ScoringArea::ALL
+                .iter()
+                .map(|&area| {
+                    let (from_deg, to_deg) = area.arc();
+                    AreaChoice {
+                        area,
+                        label: area.label().into(),
+                        from_deg,
+                        to_deg,
+                    }
+                })
+                .collect(),
+            elevations: Elevation::ALL
+                .iter()
+                .map(|&elevation| ElevationChoice {
+                    elevation,
+                    label: elevation.label().into(),
+                })
+                .collect(),
+            feet: FootPlan::ALL
+                .iter()
+                .filter(|p| p.fits(vs_spin))
+                .map(|&plan| FootPlanChoice {
+                    plan,
+                    label: plan.label().into(),
+                })
+                .collect(),
         }
     }
 
@@ -533,6 +579,9 @@ impl MatchSession {
         let (mut bi, mut running) = self.m.ai_batting();
         if let Some(orders) = self.bat_orders.take() {
             bi.aggression = orders.aggression.unwrap_or(bi.aggression);
+            bi.area = orders.area.or(bi.area);
+            bi.elevation = orders.elevation.or(bi.elevation);
+            bi.feet = orders.feet.or(bi.feet);
             running = orders.running.unwrap_or(running);
             self.last_bat[batting] = Some(orders);
         }

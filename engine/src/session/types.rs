@@ -5,6 +5,8 @@
 //! network. Enums are internally tagged with a `type` field; fields are
 //! `snake_case`, matching the event records.
 
+use crate::batting::decision::{Elevation, ScoringArea};
+use crate::batting::footwork::FootPlan;
 use crate::content::TeamSpec;
 use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, LineBand};
 use crate::environment::Weather;
@@ -111,6 +113,7 @@ pub enum Decision {
     Bat {
         team: TeamIndex,
         striker: PlayerId,
+        options: BattingOptions,
         recommended: BattingOrders,
         previous: Option<BattingOrders>,
     },
@@ -256,7 +259,46 @@ pub struct BowlingOrders {
     pub delivery: DeliveryOrder,
 }
 
-/// Batting intent; `None` leaves that dimension to the AI.
+/// The vocabulary for a batting plan against the current bowler, named as a
+/// coach would say it. Footwork plans that do not fit this kind of bowler
+/// (a ramp to a spinner) are left out.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BattingOptions {
+    pub bowler: PlayerId,
+    pub vs_spin: bool,
+    pub areas: Vec<AreaChoice>,
+    pub elevations: Vec<ElevationChoice>,
+    pub feet: Vec<FootPlanChoice>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AreaChoice {
+    pub area: ScoringArea,
+    pub label: String,
+    /// Batter-frame arc in degrees (0 = straight, off side positive).
+    pub from_deg: f64,
+    pub to_deg: f64,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ElevationChoice {
+    pub elevation: Elevation,
+    pub label: String,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FootPlanChoice {
+    pub plan: FootPlan,
+    pub label: String,
+}
+
+/// Batting intent; `None` leaves that dimension to the AI. The area,
+/// elevation and footwork plan are preferences the batter leans towards, not
+/// shots forced on every ball.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BattingOrders {
@@ -268,6 +310,18 @@ pub struct BattingOrders {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub running: Option<f64>,
+    /// Where to look for runs.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub area: Option<ScoringArea>,
+    /// Along the ground or over the top.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub elevation: Option<Elevation>,
+    /// Footwork plan; one that does not fit the bowler is ignored.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub feet: Option<FootPlan>,
 }
 
 // ── Commands ─────────────────────────────────────────────────────────────

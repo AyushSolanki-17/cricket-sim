@@ -640,7 +640,13 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     let field = &ctx.orders.field;
     let bi = ctx.orders.batting;
     let mut frw = key(Stream::Footwork, 0);
-    let premeditated = premeditate(striker, bi.aggression, prof.style.is_spin(), &mut frw);
+    let premeditated = premeditate(
+        striker,
+        bi.aggression,
+        bi.feet,
+        prof.style.is_spin(),
+        &mut frw,
+    );
     let reaction =
         premeditated.and_then(|p| react_to_early_movement(&ctx.orders.intent, p, bowler, &mut frw));
     let bowler_reacted = reaction.is_some();
@@ -696,7 +702,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
         },
         &mut key(Stream::Perception, 0),
     );
-    let feet = commit(&perception, striker, premeditated, &mut frw);
+    let feet = commit(&perception, striker, premeditated, bi.feet, &mut frw);
     let field_world = field.world_positions(hand, &rope);
     let spots: Vec<FielderSpot> = field_world
         .iter()

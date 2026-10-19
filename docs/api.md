@@ -25,7 +25,7 @@ balls and reports what happened as **events**.
 | `choose_bowler` | fielding side | start of each over | `{ type: "choose_bowler", team, bowler }` |
 | `choose_batter` | batting side | after a wicket, before the next ball | `{ type: "choose_batter", team, batter }` |
 | `bowl` | fielding side | every ball | `{ type: "bowl", team, orders: { field, delivery } }` |
-| `bat` | batting side | every ball | `{ type: "bat", team, orders: { aggression?, running? } }` |
+| `bat` | batting side | every ball | `{ type: "bat", team, orders: { aggression?, running?, area?, elevation?, feet? } }` |
 
 What each decision carries:
 - **Legal options**: eligible bowlers (quota, no consecutive overs, rest of the innings still coverable), candidate batters, field presets legal for this ball, the bowler's repertoire, bouncers left.
@@ -47,6 +47,30 @@ intent fields are:
 
 The batter still chooses the actual shot. Aggression changes their appetite
 for risk, never the runs directly.
+
+Batting orders can also carry a plan, named in the `bat` decision's
+`options` (`areas`, `elevations` and the `feet` plans that fit the current
+bowler, with `vs_spin`). Each is a leaning, not a forced shot, and `null`
+leaves it to the batter:
+- `area`: `ThirdMan`, `OffSide`, `Straight`, `LegSide` or `FineLeg`, a
+  batter-frame arc (`from_deg`/`to_deg`). Shots into it become likelier
+  between otherwise comparable options, and the aim within a shot's arc is
+  pulled into it.
+- `elevation`: `Ground` (fewer lofted shots) or `Air` (more, at more risk).
+- `feet`: `OnMerit` (nothing premeditated), `Forward` or `Back` (shifts the
+  length at which the batter goes back by 0.7 m), `Advance` or `Sweep`
+  against spin, `Ramp` against pace. Ordered moves are attempted often but
+  not every ball, and bowlers can still spot them. A plan that does not fit
+  the bowler is ignored.
+
+The AI captain keeps the over's field unless something happens: a new
+batter gets a catcher, a boundary through an unguarded region gets a man on
+the rope there, a tailender on strike faces a field brought up (except off
+the last ball of the over), and the end of a chase brings everyone in or
+puts boundary riders on the batter's hitting arcs. Each change is appended to
+the field's name (and so to `record.field`), e.g.
+`"middle overs pace: slip for the new batter"`. `autoField()` shows it before
+the ball.
 
 Every player has batting skills. Every non-wicketkeeper also has a bowling
 profile and can be selected to bowl; players without an authored specialist

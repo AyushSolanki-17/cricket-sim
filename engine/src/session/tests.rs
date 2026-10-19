@@ -205,7 +205,7 @@ fn commands_are_validated() {
                 team: *team,
                 orders: BattingOrders {
                     aggression: Some(1.5),
-                    running: None,
+                    ..Default::default()
                 },
             });
             assert!(matches!(r, Err(CommandError::InvalidValue { .. })));
@@ -572,4 +572,118 @@ fn the_ai_field_is_previewed_before_the_ball_and_then_set() {
         }
     }
     panic!("no bowling decision reached");
+}
+
+/// Plays matches in which team 0 bats to `plan` (feet chosen from what the
+/// decision offers), returning team 0's deliveries.
+fn bat_to_plan(
+    plan: impl Fn(&BattingOptions) -> BattingOrders,
+    seeds: &[u32],
+) -> Vec<crate::events::DeliveryRecord> {
+    let mut records = Vec::new();
+    for &seed in seeds {
+        let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], seed)).unwrap();
+        let mut batting = 0;
+        for _ in 0..5000 {
+            let step = s.step();
+            for e in &step.events {
+                match e {
+                    Event::InningsStarted { batting: b, .. } => batting = *b,
+                    Event::Delivery { delivery } if batting == 0 => {
+                        records.push(delivery.record.clone())
+                    }
+                    _ => {}
+                }
+            }
+            if step.complete {
+                break;
+            }
+            for d in &step.waiting {
+                let command = match d {
+                    Decision::Bat { team, options, .. } => {
+                        assert!(options.feet.iter().all(|f| f.plan.fits(options.vs_spin)));
+                        Command::Bat {
+                            team: *team,
+                            orders: plan(options),
+                        }
+                    }
+                    other => auto_answer(other),
+                };
+                s.submit(command).unwrap();
+            }
+        }
+    }
+    records
+}
+
+#[test]
+fn batting_plans_lean_the_batter_without_forcing_every_ball() {
+    let seeds = [3, 4, 5];
+    let leg_ground_charge = bat_to_plan(
+        |o| BattingOrders {
+            aggression: Some(0.6),
+            area: Some(ScoringArea::LegSide),
+            elevation: Some(Elevation::Ground),
+            feet: Some(if o.vs_spin {
+                FootPlan::Advance
+            } else {
+                FootPlan::Forward
+            }),
+            ..Default::default()
+        },
+        &seeds,
+    );
+    let off_air_merit = bat_to_plan(
+        |_| BattingOrders {
+            aggression: Some(0.6),
+            area: Some(ScoringArea::OffSide),
+            elevation: Some(Elevation::Air),
+            feet: Some(FootPlan::OnMerit),
+            ..Default::default()
+        },
+        &seeds,
+    );
+    let share = |records: &[crate::events::DeliveryRecord],
+                 f: &dyn Fn(&crate::events::DeliveryRecord) -> bool| {
+        let hits: Vec<_> = records
+            .iter()
+            .filter(|r| r.decision.shot != crate::batting::Shot::Leave)
+            .collect();
+        hits.iter().filter(|r| f(r)).count() as f64 / hits.len().max(1) as f64
+    };
+    let leg_shot = |r: &crate::events::DeliveryRecord| {
+        ScoringArea::LegSide.overlap(crate::batting::spec(r.decision.shot).arc) > 0.5
+    };
+    let lofted = |r: &crate::events::DeliveryRecord| crate::batting::spec(r.decision.shot).lofted;
+    let (leg_a, leg_b) = (
+        share(&leg_ground_charge, &leg_shot),
+        share(&off_air_merit, &leg_shot),
+    );
+    assert!(
+        leg_a > leg_b + 0.08,
+        "leg-side shots: looking to leg {leg_a:.2}, looking to off {leg_b:.2}"
+    );
+    assert!(leg_a < 0.8, "the ball still decides: {leg_a:.2} to leg");
+    let (loft_a, loft_b) = (
+        share(&leg_ground_charge, &lofted),
+        share(&off_air_merit, &lofted),
+    );
+    assert!(
+        loft_b > 1.5 * loft_a && loft_a > 0.0,
+        "lofted shots: on the ground {loft_a:.2}, over the top {loft_b:.2}"
+    );
+    let charges = |records: &[crate::events::DeliveryRecord]| {
+        records
+            .iter()
+            .filter(|r| {
+                r.decision.premeditated == Some(crate::batting::footwork::Premeditation::Advance)
+            })
+            .count()
+    };
+    assert!(charges(&leg_ground_charge) > 10, "told to use the feet");
+    assert_eq!(
+        charges(&off_air_merit),
+        0,
+        "on merit, nothing is premeditated"
+    );
 }
