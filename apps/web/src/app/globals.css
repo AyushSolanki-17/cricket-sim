@@ -3228,27 +3228,30 @@ body:has(.live-match) .site-footer {
 .workshop-heading h2 { margin: 2px 0 4px; font-size: 24px; }
 .workshop-heading p:not(.eyebrow) { max-width: 670px; margin: 0; color: var(--muted); }
 .workshop-badge { border: 1px solid #9bb297; border-radius: 20px; padding: 5px 10px; color: #385b35; font-size: 10px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
-.workshop-layout { display: grid; grid-template-columns: minmax(240px, 350px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.workshop-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 .pitch-map-column { min-width: 0; }
 .map-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
 .paint-tool { justify-content: flex-start; gap: 7px; padding: 8px 9px; font-size: 11px; }
 .paint-tool span { display: inline-block; width: 12px; height: 12px; border: 1px solid #53624f; border-radius: 50%; }
 .paint-tool.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #e2ebdc; }
-.pitch-workshop-map { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; cursor: crosshair; touch-action: manipulation; }
+.pitch-workshop-map { display: block; width: 100%; height: auto; margin: 0; cursor: crosshair; touch-action: none; user-select: none; }
 .map-background { fill: #819a6e; }
 .pitch-surround { fill: #71845f; stroke: #d7c7a0; stroke-width: .7; }
 .map-strip { stroke: #765c3b; stroke-width: .7; }
-.landing-guide { fill: #283d2d; opacity: .12; stroke: #f8efd6; stroke-width: .6; stroke-dasharray: 2 2; pointer-events: none; }
-.landing-guide-label { fill: #f6efd9; font-size: 4.6px; font-weight: 700; letter-spacing: .04em; paint-order: stroke; stroke: #55442f; stroke-width: 1px; pointer-events: none; }
+.landing-guide { fill: #283d2d; opacity: .2; stroke: #f8efd6; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.landing-guide-label { fill: #f6efd9; font-size: 8px; font-weight: 700; letter-spacing: .04em; paint-order: stroke; stroke: #55442f; stroke-width: 2px; pointer-events: none; }
 .map-crease, .crease-returns { fill: none; stroke: #f4edda; stroke-width: 1.35; }
 .crease-returns { stroke-width: .8; opacity: .8; }
 .map-stumps { stroke: #eee5cf; stroke-width: 2.4; stroke-linecap: round; }
-.map-patch { opacity: .68; stroke: #745b3c; stroke-width: .7; stroke-dasharray: 1 1; }
+.map-patch { opacity: .68; filter: url(#soft-treatment); pointer-events: none; }
 .treatment-known { mix-blend-mode: multiply; }
 .treatment-custom { fill: #696355; }
 .surface-crack { fill: none; stroke: #493b2b; stroke-width: .8; stroke-linecap: round; opacity: .65; }
 .map-cursor { fill: #f3dda955; stroke: #102019; stroke-width: 1.2; stroke-dasharray: 2 1.2; pointer-events: none; }
-.map-end-label { fill: white; font-size: 8px; font-weight: 700; letter-spacing: .08em; }
+.map-end-label { fill: white; font-size: 11px; font-weight: 700; letter-spacing: .08em; paint-order: stroke; stroke: #344333; stroke-width: 2px; }
+.pitch-ruler { fill: #fff7e5; font-size: 10px; font-weight: 700; pointer-events: none; }
+.pitch-ruler path { stroke: #f3ead7; stroke-width: 1.5; }
+.ruler-end-label { fill: #f5f0df; font-size: 10px; font-weight: 700; letter-spacing: .09em; }
 .map-actions { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-top: 10px; }
 .map-actions button, .map-actions select { padding: 7px 9px; font-size: 11px; }
 .map-actions label { display: flex; align-items: center; gap: 6px; font-size: 11px; }
@@ -3297,7 +3300,7 @@ body:has(.live-match) .site-footer {
 @media (max-width: 760px) {
   .pitch-workshop { padding: 17px; }
   .workshop-layout { grid-template-columns: 1fr; }
-  .pitch-map-column { max-width: 390px; width: 100%; margin: 0 auto; }
+  .pitch-map-column { width: 100%; margin: 0 auto; }
   .workshop-heading { flex-direction: column; }
   .pitch-condition-body { grid-template-columns: 100px minmax(0,1fr); gap: 12px; }
   .live-pitch-figure { height: 112px; grid-template-columns: 1fr 15px 1fr; }
@@ -3308,3 +3311,10 @@ body:has(.live-match) .site-footer {
   .prep-tools button { min-height: 0; }
   .profile-controls, .weather-controls { grid-template-columns: 1fr; }
 }
+.fine-tune { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.fine-tune summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 650; }
+.fine-tune .profile-controls { margin-top: 12px; }
+.preparation-presets, .weather-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.preparation-presets button, .weather-presets button { text-align: left; padding: 9px 10px; font-size: 12px; font-weight: 650; }
+.preparation-presets button span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 400; }
+.weather-presets button { text-align: center; }

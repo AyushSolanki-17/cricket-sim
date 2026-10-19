@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import type { PitchPatch, PitchProfile, Weather } from "@cricket-sim/engine";
 import { pitchMaterial } from "@/game/pitch-material";
 
@@ -29,15 +29,23 @@ const RECIPES = {
   "Red / black blend": { hardness: 0.63, grass: 0.16, moisture: 0.12, abrasiveness: 0.44, unevenness: 0.2, wear_rate: 0.44 },
 } as const;
 type RecipeName = keyof typeof RECIPES;
+const PREPARATIONS = {
+  "Firm & true": { hardness: 0.9, grass: 0.12, moisture: 0.06, abrasiveness: 0.2, unevenness: 0.06, wear_rate: 0.28 },
+  "Seam movement": { hardness: 0.62, grass: 0.72, moisture: 0.38, abrasiveness: 0.24, unevenness: 0.18, wear_rate: 0.34 },
+  "Turn & grip": { hardness: 0.48, grass: 0.08, moisture: 0.12, abrasiveness: 0.84, unevenness: 0.38, wear_rate: 0.68 },
+  "Dry & wearing": { hardness: 0.62, grass: 0.03, moisture: 0.02, abrasiveness: 0.74, unevenness: 0.72, wear_rate: 0.82 },
+} as const;
 
-function patchPoint(event: MouseEvent<SVGSVGElement>) {
+const PITCH = { x0: 60, x1: 840, y0: 58, y1: 162, cy: 110, scale: 780 / 20.12 };
+
+function patchPoint(event: PointerEvent<SVGSVGElement>) {
   const bounds = event.currentTarget.getBoundingClientRect();
-  const px = ((event.clientX - bounds.left) / bounds.width) * 180;
-  const py = ((event.clientY - bounds.top) / bounds.height) * 420;
-  if (px < 64 || px > 116 || py < 10 || py > 410) return null;
+  const px = ((event.clientX - bounds.left) / bounds.width) * 900;
+  const py = ((event.clientY - bounds.top) / bounds.height) * 220;
+  if (px < PITCH.x0 || px > PITCH.x1 || py < PITCH.y0 || py > PITCH.y1) return null;
   return {
-    x_m: Math.max(-10.06, Math.min(10.06, 10.06 - ((py - 10) / 400) * 20.12)),
-    y_m: Math.max(-1.32, Math.min(1.32, (90 - px) / 19.7)),
+    x_m: (px - 450) / PITCH.scale,
+    y_m: (PITCH.cy - py) / PITCH.scale,
   };
 }
 
@@ -49,14 +57,26 @@ export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChan
   const [recipe, setRecipe] = useState<RecipeName | "">("");
   // Centre the first local treatment on a common good-length landing zone.
   const [mapCursor, setMapCursor] = useState({ x_m: -4.5, y_m: 0 });
+  const lastPoint = useRef<{ x_m: number; y_m: number } | null>(null);
   function setProfile<K extends keyof PitchProfile>(key: K, value: PitchProfile[K]) {
     onProfileChange({ ...profile, [key]: value });
   }
-  function stamp(event: MouseEvent<SVGSVGElement>, tool: Tool) {
+  function stamp(event: PointerEvent<SVGSVGElement>, tool: Tool) {
     const point = patchPoint(event);
-    if (!point) return;
+    if (!point) { lastPoint.current = null; return; }
     setMapCursor(point);
-    stampAt(point.x_m, point.y_m, tool);
+    const previous = lastPoint.current;
+    const distance = previous ? Math.hypot(point.x_m - previous.x_m, point.y_m - previous.y_m) : 0;
+    const spacing = Math.max(0.28, Math.min(radius * 0.45, halfWidth * 0.45));
+    const count = previous ? Math.max(1, Math.ceil(distance / spacing)) : 1;
+    const patches = Array.from({ length: count }, (_, index) => {
+      const t = (index + 1) / count;
+      return { x_m: (previous?.x_m ?? point.x_m) + (point.x_m - (previous?.x_m ?? point.x_m)) * t,
+        y_m: (previous?.y_m ?? point.y_m) + (point.y_m - (previous?.y_m ?? point.y_m)) * t,
+        radius_m: radius, half_width_m: halfWidth, ...TOOLS[tool].values } satisfies PitchPatch;
+    });
+    onProfileChange({ ...profile, patches: [...(profile.patches ?? []), ...patches].slice(-240) });
+    lastPoint.current = point;
   }
   function stampAt(x_m: number, y_m: number, selectedTool: Tool) {
     const patch: PitchPatch = { x_m, y_m, radius_m: radius, half_width_m: halfWidth, ...TOOLS[selectedTool].values };
@@ -92,32 +112,42 @@ export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChan
               </button>
             ))}
           </div>
-          <svg className="pitch-workshop-map" viewBox="0 0 180 420" role="application" tabIndex={0} aria-label={`Real-scale top-down pitch. Click to treat a surface area with ${TOOLS[tool].label.toLowerCase()}. Use arrow keys to move and Enter to apply.`} onClick={(event) => stamp(event, tool)} onKeyDown={(event) => { const step = event.shiftKey ? 1 : 0.25; if (event.key === "Enter") { event.preventDefault(); stampAt(mapCursor.x_m, mapCursor.y_m, tool); } else if (event.key.startsWith("Arrow")) { event.preventDefault(); setMapCursor((current) => ({ x_m: Math.max(-9.5, Math.min(9.5, current.x_m + (event.key === "ArrowDown" ? -step : event.key === "ArrowUp" ? step : 0))), y_m: Math.max(-1.25, Math.min(1.25, current.y_m + (event.key === "ArrowLeft" ? step : event.key === "ArrowRight" ? -step : 0))) })); } }}>
+          <svg className="pitch-workshop-map" viewBox="0 0 900 220" role="application" tabIndex={0} aria-label={`Real-scale top-down pitch. Drag to treat a surface area with ${TOOLS[tool].label.toLowerCase()}. Use arrow keys to move and Enter to apply.`} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); stamp(event, tool); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) stamp(event, tool); }} onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); lastPoint.current = null; }} onPointerCancel={() => { lastPoint.current = null; }} onKeyDown={(event) => { const step = event.shiftKey ? 1 : 0.25; if (event.key === "Enter") { event.preventDefault(); stampAt(mapCursor.x_m, mapCursor.y_m, tool); } else if (event.key.startsWith("Arrow")) { event.preventDefault(); setMapCursor((current) => ({ x_m: Math.max(-9.5, Math.min(9.5, current.x_m + (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0))), y_m: Math.max(-1.25, Math.min(1.25, current.y_m + (event.key === "ArrowDown" ? -step : event.key === "ArrowUp" ? step : 0))) })); } }}>
             <defs>
               <linearGradient id="prepared-clay" x2="1" y2="0"><stop stopColor={material.dark}/><stop offset=".18" stopColor={material.light}/><stop offset=".52" stopColor={material.base}/><stop offset=".84" stopColor={material.light}/><stop offset="1" stopColor={material.dark}/></linearGradient>
               <pattern id="soil-grain" width="13" height="17" patternUnits="userSpaceOnUse"><circle cx="2" cy="4" r=".55" fill="#56432d" opacity=".18"/><circle cx="9" cy="11" r=".7" fill="#f4ddb0" opacity=".19"/><path d="M4 15l2-1" stroke="#614b31" strokeOpacity=".14"/></pattern>
               <pattern id="fine-grass" width="5" height="8" patternUnits="userSpaceOnUse"><path d="M1 8l1-3m1 3 1-4" stroke={material.grass} strokeWidth=".75" opacity=".7"/></pattern>
+              <filter id="soft-treatment" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
             </defs>
-            <rect width="180" height="420" rx="6" className="map-background" />
-            <rect x="54" y="7" width="72" height="406" rx="4" className="pitch-surround" />
-            <rect x="64" y="10" width="52" height="400" rx="1" fill="url(#prepared-clay)" className="map-strip" />
-            <rect x="64" y="10" width="52" height="400" fill="url(#soil-grain)" opacity=".8" pointerEvents="none" />
-            <rect x="64" y="10" width="52" height="400" fill="url(#fine-grass)" opacity={profile.grass * 0.42} pointerEvents="none" />
-            <rect x="64" y="250" width="52" height="60" className="landing-guide" />
-            <text x="90" y="246" textAnchor="middle" className="landing-guide-label">COMMON GOOD-LENGTH ZONE · 5–8 M</text>
-            <path d="M66 22h48M66 398h48" stroke="#80603d" strokeOpacity=".25" strokeWidth="2" />
-            <path d="M67 36h46M67 384h46" className="map-crease" />
-            <path d="M67 36v-10h8m-8 358v10h8M113 36v-10h-8m8 358v10h-8" className="crease-returns" />
-            <path d="M86 11h12m-12 398h12" className="map-stumps" />
-            {profile.unevenness > .45 && profile.moisture < .3 && Array.from({length: 7}, (_, i) => <path key={i} d={`M${69 + (i * 7) % 39} ${52 + i * 43}l${(i % 2 ? -1 : 1) * (2 + i % 3)} 5l${i % 2 ? 2 : -2} 4`} className="surface-crack" />)}
-            {profile.patches?.map((patch, index) => {
-              const x = 90 - patch.y_m * 19.7;
-              const y = 10 + ((10.06 - patch.x_m) / 20.12) * 400;
-              const tool = Object.entries(TOOLS).find(([, value]) => value.values.abrasiveness === patch.abrasiveness && value.values.unevenness === patch.unevenness)?.[1];
-              return <ellipse key={index} cx={x} cy={y} rx={Math.max(3, patch.half_width_m * 19.7)} ry={Math.max(4, patch.radius_m * 20)} fill={tool?.color ?? "#9c7048"} className={`map-patch treatment-${tool ? "known" : "custom"}`} />;
+            <rect width="900" height="220" rx="6" className="map-background" />
+            <rect x="48" y="43" width="804" height="134" rx="12" className="pitch-surround" />
+            <rect x="60" y="58" width="780" height="104" rx="2" fill="url(#prepared-clay)" className="map-strip" />
+            <rect x="60" y="58" width="780" height="104" fill="url(#soil-grain)" opacity=".8" pointerEvents="none" />
+            <rect x="60" y="58" width="780" height="104" fill="url(#fine-grass)" opacity={profile.grass * 0.42} pointerEvents="none" />
+            <rect x={60 + 5 * PITCH.scale} y="59" width={3 * PITCH.scale} height="102" className="landing-guide" />
+            <rect x={60 + 12.12 * PITCH.scale} y="59" width={3 * PITCH.scale} height="102" className="landing-guide" />
+            <text x="312" y="56" textAnchor="middle" className="landing-guide-label">5–8 M GOOD LENGTH</text>
+            <text x="588" y="56" textAnchor="middle" className="landing-guide-label">5–8 M GOOD LENGTH</text>
+            <path d="M64 64v92M836 64v92" stroke="#80603d" strokeOpacity=".25" strokeWidth="3" />
+            <path d="M76 68v84M824 68v84" className="map-crease" />
+            <path d="M76 68h-9v12m9 72h-9v-12M824 68h9v12m-9 72h9v-12" className="crease-returns" />
+            <path d="M61 101h10m-10 18h10m758-18h10m-10 18h10" className="map-stumps" />
+            {profile.unevenness > .45 && profile.moisture < .3 && Array.from({length: 7}, (_, i) => <path key={i} d={`M${100 + i * 103} ${76 + i % 3 * 22}l10 3l-4 6`} className="surface-crack" />)}
+            {[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20].map((metres) => {
+              const left = 60 + metres * PITCH.scale;
+              const right = 840 - metres * PITCH.scale;
+              return <g key={metres} className="pitch-ruler"><path d={`M${left} 166v5 M${right} 49v5`} />{metres % 2 === 0 && <><text x={left} y="188" textAnchor="middle">{metres}</text><text x={right} y="39" textAnchor="middle">{metres}</text></>}</g>;
             })}
-            <ellipse cx={90 - mapCursor.y_m * 19.7} cy={10 + ((10.06 - mapCursor.x_m) / 20.12) * 400} rx={halfWidth * 19.7} ry={radius * 20} className="map-cursor" />
-            <text x="90" y="8" textAnchor="middle" className="map-end-label">END B · 2.64 M WIDE</text><text x="90" y="419" textAnchor="middle" className="map-end-label">END A</text>
+            <text x="450" y="207" textAnchor="middle" className="ruler-end-label">METRES FROM END A</text>
+            <text x="450" y="17" textAnchor="middle" className="ruler-end-label">METRES FROM END B</text>
+            {profile.patches?.map((patch, index) => {
+              const x = 450 + patch.x_m * PITCH.scale;
+              const y = 110 - patch.y_m * PITCH.scale;
+              const tool = Object.entries(TOOLS).find(([, value]) => value.values.abrasiveness === patch.abrasiveness && value.values.unevenness === patch.unevenness)?.[1];
+              return <ellipse key={index} cx={x} cy={y} rx={Math.max(3, patch.radius_m * PITCH.scale)} ry={Math.max(4, patch.half_width_m * PITCH.scale)} fill={tool?.color ?? "#9c7048"} className={`map-patch treatment-${tool ? "known" : "custom"}`} />;
+            })}
+            <ellipse cx={450 + mapCursor.x_m * PITCH.scale} cy={110 - mapCursor.y_m * PITCH.scale} rx={radius * PITCH.scale} ry={halfWidth * PITCH.scale} className="map-cursor" />
+            <text x="60" y="34" textAnchor="start" className="map-end-label">END A · STRIKER</text><text x="840" y="34" textAnchor="end" className="map-end-label">END B · 2.64 M WIDE</text>
           </svg>
           <div className="map-actions"><button type="button" onClick={() => setProfile("patches", [])}>Remove local treatments</button><label>Treatment length <select value={radius} onChange={(event) => setRadius(Number(event.target.value))}><option value="0.8">1.6 m</option><option value="1.5">3 m</option><option value="2.5">5 m</option></select></label><label>Across-strip width <select value={halfWidth} onChange={(event) => setHalfWidth(Number(event.target.value))}><option value="0.22">Narrow lane</option><option value="0.55">Bowler marks</option><option value="1.32">Full strip</option></select></label></div>
           <p className="map-note">Selected centre: {(10.06 + mapCursor.x_m).toFixed(1)} m from End A stumps. Local treatments affect balls landing in their area; good-length deliveries usually land 5–8 m from the striker. The strip is drawn at its real 20.12 m × 2.64 m proportions and stays fixed when ends change.</p>
@@ -129,16 +159,26 @@ export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChan
             <button type="button" onClick={water}><strong>◉ Water</strong><span>Raises surface moisture and slightly supports grass cover.</span></button>
             <button type="button" onClick={mow}><strong>⌁ Mow</strong><span>Reduces live grass, changing the seam response.</span></button>
           </div>
+          <h3>Choose a pitch character</h3>
+          <div className="preparation-presets" role="group" aria-label="Pitch character presets">
+            {(Object.entries(PREPARATIONS) as [keyof typeof PREPARATIONS, (typeof PREPARATIONS)[keyof typeof PREPARATIONS]][]).map(([name, values]) => <button type="button" key={name} onClick={() => { setRecipe(""); onProfileChange({ ...profile, ...values }); }}>{name}<span>{name === "Firm & true" ? "Carry and even bounce" : name === "Seam movement" ? "Grass cover and moisture" : name === "Turn & grip" ? "Friction for spin" : "Wear and variable bounce"}</span></button>)}
+          </div>
           <h3>Base profile</h3>
           <label className="recipe-select">Starting material recipe <select value={recipe} onChange={(event) => { const name = event.target.value as RecipeName | ""; setRecipe(name); if (name) onProfileChange({ ...profile, name, ...RECIPES[name] }); }}><option value="">Keep selected pitch preset</option>{Object.keys(RECIPES).map((name) => <option key={name}>{name}</option>)}</select></label>
           <p className="recipe-caveat">These are editable gameplay starting profiles, not fixed claims about every ground in a country.</p>
-          <div className="profile-controls">
+          <details className="fine-tune"><summary>Fine-tune pitch profile</summary><div className="profile-controls">
             {([ ["hardness", "Hardness / carry"], ["grass", "Grass / seam"], ["moisture", "Moisture"], ["abrasiveness", "Abrasiveness / grip"], ["unevenness", "Uneven bounce"], ["wear_rate", "Wear rate"] ] as const).map(([key, label]) => (
               <label key={key}>{label}<output>{profile[key].toFixed(2)}</output><input aria-label={label} type="range" min="0" max="1" step="0.01" value={profile[key]} onChange={(event) => setProfile(key, Number(event.target.value))} /></label>
             ))}
-          </div>
+          </div></details>
           <h3>Match weather</h3>
-          <div className="profile-controls weather-controls">
+          <div className="weather-presets" role="group" aria-label="Weather presets">
+            <button type="button" onClick={() => onWeatherChange({ ...weather, temperature_c: 24, cloud_cover: 0.1, humidity: 0.35, wind_speed_ms: 2, dew: 0.05 })}>Warm &amp; still</button>
+            <button type="button" onClick={() => onWeatherChange({ ...weather, temperature_c: 17, cloud_cover: 0.85, humidity: 0.82, wind_speed_ms: 5, dew: 0.25 })}>Overcast</button>
+            <button type="button" onClick={() => onWeatherChange({ ...weather, temperature_c: 34, cloud_cover: 0.05, humidity: 0.25, wind_speed_ms: 3, dew: 0.02 })}>Hot &amp; dry</button>
+            <button type="button" onClick={() => onWeatherChange({ ...weather, temperature_c: 21, cloud_cover: 0.2, humidity: 0.68, wind_speed_ms: 1.5, dew: 0.82 })}>Dewy evening</button>
+          </div>
+          <details className="fine-tune"><summary>Fine-tune weather conditions</summary><div className="profile-controls weather-controls">
             <label>Air temperature <output>{weather.temperature_c}°C</output><input aria-label="Air temperature" type="range" min="5" max="42" step="1" value={weather.temperature_c} onChange={(event) => onWeatherChange({ ...weather, temperature_c: Number(event.target.value) })} /></label>
             <label>Air pressure <output>{Math.round(weather.pressure_hpa)} hPa</output><input aria-label="Air pressure" type="range" min="970" max="1040" step="1" value={weather.pressure_hpa} onChange={(event) => onWeatherChange({ ...weather, pressure_hpa: Number(event.target.value) })} /></label>
             <label>Cloud cover <output>{Math.round(weather.cloud_cover * 100)}%</output><input aria-label="Cloud cover" type="range" min="0" max="1" step="0.01" value={weather.cloud_cover} onChange={(event) => onWeatherChange({ ...weather, cloud_cover: Number(event.target.value) })} /></label>
@@ -146,7 +186,7 @@ export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChan
             <label>Wind speed <output>{weather.wind_speed_ms.toFixed(1)} m/s</output><input aria-label="Wind speed" type="range" min="0" max="18" step="0.5" value={weather.wind_speed_ms} onChange={(event) => onWeatherChange({ ...weather, wind_speed_ms: Number(event.target.value) })} /></label>
             <label>Wind direction <output>{Math.round(weather.wind_toward_deg)}° ground frame</output><input aria-label="Wind direction" type="range" min="0" max="359" step="1" value={weather.wind_toward_deg} onChange={(event) => onWeatherChange({ ...weather, wind_toward_deg: Number(event.target.value) })} /></label>
             <label>Evening dew <output>{Math.round(weather.dew * 100)}%</output><input aria-label="Evening dew" type="range" min="0" max="1" step="0.01" value={weather.dew} onChange={(event) => onWeatherChange({ ...weather, dew: Number(event.target.value) })} /></label>
-          </div>
+          </div></details>
           <p className="impact-note"><strong>Match impact:</strong> local friction changes spin and cutters; grass and moisture affect seam response; hardness and moisture change bounce; wear and roughness build as deliveries land. Wind and air density affect flight, while dew affects ball and outfield wetness.</p>
         </div>
       </div>
