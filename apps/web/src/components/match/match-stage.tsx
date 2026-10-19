@@ -8,6 +8,7 @@ import type { GroundCamera } from "@/components/ground/draw-ground";
 import { BallTracking } from "@/components/tracking/ball-tracking";
 import { deliveryKind, deliveryLabel } from "@/game/delivery-label";
 import { PlaybackControls } from "./playback-controls";
+import { PitchConditionCard } from "./pitch-condition-card";
 
 const BOUNDARY_KEY = "cricket-sim.show-boundary";
 
@@ -121,6 +122,7 @@ export function MatchStage({
           onFieldSlot={onFieldSlot}
         />
       </div>
+      <PitchConditionCard view={view} deliveries={deliveries} />
       <PlaybackControls controller={controller} state={state} />
     </section>
   );

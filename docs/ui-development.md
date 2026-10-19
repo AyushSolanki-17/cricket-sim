@@ -319,7 +319,11 @@ normal `MatchConfig`.
 `PitchProfile`: base hardness, grass, moisture, abrasiveness, unevenness and
 wear rate; stylised red-soil, black-clay, English clay-loam, South African
 hard-loam, Australian compacted-loam and blended starter recipes; and local
-circular `PitchPatch` treatments stamped in fixed ground coordinates. Roll,
+soft-edged oval `PitchPatch` treatments placed on a true-proportion strip in
+fixed ground coordinates. Treatments have a selectable along-strip length
+and across-strip width; the default centre is at a common 5–8 m good-length
+zone from End A, rather than mid-pitch. Material palettes change the strip's
+soil tone and grass texture. Roll,
 water and mow actions change base profile values. `PitchSurface::props_at`
 blends a patch's physical properties by distance at each impact, so roughness
 changes friction/turn and uneven bounce, moisture/hardness change restitution,
@@ -337,7 +341,9 @@ changes dew, starts a match and reaches the toss. `cargo test --release`, `pnpm 
 `pnpm engine:test`, `pnpm web:check` and `pnpm web:build` pass.
 
 **Assumptions and limits.** Material recipes are editable gameplay starting
-profiles, not fixed claims about national pitches. The workshop prepares a
+profiles, not fixed claims about national pitches. The live match shows the
+transferred profile and weather, recent landing marks, and average measured
+off-pitch movement from engine delivery records. The workshop prepares a
 single T20 match; the current engine does not model a time-varying rain forecast,
 covering operations, groundstaff labour or multi-day weather progression.
 Rain itself is not an editable weather input yet. Local treatments are capped

@@ -290,6 +290,7 @@ fn painted_rough_zone_adds_turn_to_spin_deliveries_landing_there() {
         x_m: -4.0,
         y_m: 0.0,
         radius_m: 3.0,
+        half_width_m: 1.32,
         hardness: 0.38,
         grass: 0.02,
         moisture: 0.02,
