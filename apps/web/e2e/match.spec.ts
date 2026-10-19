@@ -89,7 +89,7 @@ test("setup fits a tablet without horizontal overflow", async ({ page }) => {
   ).toBe(true);
 });
 
-test("pitch preparation tools and painted patches are submitted to the engine", async ({ page }) => {
+test("pitch preparation changes the engine profile and conditions are visible in the match", async ({ page }) => {
   await page.goto("/new");
   await expect(page.getByRole("heading", { name: "Prepare the surface" })).toBeVisible();
   await page.getByRole("button", { name: /Roll/ }).click();
@@ -98,7 +98,8 @@ test("pitch preparation tools and painted patches are submitted to the engine", 
   const pitchMap = page.locator("svg.pitch-workshop-map");
   await pitchMap.focus();
   await pitchMap.press("Enter");
-  await expect(pitchMap.locator("circle.map-patch")).toHaveCount(1);
+  await expect(pitchMap.locator("ellipse.map-patch")).toHaveCount(1);
+  await expect(page.getByText("Selected centre: 5.6 m from End A stumps.")).toBeVisible();
   const dewSlider = page.getByRole("slider", { name: "Evening dew" });
   await dewSlider.focus();
   await dewSlider.press("End");
@@ -106,6 +107,10 @@ test("pitch preparation tools and painted patches are submitted to the engine", 
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await expect(page).toHaveURL(/\/match\//);
   await expect(page.getByRole("heading", { name: "Call the toss." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Black-clay mix" })).toBeVisible();
+  const pitchReport = page.getByRole("region", { name: "Live pitch and weather conditions" });
+  await expect(pitchReport).toContainText("No bounce readings yet");
+  await expect(page.getByText("100% dew setting")).toBeVisible();
 });
 
 for (const choice of ["Bat first", "Bowl first"]) {

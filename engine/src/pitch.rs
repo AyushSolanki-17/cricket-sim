@@ -30,20 +30,29 @@ pub struct PitchProfile {
     pub patches: Vec<PitchPatch>,
 }
 
-/// A local, circular preparation treatment. Coordinates are metres from the
-/// ground centre; +x points towards end B and +y is ground-left.
+/// A local, soft-edged oval preparation treatment. Coordinates are metres
+/// from the ground centre; +x points towards end B and +y is ground-left.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PitchPatch {
     pub x_m: f64,
     pub y_m: f64,
+    /// Half-length along the strip, in metres.
     pub radius_m: f64,
+    /// Half-width across the strip, in metres. Defaults to the full pitch width
+    /// for saved matches made before this field was introduced.
+    #[serde(default = "default_patch_half_width")]
+    pub half_width_m: f64,
     /// Target local properties (0..1), blended into the base profile at impact.
     pub hardness: f64,
     pub grass: f64,
     pub moisture: f64,
     pub abrasiveness: f64,
     pub unevenness: f64,
+}
+
+fn default_patch_half_width() -> f64 {
+    PITCH_HALF_WIDTH
 }
 
 impl PitchProfile {
@@ -220,9 +229,13 @@ impl PitchSurface {
                 let mut abrasiveness = self.profile.abrasiveness;
                 let mut unevenness = self.profile.unevenness;
                 for patch in &self.profile.patches {
-                    let d = g.dist(Vec2::new(patch.x_m, patch.y_m));
-                    if d < patch.radius_m {
-                        let influence = (1.0 - d / patch.radius_m.max(0.05)) * 0.75;
+                    // A prepared lane is a soft-edged oval across the strip,
+                    // rather than a circular dab painted onto a map.
+                    let dx = (g.x - patch.x_m) / patch.radius_m.max(0.05);
+                    let dy = (g.y - patch.y_m) / patch.half_width_m.max(0.05);
+                    let distance = (dx * dx + dy * dy).sqrt();
+                    if distance < 1.0 {
+                        let influence = (1.0 - distance).powi(2) * 0.9;
                         hardness += (patch.hardness - hardness) * influence;
                         grass += (patch.grass - grass) * influence;
                         moisture += (patch.moisture - moisture) * influence;
@@ -333,6 +346,7 @@ mod tests {
             x_m: 0.0,
             y_m: 0.0,
             radius_m: 1.2,
+            half_width_m: 0.7,
             hardness: 0.35,
             grass: 0.0,
             moisture: 0.0,
