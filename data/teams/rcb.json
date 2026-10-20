@@ -1,0 +1,292 @@
+{
+  "name": "Royal Challengers Bengaluru",
+  "short": "RCB",
+  "players": [
+    {
+      "name": "Rajat Patidar",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Virat Kohli",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 87,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_medium", "tier": 38 }
+    },
+    {
+      "name": "Phil Salt",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "keeper": true,
+      "overseas": true
+    },
+    {
+      "name": "Devdutt Padikkal",
+      "bats": "Left",
+      "batting": "anchor",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Tim David",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Krunal Pandya",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Venkatesh Iyer",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Romario Shepherd",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Bhuvneshwar Kumar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 82
+      }
+    },
+    {
+      "name": "Josh Hazlewood",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 82
+      }
+    },
+    {
+      "name": "Suyash Sharma",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Jitesh Sharma",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "keeper": true
+    },
+    {
+      "name": "Jacob Bethell",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Nuwan Thushara",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Rasikh Dar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Yash Dayal",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Swapnil Singh",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Abhinandan Singh",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jacob Duffy",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Satvik Deswal",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mangesh Yadav",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jordan Cox",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "keeper": true,
+      "overseas": true
+    },
+    {
+      "name": "Vicky Ostwal",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Kanishk Chouhan",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Vihaan Malhotra",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    }
+  ]
+}

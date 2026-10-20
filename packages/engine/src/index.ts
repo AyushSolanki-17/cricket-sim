@@ -120,6 +120,7 @@ export function catalogConfig(options: {
   controllers: [Controller, Controller];
   ground?: string;
   pitch?: string;
+  lineups?: [string[], string[]];
 }): MatchConfig {
   const c = getCatalog();
   const team = (name: string) => {
@@ -131,7 +132,16 @@ export function catalogConfig(options: {
   const pitch = options.pitch ? c.pitches.find((p) => p.key === options.pitch) : c.pitches[0];
   if (!ground) throw new Error(`no ground "${options.ground}" in the catalog`);
   if (!pitch) throw new Error(`no pitch "${options.pitch}" in the catalog`);
-  return { seed: options.seed, teams: [team(options.teams[0]), team(options.teams[1])], controllers: options.controllers, ground, pitch: pitch.profile };
+  const choose = (short: string, selected?: string[]) => {
+    const squad = team(short);
+    if (!selected) return squad;
+    const roster = [...squad.players, ...squad.reserves];
+    if (selected.length !== 11 || new Set(selected).size !== 11) throw new Error(`${squad.name}: select exactly 11 different players.`);
+    const players = selected.map((name) => roster.find((player) => player.name === name));
+    if (players.some((player) => player === undefined)) throw new Error(`${squad.name}: selected player is not in the squad.`);
+    return { ...squad, players: players as typeof squad.players };
+  };
+  return { seed: options.seed, teams: [choose(options.teams[0], options.lineups?.[0]), choose(options.teams[1], options.lineups?.[1])], controllers: options.controllers, ground, pitch: pitch.profile };
 }
 
 /** The command that accepts the AI's recommendation for a decision. */

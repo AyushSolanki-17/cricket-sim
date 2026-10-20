@@ -19,6 +19,7 @@ export function MatchSetup() {
     pitchProfile: runtime.catalog.pitches[0]!.profile,
     weather: { temperature_c: 29, pressure_hpa: 1008, humidity: 0.62, cloud_cover: 0.15, wind_speed_ms: 3, wind_toward_deg: 40, dew: 0.35 },
     seed: randomSeed(),
+    lineups: Object.fromEntries(runtime.catalog.teams.map((team) => [team.short, team.players.map((player) => player.name)])),
   }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,18 @@ export function MatchSetup() {
   );
   function update<K extends keyof Setup>(key: K, value: Setup[K]) {
     setSetup((current) => ({ ...current, [key]: value }));
+    setError(null);
+  }
+  function togglePlayer(short: string, name: string, checked: boolean) {
+    const team = catalog.teams.find((candidate) => candidate.short === short);
+    if (!team) return;
+    const defaults = team.players.map((player) => player.name);
+    setSetup((current) => {
+      const selected = [...(current.lineups[short] ?? defaults)];
+      const next = checked ? [...selected, name] : selected.filter((player) => player !== name);
+      if (next.length > 11) return current;
+      return { ...current, lineups: { ...current.lineups, [short]: next } };
+    });
     setError(null);
   }
 
@@ -166,6 +179,31 @@ export function MatchSetup() {
               </span>
             </label>
           </div>}
+          {setupStep === "match" && <div className="lineup-selectors">
+            {[setup.team, setup.opponent].map((short) => {
+              const team = catalog.teams.find((candidate) => candidate.short === short);
+              if (!team) return null;
+              const players = [...team.players, ...team.reserves];
+              const selected = setup.lineups[short] ?? team.players.map((player) => player.name);
+              const starting = players.filter((player) => selected.includes(player.name));
+              const reserves = players.filter((player) => !selected.includes(player.name));
+              return <fieldset className="lineup-picker" key={short}>
+                <legend><span className="lineup-team-name">{team.name}</span><span className="lineup-count">{selected.length}<small> / 11</small></span></legend>
+                <p className="lineup-caption">PLAYING XI</p>
+                <div className="lineup-player-grid lineup-starting-grid">{starting.map((player, index) => <label key={player.name}>
+                  <input type="checkbox" checked={selected.includes(player.name)} disabled={!selected.includes(player.name) && selected.length >= 11} onChange={(event) => togglePlayer(short, player.name, event.target.checked)} />
+                  <span className="lineup-player-number">{String(index + 1).padStart(2, "0")}</span><span className="lineup-player-name">{player.name}</span>{player.overseas && <span className="lineup-overseas">OS</span>}
+                </label>)}</div>
+                <details className="lineup-reserves">
+                  <summary>Squad reserves <span>{reserves.length} available</span></summary>
+                  <div className="lineup-player-grid lineup-reserve-grid">{reserves.map((player) => <label key={player.name}>
+                    <input type="checkbox" checked={false} disabled={selected.length >= 11} onChange={() => togglePlayer(short, player.name, true)} />
+                    <span className="lineup-player-name">{player.name}</span>{player.overseas && <span className="lineup-overseas">OS</span>}
+                  </label>)}</div>
+                </details>
+              </fieldset>;
+            })}
+          </div>}
           {setupStep === "preparation" && <PitchWorkshop
             profile={setup.pitchProfile}
             weather={setup.weather}
@@ -200,8 +238,8 @@ export function MatchSetup() {
         <button className="primary" onClick={async () => { setBusy(true); setError(null); try { await resume(); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); } }}>Resume match ↗</button>
       </section>}
       <div className="section-heading">
-        <h2>The playing elevens</h2>
-        <span>Know your strengths before the first ball.</span>
+        <h2>Squad previews</h2>
+        <span>Choose each playing XI above before continuing.</span>
       </div>
       <div className="squads">
         {squad && <Squad team={squad} />}
