@@ -26,7 +26,7 @@ test("squads show rating bars and invalid configs are shown inline", async ({
 }) => {
   await page.goto("/new");
   await expect(
-    page.getByRole("heading", { name: "The playing elevens" }),
+    page.getByRole("heading", { name: "Squad previews" }),
   ).toBeVisible();
   await expect(page.getByRole("meter")).toHaveCount(44);
   const team = await page.getByLabel("Your team", { exact: true }).inputValue();
@@ -39,6 +39,23 @@ test("squads show rating bars and invalid configs are shown inline", async ({
       .filter({ hasText: "the two teams must be different" }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/new$/);
+});
+
+test("both 25-player IPL squads allow choosing exactly eleven", async ({ page }) => {
+  await page.goto("/new");
+  await page.getByLabel("Your team", { exact: true }).selectOption("RCB");
+  await page.getByLabel("Opponent", { exact: true }).selectOption("MI");
+  const lineups = page.locator(".lineup-picker");
+  await expect(lineups).toHaveCount(2);
+  for (const lineup of await lineups.all()) {
+    await expect(lineup.locator('input[type="checkbox"]')).toHaveCount(25);
+    await expect(lineup.locator('input[type="checkbox"]:checked')).toHaveCount(11);
+  }
+  const rcbLineup = lineups.first();
+  await rcbLineup.getByLabel("Suyash Sharma").uncheck();
+  await rcbLineup.locator(".lineup-reserves summary").click();
+  await rcbLineup.getByLabel("Vicky Ostwal").check();
+  await expect(rcbLineup.locator('input[type="checkbox"]:checked')).toHaveCount(11);
 });
 
 test("a human can start and accept every decision through to the result", async ({
@@ -165,6 +182,6 @@ test("failed WASM loading shows a recoverable error", async ({ page }) => {
   await page.unroute("**/cts_engine_bg.wasm");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(
-    page.getByRole("heading", { name: "The playing elevens" }),
+    page.getByRole("heading", { name: "Squad previews" }),
   ).toBeVisible();
 });

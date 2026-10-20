@@ -112,6 +112,9 @@ pub struct TeamSpec {
     pub short: String,
     /// Playing XI in batting order.
     pub players: Vec<PlayerSpec>,
+    /// Additional contracted squad players available for XI selection.
+    #[serde(default)]
+    pub reserves: Vec<PlayerSpec>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -724,6 +727,9 @@ pub fn catalog() -> Catalog {
         teams: vec![
             parse(include_str!("../../data/teams/mariners.json")),
             parse(include_str!("../../data/teams/thunder.json")),
+            parse(include_str!("../../data/teams/rcb.json")),
+            parse(include_str!("../../data/teams/mi.json")),
+            parse(include_str!("../../data/teams/csk.json")),
         ],
         grounds: vec![
             serde_json::from_str(include_str!("../../data/grounds/harbour_oval.json"))
@@ -766,6 +772,51 @@ mod tests {
                 .filter(|player| player.is_keeper())
                 .all(|player| player.bowling.is_none()));
         }
+    }
+
+    #[test]
+    fn ipl_2026_catalog_teams_have_full_squads_and_valid_default_elevens() {
+        let catalog = catalog();
+        for short in ["RCB", "MI", "CSK"] {
+            let team = catalog
+                .teams
+                .iter()
+                .find(|team| team.short == short)
+                .unwrap();
+            assert_eq!(team.players.len(), 11, "{short} default XI");
+            assert_eq!(
+                team.players.len() + team.reserves.len(),
+                25,
+                "{short} full squad"
+            );
+            assert!(
+                team.players
+                    .iter()
+                    .chain(&team.reserves)
+                    .all(|player| player.keeper == player.bowling.is_none()),
+                "{short}: every non-wicketkeeper needs a bowling style and wicketkeepers must not bowl"
+            );
+            team.build(0).unwrap();
+        }
+        let csk = catalog.teams.iter().find(|team| team.short == "CSK").unwrap();
+        let ruturaj = csk.players.iter().find(|player| player.name == "Ruturaj Gaikwad").unwrap();
+        assert_eq!(ruturaj.bats, Handedness::Right);
+        assert_eq!(ruturaj.bowling.as_ref().unwrap().arm, BowlingArm::Right);
+        assert_eq!(
+            ruturaj.bowling.as_ref().unwrap().archetype,
+            BowlArchetype::PartTimeSpin
+        );
+        let mi = catalog.teams.iter().find(|team| team.short == "MI").unwrap();
+        for name in ["Naman Dhir", "Tilak Varma"] {
+            let player = mi.players.iter().chain(&mi.reserves).find(|player| player.name == name).unwrap();
+            let bowling = player.bowling.as_ref().unwrap();
+            assert_eq!(bowling.arm, BowlingArm::Right, "{name}");
+            assert_eq!(bowling.archetype, BowlArchetype::PartTimeSpin, "{name}");
+        }
+        let santner = mi.players.iter().chain(&mi.reserves).find(|player| player.name == "Mitchell Santner").unwrap();
+        let bowling = santner.bowling.as_ref().unwrap();
+        assert_eq!(bowling.arm, BowlingArm::Left);
+        assert_eq!(bowling.archetype, BowlArchetype::FingerSpinner);
     }
 
     #[test]

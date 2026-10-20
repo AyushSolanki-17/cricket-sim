@@ -1,0 +1,287 @@
+{
+  "name": "Mumbai Indians",
+  "short": "MI",
+  "players": [
+    {
+      "name": "Rohit Sharma",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 87,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Ryan Rickelton",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "keeper": true,
+      "overseas": true
+    },
+    {
+      "name": "Suryakumar Yadav",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 87,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Tilak Varma",
+      "bats": "Left",
+      "batting": "anchor",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Hardik Pandya",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Naman Dhir",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Will Jacks",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mitchell Santner",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Trent Boult",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 82
+      }
+    },
+    {
+      "name": "Jasprit Bumrah",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 87,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 82
+      }
+    },
+    {
+      "name": "Deepak Chahar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Robin Minz",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "keeper": true
+    },
+    {
+      "name": "Raj Bawa",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Raghu Sharma",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Allah Ghazanfar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Ashwani Kumar",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Corbin Bosch",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Shardul Thakur",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Sherfane Rutherford",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mayank Markande",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Quinton de Kock",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "keeper": true,
+      "overseas": true
+    },
+    {
+      "name": "Danish Malewar",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "wrist_spinner", "tier": 50 }
+    },
+    {
+      "name": "Mohammad Izhar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "part_time_medium",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Atharva Ankolekar",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mayank Rawat",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    }
+  ]
+}

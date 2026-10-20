@@ -5,4 +5,8 @@ export type TeamSpec = { name: string, short: string,
 /**
  * Playing XI in batting order.
  */
-players: Array<PlayerSpec>, };
+players: Array<PlayerSpec>,
+/**
+ * Additional contracted squad players available for XI selection.
+ */
+reserves: Array<PlayerSpec>, };

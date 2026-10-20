@@ -1,0 +1,284 @@
+{
+  "name": "Chennai Super Kings",
+  "short": "CSK",
+  "players": [
+    {
+      "name": "Ruturaj Gaikwad",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 87,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Sanju Samson",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "keeper": true
+    },
+    {
+      "name": "Dewald Brevis",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "wrist_spinner", "tier": 48 },
+      "overseas": true
+    },
+    {
+      "name": "Shivam Dube",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Aman Khan",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Matthew Short",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Noor Ahmad",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "wrist_spinner",
+        "tier": 82
+      },
+      "overseas": true
+    },
+    {
+      "name": "Khaleel Ahmed",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Anshul Kamboj",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jamie Overton",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Rahul Chahar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "MS Dhoni",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 87,
+      "fielding_tier": 70,
+      "keeper": true
+    },
+    {
+      "name": "Urvil Patel",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "keeper": true
+    },
+    {
+      "name": "Kartik Sharma",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "keeper": true
+    },
+    {
+      "name": "Sarfaraz Khan",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": { "arm": "Right", "archetype": "wrist_spinner", "tier": 38 }
+    },
+    {
+      "name": "Ayush Mhatre",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 78,
+      "fielding_tier": 68,
+      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+    },
+    {
+      "name": "Prashant Veer",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Ramakrishna Ghosh",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Shreyas Gopal",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Gurjapneet Singh",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Akeal Hosein",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mukesh Choudhary",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Matt Henry",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Zak Foulkes",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Spencer Johnson",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    }
+  ]
+}
