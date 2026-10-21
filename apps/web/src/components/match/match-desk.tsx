@@ -20,6 +20,7 @@ import { recordField, savedFields } from "@/game/field-book";
 import { bowlingEnd } from "@/game/ground-geometry";
 import { readFieldBook, writeFieldBook } from "@/storage/matches";
 import { resultText } from "@/game/format";
+import { MatchExportButton } from "./match-export-button";
 
 export function MatchDesk({ id }: { id: string }) {
   const { active } = useGame();
@@ -217,6 +218,7 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
               <div className="decision-panel" role="status">
                 <p className="eyebrow">MATCH COMPLETE</p>
                 <h2>{resultText(view)}</h2>
+                <MatchExportButton id={id} controller={controller} view={view} events={state.events} />
                 <Link href="/new" className="button primary">
                   Play another match ↗
                 </Link>

@@ -3,3 +3,7 @@ node_modules/
 packages/engine/dist/
 packages/engine/wasm/
 .next/
+
+# Local match exports and package store
+/exports/
+.pnpm-store/

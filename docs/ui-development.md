@@ -531,3 +531,26 @@ remains available. The engine and match state are unchanged.
 **Validation:** not run for this change. The pitch map uses the existing
 `TrackDrawing` component and engine delivery tracking data. Browser layout,
 keyboard navigation and responsive behavior remain to be checked.
+
+## Completed match exports
+
+**Objective:** let a player save a complete, timestamped match record into the
+workspace `exports/` folder after the match finishes, and retain separate files
+as more matches are played.
+
+**Scope and interfaces:** the completed-match panel serializes the engine's
+`SavedMatch` (config, accepted commands and final state hash), result, teams,
+venue, toss, scorecards and all presented engine events, including every
+delivery's record, tracking and timeline. The browser File System Access API
+writes `match-<match-id>-<local-timestamp>.json` files directly into the chosen
+`exports` directory. The directory handle is kept in IndexedDB for later
+exports. If a completed match was restored and its in-memory events are absent,
+the export replays the saved commands and verifies the final state hash before
+writing the events. The `exports/` directory is present in the workspace.
+Browsers without the File System Access API download the same JSON export
+instead.
+
+**Validation:** not run for this change. The first export requires selecting
+this workspace's `exports/` folder and granting write access. Browser support,
+permission persistence and export contents still need a manual check in the
+target browser.

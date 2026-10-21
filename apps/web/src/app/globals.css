@@ -2577,6 +2577,18 @@ body:has(.live-match) .site-footer {
 .captain-panel .eyebrow {
   margin-bottom: 6px;
 }
+.match-export {
+  margin: 16px 0 10px;
+}
+.match-export button {
+  width: 100%;
+}
+.match-export p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .decision-panel.watching h2 {
   margin: 0;
 }
