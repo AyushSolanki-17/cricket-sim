@@ -323,6 +323,22 @@ fieldset {
 .xi-order-controls button, .xi-remove { min-height: 18px; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; background: var(--background); color: var(--text); cursor: pointer; }
 .xi-order-controls button:disabled { opacity: .35; cursor: default; }
 .xi-remove { color: var(--muted); }
+.xi-player-list li { position: relative; }
+.xi-player-list li.is-dragging { opacity: .4; }
+.xi-player-list.is-drop-zone { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border)); outline-offset: 2px; border-radius: 5px; }
+.xi-player-list li.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.xi-player-list li.drop-after { box-shadow: 0 3px 0 var(--accent); }
+.xi-player-list.drop-at-end { box-shadow: inset 0 -3px 0 var(--accent); }
+.xi-player-list li.drop-swap { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.xi-swap-label { position: absolute; top: 2px; right: 40px; color: var(--accent); font: 700 8px monospace; letter-spacing: .1em; }
+.xi-player-list li.xi-open-slot { grid-template-columns: 25px 1fr; border-style: dashed; background: transparent; color: var(--muted); font-size: 10px; cursor: default; }
+.xi-reserves { margin-top: 4px; padding: 7px 2px 2px; border-top: 1px solid var(--border); border-radius: 5px; }
+.xi-reserves.drop-remove { background: color-mix(in srgb, var(--accent) 8%, transparent); outline: 1px dashed var(--accent); }
+.xi-reserves-caption { display: flex; justify-content: space-between; gap: 8px; }
+.xi-reserve-list { max-height: 260px; overflow-y: auto; }
+.xi-reserve-list li { grid-template-columns: 25px minmax(100px, 1fr) minmax(115px, .9fr) 28px; }
+.xi-add { min-height: 24px; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; background: var(--background); color: var(--accent); cursor: pointer; }
+.xi-add:disabled { opacity: .35; cursor: default; }
 .lineup-reserve-grid button { min-width: 0; padding: 5px 6px; border: 1px solid var(--border); border-radius: 4px; background: color-mix(in srgb, var(--surface) 72%, var(--text) 4%); color: var(--text); font-size: 10px; text-align: left; cursor: pointer; }
 .lineup-reserve-grid button:disabled { opacity: .5; cursor: default; }
 .lineup-player-grid label:has(input:checked) {
