@@ -263,7 +263,7 @@ const step = await match.step();
 - **Client only.** The engine needs WebAssembly, so load it in client components or workers, never during server rendering.
 - **Finding the `.wasm`.** By default it's fetched from next to the package's JS (via `new URL(..., import.meta.url)`), which Next's bundler handles. If your setup serves it elsewhere, copy `packages/engine/wasm/cts_engine_bg.wasm` into `public/` and pass the URL: `EngineWorker.connect(worker, "/cts_engine_bg.wasm")`, or `initEngine(url)` on the main thread.
 - **Without a worker.** `MatchClient` runs on the main thread. A whole match takes about 100 ms, so this is fine for tools and tests.
-- **Bundled content.** `getCatalog()` returns the bundled squads, grounds and pitches; `catalogConfig({ seed, teams, controllers, ground?, pitch? })` builds a `MatchConfig` from them.
+- **Bundled content.** `getCatalog()` returns the bundled squads, grounds and pitches. A team spec's `players` and `reserves` together form its roster; only the selected 11 are passed in the match config. `catalogConfig({ seed, teams, controllers, ground?, pitch?, lineups? })` builds a `MatchConfig` and accepts each lineup as 11 player names.
   In a worker-based UI, use `await engine.catalog()` instead to read the same
   bundled catalog without initializing WebAssembly on the main thread.
 

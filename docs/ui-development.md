@@ -2,6 +2,20 @@
 
 ## First increment: M0 and M1
 
+### IPL 2026 roster and XI selection
+
+The bundled catalog includes full 2026 squads for Royal Challengers Bengaluru,
+Mumbai Indians and Chennai Super Kings. Team specs keep the default XI in
+`players` and the remaining squad members in `reserves`; setup exposes a
+selectable 11 for each side and passes that order into `MatchConfig`. The engine
+continues to simulate exactly 11 players, applying the existing keeper,
+overseas-player and bowling-option validation to the chosen XI. Skill ratings
+for these real players are authored simulation estimates, not official player
+statistics. Batting hands and authored specialist bowling arms were checked
+against 2026 player profiles; they are stored separately. Squad membership
+reflects the 2026 roster announcements and can change for replacements during a
+season.
+
 **Objective:** make the browser engine verifiable and let a player configure a
 human-vs-AI T20 and make the toss decision. This follows `ui-handoff.md`,
 `api.md` and `MASTER_SPEC.md` sections 17, 23 and 26.
@@ -49,14 +63,32 @@ Each team's ordered XI is displayed vertically in side-by-side columns. Players
 can be reordered by dragging or with accessible up/down buttons; the same order
 is passed through `Setup.lineups` to `MatchConfig` as the batting order. Squad
 reserves can be added and selected players removed here. BAT, BWL and FLD bars
-show the catalog's authored 1–5 skill tiers (BWL is omitted as a value for
-non-bowlers), rather than claiming to be generated match ratings.
+show the catalog's authored 0–100 tiers (`batting_tier`, `bowling.tier`,
+`fielding_tier`, on the same scale as the squad cards; BWL is omitted as a
+value for non-bowlers), rather than claiming to be generated match ratings.
 
 **Objective:** make XI choice and batting order a clear pre-match decision.
 **Scope:** setup presentation and this document; engine contracts and gameplay
 rules are unchanged. **Acceptance:** both XIs must contain 11 players to
 continue; reordering updates the eventual config; drag and keyboard controls
 are available. Validation for this addition is recorded with the change.
+
+The XI step is its own screen: squad previews and the resume card show only on
+the match step. `PlayingXi` (`components/panels/playing-xi.tsx`) lists each
+team's XI in batting order above its reserves, both with BAT/BWL/FLD bars.
+Dragging an XI player onto another row moves it into that batting slot; a
+reserve dropped on a row joins at that slot, or swaps with that player when
+the XI is full; an XI player dropped on the reserves leaves the XI. Drags are
+confined to their own team. Up/down, remove and add buttons remain the
+keyboard path. Step footers are keyed so a step's button is never reused as
+the next step's submit button mid-click, which had started the match from the
+XI screen and skipped pitch preparation.
+
+Verified 21 October 2026: `pnpm web:check` passed (72 unit tests, including
+`placePlayer`). The XI rating meters were later corrected from a 1–5 scale,
+which saturated for the 0–100 tiers, to 0–100; Playwright `match`, `bowling-plan` and `live-match` specs pass
+except the pre-existing "accessible fielder list" test, which expects a
+"Player positions" label no longer present in the live match UI.
 
 M0 and M1 are complete. Verified on 18 October 2026:
 
