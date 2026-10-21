@@ -1,0 +1,842 @@
+{
+  "generated_by": "tools/kb/kb.mjs build",
+  "pages": [
+    {
+      "id": "api.saves",
+      "path": "docs/kb/api/saves.md",
+      "title": "Saves, replay and the state hash",
+      "area": "api",
+      "kind": "concept",
+      "summary": "Event-sourced SavedMatch (config + commands + hashes/versions), how load replays and verifies, what the state hash and model fingerprint cover, and why saves get rejected.",
+      "sources": [
+        "engine/src/session/mod.rs",
+        "engine/src/session/types.rs",
+        "engine/src/lib.rs",
+        "engine/src/sim/mod.rs"
+      ],
+      "related": [
+        "engine.determinism",
+        "api.session",
+        "web.analysis-saves-exports",
+        "engine.shot-knowledge"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "api.session",
+      "path": "docs/kb/api/session-api.md",
+      "title": "Game API — MatchSession, decisions, commands, events, views, previews",
+      "area": "api",
+      "kind": "reference",
+      "summary": "The complete session contract — MatchConfig, the step/run loop, the five decisions with options/recommended/previous, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.",
+      "sources": [
+        "engine/src/session/mod.rs",
+        "engine/src/session/types.rs",
+        "docs/api.md"
+      ],
+      "related": [
+        "overview.architecture",
+        "api.saves",
+        "api.wasm-ts-package",
+        "engine.match-state",
+        "engine.tactics-ai",
+        "engine.timeline-tracking",
+        "web.architecture"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "api.wasm-ts-package",
+      "path": "docs/kb/api/wasm-ts-package.md",
+      "title": "WASM binding and the @cricket-sim/engine TypeScript package",
+      "area": "api",
+      "kind": "reference",
+      "summary": "cts-wasm's exported Session methods, the TS package entry points (MatchClient, EngineWorker, WorkerMatchClient), the worker message protocol, generated types, error classes, catalog helpers, and wasm loading in Next.js.",
+      "sources": [
+        "bindings/wasm/src/lib.rs",
+        "bindings/wasm/Cargo.toml",
+        "packages/engine/package.json",
+        "packages/engine/src/index.ts",
+        "packages/engine/src/worker.ts",
+        "packages/engine/src/worker-client.ts",
+        "packages/engine/src/protocol.ts",
+        "packages/engine/scripts/gen-types.mjs"
+      ],
+      "related": [
+        "api.session",
+        "overview.architecture",
+        "web.architecture",
+        "overview.workflows"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "data.content-files",
+      "path": "docs/kb/data/content-files.md",
+      "title": "Data files — teams, grounds, shot knowledge",
+      "area": "data",
+      "kind": "reference",
+      "summary": "What lives in data/ (5 team JSONs incl. IPL 2026 RCB/MI/CSK squads, 2 ground JSONs, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
+      "sources": [
+        "data/teams/mariners.json",
+        "data/teams/thunder.json",
+        "data/teams/rcb.json",
+        "data/teams/mi.json",
+        "data/teams/csk.json",
+        "data/grounds/harbour_oval.json",
+        "data/grounds/garden_park.json",
+        "data/knowledge/shots.json",
+        "engine/src/content.rs"
+      ],
+      "related": [
+        "engine.players-content",
+        "engine.ball-weather-ground",
+        "engine.shot-knowledge",
+        "web.match-setup"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.ball-weather-ground",
+      "path": "docs/kb/engine/ball-weather-ground.md",
+      "title": "Ball condition, weather and grounds",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the two bundled grounds.",
+      "sources": [
+        "engine/src/ball.rs",
+        "engine/src/environment.rs",
+        "engine/src/ground.rs",
+        "data/grounds/harbour_oval.json",
+        "data/grounds/garden_park.json"
+      ],
+      "related": [
+        "engine.physics",
+        "engine.pitch",
+        "engine.conditions-read",
+        "data.content-files"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.batting",
+      "path": "docs/kb/engine/batting.md",
+      "title": "Batting — perception, footwork, shot decision, contact and technique",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "The batter's ball cycle — premeditation, perceiving a believed ball, committing feet, choosing a shot by softmax over learned value, and resolving bat-on-ball geometry — plus the 22 shots, batting intent/plans, and technique flaws.",
+      "sources": [
+        "engine/src/batting/mod.rs",
+        "engine/src/batting/perception.rs",
+        "engine/src/batting/footwork.rs",
+        "engine/src/batting/decision.rs",
+        "engine/src/batting/contact.rs",
+        "engine/src/batting/technique.rs"
+      ],
+      "related": [
+        "engine.shot-knowledge",
+        "engine.conditions-read",
+        "engine.delivery-pipeline",
+        "engine.players-content",
+        "engine.tactics-ai",
+        "api.session"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.bowling",
+      "path": "docs/kb/engine/bowling.md",
+      "title": "Bowling — intent, families, bands and execution",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "DeliveryIntent fields and validation, the 14 delivery families with pace factors and spin recipes, length/line bands in metres, the bowling menu, release geometry, the aim solve and every execution-error term.",
+      "sources": [
+        "engine/src/delivery/mod.rs",
+        "engine/src/delivery/execution.rs",
+        "engine/src/session/mod.rs",
+        "engine/src/players.rs"
+      ],
+      "related": [
+        "engine.physics",
+        "engine.tactics-ai",
+        "engine.players-content",
+        "api.session",
+        "web.decision-panels",
+        "engine.timeline-tracking"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.conditions-read",
+      "path": "docs/kb/engine/conditions-read.md",
+      "title": "Reading the conditions",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "ConditionsRead — how both sides form beliefs about swing, seam and turn from the look of the pitch/sky/ball plus observed movement, and how the read changes batting risk, bowling plans and captains' intent.",
+      "sources": [
+        "engine/src/conditions.rs",
+        "engine/src/sim/mod.rs",
+        "engine/src/tactics/mod.rs"
+      ],
+      "related": [
+        "engine.shot-knowledge",
+        "engine.tactics-ai",
+        "engine.pitch",
+        "engine.batting"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.delivery-pipeline",
+      "path": "docs/kb/engine/delivery-pipeline.md",
+      "title": "The causal chain of one delivery",
+      "area": "engine",
+      "kind": "concept",
+      "summary": "The 15 stages resolve_delivery runs for every ball — orders, release, aim, error, flight, bounce, perception, footwork, decision, contact, hit flight, fielding, missed balls, running, rules — with module and RNG stream for each.",
+      "sources": [
+        "engine/src/sim/delivery.rs",
+        "engine/src/sim/mod.rs",
+        "docs/engine.md"
+      ],
+      "related": [
+        "engine.bowling",
+        "engine.physics",
+        "engine.batting",
+        "engine.fielding-running",
+        "engine.rules",
+        "engine.determinism",
+        "engine.timeline-tracking",
+        "engine.match-state"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.determinism",
+      "path": "docs/kb/engine/determinism.md",
+      "title": "Determinism and keyed randomness",
+      "area": "engine",
+      "kind": "concept",
+      "summary": "How the engine stays bit-reproducible — keyed xoshiro256++ streams per subsystem, libm maths, float-roundtrip JSON — and the list of streams.",
+      "sources": [
+        "engine/src/rng.rs",
+        "engine/src/math.rs",
+        "Cargo.toml",
+        "engine/src/sim/delivery.rs"
+      ],
+      "related": [
+        "api.saves",
+        "overview.invariants",
+        "engine.delivery-pipeline"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.fielding-running",
+      "path": "docs/kb/engine/fielding-running.md",
+      "title": "Fields, fielding and running between the wickets",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "Field placements (27 named positions, batter-polar), field legality checks, the interception race, catch/pickup/throw/direct-hit formulas, keeper and bowler specifics, and the run-decision race model.",
+      "sources": [
+        "engine/src/fielding/mod.rs",
+        "engine/src/running.rs",
+        "engine/src/sim/delivery.rs",
+        "engine/src/rules/mod.rs"
+      ],
+      "related": [
+        "engine.tactics-ai",
+        "engine.rules",
+        "overview.coordinates",
+        "web.decision-panels",
+        "engine.delivery-pipeline"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.match-state",
+      "path": "docs/kb/engine/match-state.md",
+      "title": "Match state machine (sim::Match)",
+      "area": "engine",
+      "kind": "concept",
+      "summary": "The authoritative Match struct — setup, Next states, transitions (elect, start_over, deliver, swap_incoming), spells/fatigue/rhythm, toss, results, digest — that the session layer drives.",
+      "sources": [
+        "engine/src/sim/mod.rs",
+        "engine/src/rules/state.rs",
+        "engine/src/session/mod.rs"
+      ],
+      "related": [
+        "engine.delivery-pipeline",
+        "api.session",
+        "engine.tactics-ai",
+        "engine.rules",
+        "api.saves"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.physics",
+      "path": "docs/kb/engine/physics.md",
+      "title": "Ball physics — flight, swing, spin, bounce, hit ball",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "The force model (drag, Magnus, phenomenological swing with reverse), RK4 integration, rigid-sphere Coulomb bounce with seam kick, and post-contact flight/roll to the rope.",
+      "sources": [
+        "engine/src/ballistics.rs",
+        "engine/src/ball.rs",
+        "engine/src/pitch.rs"
+      ],
+      "related": [
+        "engine.pitch",
+        "engine.bowling",
+        "engine.ball-weather-ground",
+        "engine.delivery-pipeline"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.pitch",
+      "path": "docs/kb/engine/pitch.md",
+      "title": "Pitch profile, surface patches and wear",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "PitchProfile fields and the four presets, user-painted PitchPatch treatments, the 0.2 m wear grid in the ground frame, surface property formulas, footmarks, and the nominal vs actual surface split.",
+      "sources": [
+        "engine/src/pitch.rs",
+        "engine/src/ballistics.rs",
+        "engine/src/content.rs"
+      ],
+      "related": [
+        "engine.physics",
+        "engine.conditions-read",
+        "web.match-setup",
+        "engine.ball-weather-ground"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.players-content",
+      "path": "docs/kb/engine/players-content.md",
+      "title": "Players, archetypes and squad content",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "Player attribute model (0–100 skills, technique tendencies, physical, bowling profile), how content.rs generates players from archetype + tier specs, heights and release height, part-time bowlers, roles, XI validation and the catalog.",
+      "sources": [
+        "engine/src/players.rs",
+        "engine/src/content.rs",
+        "data/teams/rcb.json",
+        "data/teams/mariners.json"
+      ],
+      "related": [
+        "data.content-files",
+        "engine.bowling",
+        "engine.batting",
+        "web.match-setup",
+        "engine.tactics-ai"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.records-commentary",
+      "path": "docs/kb/engine/records-commentary.md",
+      "title": "Delivery records, commentary and scorecards",
+      "area": "engine",
+      "kind": "reference",
+      "summary": "The DeliveryRecord (every fact about a ball), its sub-summaries, dismissal stories from commentary::dismissal_mode, the fact-only commentary line, and text scorecards.",
+      "sources": [
+        "engine/src/events.rs",
+        "engine/src/commentary.rs",
+        "engine/src/scorecard.rs"
+      ],
+      "related": [
+        "engine.delivery-pipeline",
+        "api.session",
+        "web.analysis-saves-exports",
+        "engine.timeline-tracking"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.rules",
+      "path": "docs/kb/engine/rules.md",
+      "title": "Rules, adjudication and innings state",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "The IPL Ruleset values, how physical DeliveryFacts become an Adjudication (no-balls, wides, extras, dismissals that stand, free hits, strike), and Innings state/scorecards with their invariants.",
+      "sources": [
+        "engine/src/rules/mod.rs",
+        "engine/src/rules/state.rs",
+        "engine/src/sim/delivery.rs",
+        "engine/src/scorecard.rs"
+      ],
+      "related": [
+        "engine.delivery-pipeline",
+        "engine.fielding-running",
+        "engine.match-state",
+        "engine.records-commentary"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.shot-knowledge",
+      "path": "docs/kb/engine/shot-knowledge.md",
+      "title": "Learned shot knowledge",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "The learned table of expected runs and dismissal rate per shot × ball type × conditions that batters choose from; its dimensions, shrinkage, how `sim-runner learn` produces it, and its coupling to the model fingerprint.",
+      "sources": [
+        "engine/src/batting/knowledge.rs",
+        "data/knowledge/shots.json",
+        "tools/sim-runner/src/main.rs",
+        "engine/src/lib.rs"
+      ],
+      "related": [
+        "engine.batting",
+        "engine.conditions-read",
+        "tools.sim-runner",
+        "api.saves",
+        "overview.workflows"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.tactics-ai",
+      "path": "docs/kb/engine/tactics-ai.md",
+      "title": "AI captain — toss, bowler choice, fields, delivery plans, batting intent",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "The explainable heuristic AI policies in tactics/mod.rs and Match::ai_* — phases and pressure, bowler eligibility and selection, field presets and in-over changes, scouting, delivery planning with craft/set-ups/conditions, reacting to early movement, and batting intent.",
+      "sources": [
+        "engine/src/tactics/mod.rs",
+        "engine/src/sim/mod.rs",
+        "engine/src/session/mod.rs"
+      ],
+      "related": [
+        "engine.conditions-read",
+        "engine.bowling",
+        "engine.batting",
+        "engine.fielding-running",
+        "api.session"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "engine.timeline-tracking",
+      "path": "docs/kb/engine/timeline-tracking.md",
+      "title": "Timelines, ball tracking and delivery previews",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "Timeline (ground-frame animation data per ball), BallTrack/DeliveryTracking (delivery-frame actual vs intended paths, interception, stumps verdict), and the pure DeliveryPreview with plan warnings.",
+      "sources": [
+        "engine/src/timeline.rs",
+        "engine/src/tracking.rs",
+        "engine/src/sim/delivery.rs",
+        "engine/src/session/mod.rs"
+      ],
+      "related": [
+        "overview.coordinates",
+        "web.ball-tracking",
+        "web.live-match",
+        "engine.bowling",
+        "api.session"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.architecture",
+      "path": "docs/kb/overview/architecture.md",
+      "title": "System architecture",
+      "area": "overview",
+      "kind": "overview",
+      "summary": "The four layers (Rust engine → wasm binding → TS package → Next.js app), what each owns, and how a ball flows through them.",
+      "sources": [
+        "Cargo.toml",
+        "pnpm-workspace.yaml",
+        "package.json",
+        "engine/src/lib.rs",
+        "bindings/wasm/src/lib.rs",
+        "packages/engine/src/index.ts",
+        "apps/web/src/engine/controller.ts"
+      ],
+      "related": [
+        "overview.repository-map",
+        "api.session",
+        "api.wasm-ts-package",
+        "web.architecture",
+        "engine.delivery-pipeline",
+        "overview.invariants"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.coordinates",
+      "path": "docs/kb/overview/coordinates.md",
+      "title": "Coordinate frames and pitch geometry",
+      "area": "overview",
+      "kind": "reference",
+      "summary": "The four frames (world/delivery-physics, ground, batter polar, tracking delivery frame), their axes, conversions and the fixed pitch dimensions.",
+      "sources": [
+        "engine/src/geometry.rs",
+        "engine/src/tracking.rs",
+        "engine/src/timeline.rs",
+        "apps/web/src/game/tracking.ts",
+        "apps/web/src/game/ground-geometry.ts"
+      ],
+      "related": [
+        "engine.timeline-tracking",
+        "web.ball-tracking",
+        "web.live-match",
+        "engine.fielding-running"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.decisions",
+      "path": "docs/kb/overview/decisions.md",
+      "title": "Decision log",
+      "area": "overview",
+      "kind": "decisions",
+      "summary": "Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.",
+      "sources": [
+        "MASTER_SPEC.md",
+        "docs/engine.md",
+        "docs/api.md",
+        "docs/ui-handoff.md",
+        "docs/ui-development.md"
+      ],
+      "related": [
+        "overview.project",
+        "overview.architecture",
+        "overview.invariants",
+        "overview.status"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.glossary",
+      "path": "docs/kb/overview/glossary.md",
+      "title": "Glossary",
+      "area": "overview",
+      "kind": "reference",
+      "summary": "Cricket terms and engine-specific terms used across code and docs, with the code identifier each maps to.",
+      "sources": [
+        "engine/src/delivery/mod.rs",
+        "engine/src/batting/mod.rs",
+        "engine/src/rules/mod.rs",
+        "engine/src/tactics/mod.rs",
+        "engine/src/conditions.rs"
+      ],
+      "related": [
+        "engine.bowling",
+        "engine.batting",
+        "engine.rules",
+        "overview.coordinates"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.invariants",
+      "path": "docs/kb/overview/invariants.md",
+      "title": "Invariants and hard rules",
+      "area": "overview",
+      "kind": "concept",
+      "summary": "The non-negotiable rules — engine authority, determinism, hidden information, presentation neutrality, generated files — and how each is enforced.",
+      "sources": [
+        "AGENTS.md",
+        "docs/ui-handoff.md",
+        "engine/src/rng.rs",
+        "engine/src/math.rs",
+        "engine/src/session/mod.rs",
+        "apps/web/src/engine/determinism.test.ts"
+      ],
+      "related": [
+        "engine.determinism",
+        "api.saves",
+        "overview.workflows",
+        "api.session"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.project",
+      "path": "docs/kb/overview/project.md",
+      "title": "Project overview",
+      "area": "overview",
+      "kind": "overview",
+      "summary": "What Cricket Tactics Simulator is, who it is for, its scope today and its guiding principles.",
+      "sources": [
+        "MASTER_SPEC.md",
+        "README.md",
+        "AGENTS.md"
+      ],
+      "related": [
+        "overview.architecture",
+        "overview.decisions",
+        "overview.status",
+        "overview.repository-map"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.repository-map",
+      "path": "docs/kb/overview/repository-map.md",
+      "title": "Repository map",
+      "area": "overview",
+      "kind": "reference",
+      "summary": "Every directory and notable file in the repository, what it contains and which KB page covers it.",
+      "sources": [
+        "engine/src/lib.rs",
+        "apps/web/src",
+        "packages/engine/src",
+        "tools/sim-runner/src/main.rs",
+        "data"
+      ],
+      "related": [
+        "overview.architecture",
+        "overview.workflows"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.status",
+      "path": "docs/kb/overview/status.md",
+      "title": "Status, calibration and known gaps",
+      "area": "overview",
+      "kind": "status",
+      "summary": "What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.",
+      "sources": [
+        "docs/engine.md",
+        "docs/ui-development.md",
+        "docs/ui-handoff.md",
+        "apps/web/e2e/live-match.spec.ts"
+      ],
+      "related": [
+        "overview.project",
+        "overview.decisions",
+        "overview.testing",
+        "tools.sim-runner"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.testing",
+      "path": "docs/kb/overview/testing.md",
+      "title": "Tests and verification",
+      "area": "overview",
+      "kind": "reference",
+      "summary": "Every test suite (Rust unit/integration/session, engine package, web unit, Playwright e2e), what each covers, pinned values, and how to run them.",
+      "sources": [
+        "engine/tests/delivery_physics.rs",
+        "engine/tests/match_invariants.rs",
+        "engine/tests/technique.rs",
+        "engine/src/session/tests.rs",
+        "packages/engine/test/session.test.mjs",
+        "packages/engine/test/worker.test.mjs",
+        "apps/web/src/engine/determinism.test.ts",
+        "apps/web/e2e/match.spec.ts",
+        "apps/web/e2e/live-match.spec.ts",
+        "apps/web/e2e/bowling-plan.spec.ts",
+        "apps/web/playwright.config.ts"
+      ],
+      "related": [
+        "overview.workflows",
+        "overview.status",
+        "overview.invariants"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "overview.workflows",
+      "path": "docs/kb/overview/workflows.md",
+      "title": "Build, test and change workflows",
+      "area": "overview",
+      "kind": "workflow",
+      "summary": "Commands to build/test each layer, and the follow-on steps each kind of change requires (relearn, regenerate types, copy wasm, update pinned hashes, update KB).",
+      "sources": [
+        "package.json",
+        "apps/web/package.json",
+        "packages/engine/package.json",
+        "packages/engine/scripts/gen-types.mjs",
+        "apps/web/scripts/copy-wasm.mjs",
+        "AGENTS.md"
+      ],
+      "related": [
+        "overview.invariants",
+        "overview.testing",
+        "engine.shot-knowledge",
+        "api.wasm-ts-package",
+        "tools.sim-runner"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "tools.sim-runner",
+      "path": "docs/kb/tools/sim-runner.md",
+      "title": "sim-runner CLI — play, batch, probe, learn",
+      "area": "tools",
+      "kind": "reference",
+      "summary": "The native Rust CLI for playing commented matches, batch calibration statistics, probing bowling execution, and learning shot knowledge; flags, outputs and typical calibration workflow.",
+      "sources": [
+        "tools/sim-runner/src/main.rs",
+        "data/knowledge/shots.json"
+      ],
+      "related": [
+        "engine.shot-knowledge",
+        "overview.status",
+        "overview.workflows",
+        "engine.determinism"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "web.analysis-saves-exports",
+      "path": "docs/kb/web/analysis-saves-exports.md",
+      "title": "Scorecards and analysis, browser saves, match exports",
+      "area": "web",
+      "kind": "feature",
+      "summary": "The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and completed-match JSON exports via the File System Access API with replay verification.",
+      "sources": [
+        "apps/web/src/components/match/match-analysis.tsx",
+        "apps/web/src/storage/matches.ts",
+        "apps/web/src/storage/exports.ts",
+        "apps/web/src/components/match/match-export-button.tsx",
+        "apps/web/src/components/game-provider.tsx"
+      ],
+      "related": [
+        "api.saves",
+        "web.architecture",
+        "web.ball-tracking",
+        "engine.records-commentary"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "web.architecture",
+      "path": "docs/kb/web/architecture.md",
+      "title": "Web app architecture — routes, provider, controller, worker, playback",
+      "area": "web",
+      "kind": "concept",
+      "summary": "How apps/web is wired — Next.js routes, client-only GameProvider (worker lifecycle, start/resume/leave, autosave), the framework-free MatchController state machine and event queue, the presentation clock, and styling.",
+      "sources": [
+        "apps/web/package.json",
+        "apps/web/src/app/layout.tsx",
+        "apps/web/src/components/client-game.tsx",
+        "apps/web/src/components/game-provider.tsx",
+        "apps/web/src/engine/controller.ts",
+        "apps/web/src/engine/connect.ts",
+        "apps/web/src/engine/engine.worker.ts",
+        "apps/web/src/game/playback.ts",
+        "apps/web/src/game/timeline.ts"
+      ],
+      "related": [
+        "api.wasm-ts-package",
+        "web.live-match",
+        "web.match-setup",
+        "web.analysis-saves-exports",
+        "overview.invariants"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "web.ball-tracking",
+      "path": "docs/kb/web/ball-tracking.md",
+      "title": "Ball tracking UI — views, replays, over tracking, comparisons",
+      "area": "web",
+      "kind": "feature",
+      "summary": "The SVG ball-tracking component (pitch, side-on, behind-bowler and keeper views), track layers and line styles, LBW review panels, the over replay dialog, plan-vs-ball comparison text, and the pure projection/zone helpers in game/tracking.ts.",
+      "sources": [
+        "apps/web/src/components/tracking/ball-tracking.tsx",
+        "apps/web/src/components/tracking/over-tracking.tsx",
+        "apps/web/src/game/tracking.ts",
+        "apps/web/src/components/panels/plan-tracking.tsx"
+      ],
+      "related": [
+        "engine.timeline-tracking",
+        "overview.coordinates",
+        "web.decision-panels",
+        "web.analysis-saves-exports"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "web.decision-panels",
+      "path": "docs/kb/web/decision-panels.md",
+      "title": "Decision panels — bowling plan, field, batting, bowler/batter choice",
+      "area": "web",
+      "kind": "feature",
+      "summary": "The human decision UI — BowlingPanel tabs (Delivery, Field, Length & line, Commentary), quick plans, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.",
+      "sources": [
+        "apps/web/src/components/panels/bowling-panel.tsx",
+        "apps/web/src/components/panels/delivery-controls.tsx",
+        "apps/web/src/components/panels/live-decisions.tsx",
+        "apps/web/src/components/panels/plan-tracking.tsx",
+        "apps/web/src/game/bowling-plan.ts",
+        "apps/web/src/game/dials.ts",
+        "apps/web/src/game/field-book.ts",
+        "apps/web/src/storage/matches.ts"
+      ],
+      "related": [
+        "engine.bowling",
+        "engine.batting",
+        "engine.fielding-running",
+        "api.session",
+        "web.ball-tracking",
+        "web.live-match"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "web.live-match",
+      "path": "docs/kb/web/live-match.md",
+      "title": "Live match desk — ground, playback, scoreboard, commentary",
+      "area": "web",
+      "kind": "feature",
+      "summary": "The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch stage tabs, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.",
+      "sources": [
+        "apps/web/src/components/match/match-desk.tsx",
+        "apps/web/src/components/match/match-stage.tsx",
+        "apps/web/src/components/ground/ground-view.tsx",
+        "apps/web/src/components/ground/draw-ground.ts",
+        "apps/web/src/components/ground/field-overlay.tsx",
+        "apps/web/src/components/match/playback-controls.tsx",
+        "apps/web/src/components/match/scoreboard.tsx",
+        "apps/web/src/components/match/this-over.tsx",
+        "apps/web/src/components/match/commentary-feed.tsx",
+        "apps/web/src/components/match/pitch-condition-card.tsx",
+        "apps/web/src/game/ground-geometry.ts"
+      ],
+      "related": [
+        "web.architecture",
+        "web.decision-panels",
+        "web.ball-tracking",
+        "engine.timeline-tracking",
+        "overview.coordinates"
+      ],
+      "updated": "2026-10-21"
+    },
+    {
+      "id": "web.match-setup",
+      "path": "docs/kb/web/match-setup.md",
+      "title": "Match setup — teams, playing XI, pitch preparation, toss",
+      "area": "web",
+      "kind": "feature",
+      "summary": "The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.",
+      "sources": [
+        "apps/web/src/components/panels/match-setup.tsx",
+        "apps/web/src/components/panels/playing-xi.tsx",
+        "apps/web/src/components/panels/squad.tsx",
+        "apps/web/src/components/panels/pitch-workshop.tsx",
+        "apps/web/src/components/panels/toss-panel.tsx",
+        "apps/web/src/game/config.ts",
+        "apps/web/src/game/pitch-material.ts"
+      ],
+      "related": [
+        "engine.players-content",
+        "engine.pitch",
+        "engine.ball-weather-ground",
+        "web.architecture",
+        "data.content-files"
+      ],
+      "updated": "2026-10-21"
+    }
+  ]
+}

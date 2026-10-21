@@ -1,0 +1,111 @@
+---
+id: web.match-setup
+title: Match setup — teams, playing XI, pitch preparation, toss
+area: web
+kind: feature
+summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
+sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts]
+related: [engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
+updated: 2026-10-21
+---
+
+# Match setup (`/new`)
+
+## Flow (`MatchSetup`, `setupStep: "match" | "xi" | "preparation"`)
+
+1. **Match:** your team, the opponent, who you control (`human`/`ai` for
+   your side; the opponent is always AI, `controllers: [setup.controller, "ai"]`),
+   ground, pitch preset, and seed (random by default via
+   `crypto.getRandomValues`, editable for reproducibility). Squad previews
+   (`Squad`) and the **Resume** card for a stored match appear only on this
+   step.
+2. **Playing XI** (`PlayingXi`): see below. "Continue to preparation" is
+   disabled until both XIs have exactly 11 players.
+3. **Preparation** (`PitchWorkshop`): pitch and weather. Submitting builds
+   `MatchConfig` with `createConfig` and calls `GameProvider.start`. Engine
+   config errors (for example the same team twice, or an invalid XI) are
+   **shown inline, not thrown**.
+
+Step footers are **keyed** (`key="match"`, `key="xi"`, …) so one step's
+button is never reused as the next step's submit button mid-click. Before
+this, a click could start the match from the XI screen and skip preparation.
+During preparation the main navigation, setup recap and squad cards are
+hidden, and the workshop fills the viewport.
+
+## Playing XI (`components/panels/playing-xi.tsx`)
+
+- Each team appears in a column: the XI in batting order, then the reserves.
+  The roster is `players ∪ reserves` from the catalog `TeamSpec`. **XI
+  order = batting order**, and it is passed as `Setup.lineups[short]` (11
+  names) into `MatchConfig.teams[i].players`.
+- Drag and drop (`placePlayer`, unit-tested):
+  - an XI player dropped on another row moves into that batting slot;
+  - a reserve dropped on a row joins at that slot, or swaps with that player
+    when the XI is full;
+  - an XI player dropped on the reserves leaves the XI.
+
+  Drags are confined to their own team.
+- Keyboard path: up/down, remove and add buttons.
+- BAT / BWL / FLD bars come from the authored `batting_tier`,
+  `bowling.tier` and `fielding_tier` as `<meter min=0 max=100>` (the same
+  scale as the squad cards; accessible name "… tier N out of 100"). BWL
+  shows "—" for non-bowlers. Before 2026-10-21 these used a 1–5 scale and
+  saturated. See [players-content.md](../engine/players-content.md).
+- The engine still validates the XI: keeper, overseas count and bowling
+  options.
+
+## Squad cards (`squad.tsx`)
+
+These show name, role, batting hand, bowling label and rating bars. The
+owner chose bars, and each bar's accessible name exposes its value. The
+original mapping was BAT = bat control, BWL = accuracy and FLD = catching:
+real engine skills read from preview-session players, not invented
+composites.
+
+## Pitch workshop (`pitch-workshop.tsx`)
+
+It edits the engine-owned `PitchProfile` and `Weather`. Everything ends up
+as plain values in `MatchConfig`, so the match stays reproducible.
+
+- **Strip editor:** the full 20.12 m strip, drawn vertically at near
+  viewport height, in true proportion. It has metre rulers from both ends.
+  Pace and spin Yorker, Full, Good, Back of Length, Short and Bouncer
+  distances (`LengthBand::metres`) are marked from both ends: pace labels on
+  one side, spin labels on the other, and labels from opposite ends offset
+  to avoid collisions. End A and End B label groups toggle independently.
+  Zoom goes from 1× to 2×, with "Pan along pitch" and "Center view".
+- **Brush:** pick one of four named surface treatments (each with a short
+  effect description), then shape (round, or oval with separate width),
+  size, across-strip width and impact. Impact blends the patch towards the
+  treatment, and the value is baked into the patch properties. Pointer drags
+  lay overlapping, feathered stamps. The default centre is a 5–8 m
+  good-length zone from End A. There are at most 240 treatments. "Clear
+  marks" is disabled when there are none.
+- **Groundstaff actions:** watering, sun drying, rolling, mowing and
+  scarifying. They are successive direct adjustments to the base profile.
+  Direct property sliders were removed.
+- **Materials** (`game/pitch-material.ts`): stylised red-soil, black-clay,
+  English clay-loam, South African hard-loam, Australian compacted-loam and
+  blended starter recipes. They change the base profile and the strip's
+  soil tone and grass texture. They are gameplay starting points, not claims
+  about real pitches.
+- **Weather:** presets plus collapsed fine tuning for temperature, pressure,
+  humidity, cloud, wind speed and direction, and dew.
+- At narrow widths, "Pitch & Brush" and "Groundstaff & Weather" become tabs.
+- See [engine/pitch.md](../engine/pitch.md) for how patches affect the ball.
+
+## Toss (`toss-panel.tsx` and the ceremony dialog)
+
+A human match opens with a ceremony ("BEFORE THE FIRST BALL", "Call the
+toss."). The player calls Heads or Tails, sees a coin flip, and gets an
+explicit win or loss. **The engine's seeded winner is authoritative, and the
+displayed coin face is aligned to it.** The API exposes no coin face, so the
+call changes neither the outcome nor the hash. The winner then elects to bat
+or bowl (`toss` decision; `recommended_bat_first` is highlighted). A player
+who loses the toss sees the result before the AI's election. The e2e helper
+is `e2e/toss.ts::callToss`.
+
+## Open gaps
+
+There are no saveable named pitch templates. Drying time, forecasts, covers
+and staff costs are not modelled, and rain is not an input.

@@ -1,0 +1,79 @@
+---
+id: overview.decisions
+title: Decision log
+area: overview
+kind: decisions
+summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
+sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
+related: [overview.project, overview.architecture, overview.invariants, overview.status]
+updated: 2026-10-21
+---
+
+# Decision log
+
+Append new decisions at the bottom of the relevant section. Each entry lists
+the date, the decision, the rationale and the alternatives rejected. If a
+later decision replaces an entry, mark the entry *Superseded by …* instead
+of deleting it.
+
+## Product
+
+| Date | Decision | Why / alternatives |
+|---|---|---|
+| 2026-10-18 | IPL-style T20 first; ODI and Test later | Shortest format to validate the engine; IPL rules are well defined |
+| 2026-10-18 | Physics-first: arm, over/around, crease, release geometry, line/length, swing/seam/spin and bounce produce outcomes | Strategy must matter causally; outcome tables (the alternative) cannot explain wickets |
+| 2026-10-18 | Personal project: ignore the licensing, provenance and real-IP sections of the spec | Owner's call; real IPL 2026 squads were later added with authored estimate ratings |
+| 2026-10-18 | Humans set batting intent; the batter AI chooses the shot | Spec design, not a gap. Shot choice is a skill of the simulated player |
+| 2026-10-19 | Calibrate with mechanisms, not run-rate targets | Owner's philosophy: e.g. "batter realises the deck is flat → plays more shots". Gaps are reported as missing mechanisms |
+
+## Architecture
+
+| Date | Decision | Why / alternatives |
+|---|---|---|
+| 2026-10-18 | Engine in **Rust** | Over C++ (safety, tooling) and all-TypeScript (deterministic numerics, speed, one engine for the CLI and the browser) |
+| 2026-10-18 | Frontend is a **Next.js app** in `apps/web`; no Tauri | Owner's direction |
+| 2026-10-18 | `MatchSession` is the only game API; `sim::Match` exposes transitions and `ai_*` advisors used by both the AI and humans | Humans and the AI drive the same code path; "recommended" is exactly the AI's choice |
+| 2026-10-18 | Event-sourced saves: config + accepted commands + `state_hash` | Tiny saves; exact replay; desync detection for a future online mode |
+| 2026-10-18 | `model_fingerprint()` = `MODEL_VERSION` + hash of `shots.json`; saves from another fingerprint are rejected | Refusing a save is better than replaying it inaccurately |
+| 2026-10-18 | TS types are generated from Rust with `ts-rs` and committed | Contract changes show up in review; `check:types` catches drift |
+| 2026-10-18 | Engine runs in a **Web Worker**; the catalog is read through a worker `catalog` message | The main thread never loads wasm; simulation never blocks rendering |
+| 2026-10-18 | Enums are internally tagged with `type`, fields are `snake_case`; errors are typed objects, never strings | One wire format in process, across the worker and over a network |
+| 2026-10-18 | `step()` resolves **at most one ball** | AI-vs-AI can be animated ball by ball; `run(n)` batches |
+
+## Engine
+
+| Date | Decision | Why / alternatives |
+|---|---|---|
+| 2026-10-18 | Keyed RNG streams (xoshiro256++ via SplitMix64), one `Stream` per subsystem, keyed by innings/ball | A new draw in one stage never shifts others; a ball can be re-simulated alone |
+| 2026-10-18 | All transcendentals through pure-Rust `libm` | Bit-identical results across platforms |
+| 2026-10-18 | Batters use **learned shot knowledge** (`sim-runner learn`), not hand-tuned run values | Expectations stay consistent with the physics automatically |
+| 2026-10-18 | The batter's *believed* ball is re-simulated separately from the true ball | Misreads (googly, slower ball) and late surprises (seam, uneven bounce) create edges naturally |
+| 2026-10-18 | Ball tracking: every delivery carries `actual` and `intended` tracks; intended reuses `execute()`'s aim (`Release.planned`) | A separate aim solve per ball made matches 43% slower; reusing the aim is outcome-neutral (verified by byte-diff) |
+| 2026-10-18 | `preview_delivery` flies a no-error plan; pure (about 0.1 ms in wasm) | Planning, replay and LBW projection all come from one model |
+| 2026-10-18 | `auto_field` is read-only; shows an AI side's field before the ball | Field is visible before each ball without changing the hash |
+| 2026-10-19 | Technique layer (`BattingTechnique`, `BowlingTechnique`) separate from skill ratings: ratings = precision, technique = what the body does | Gives batters distinctive weaknesses (gate, falling over, short ball, backlift) that bowlers can target |
+| 2026-10-19 | Footwork is committed before the shot; shots are limited to what the feet allow | Good length works because it sits on the front/back boundary |
+| 2026-10-19 | Conditions are read from the look of the pitch + observed movement (`ConditionsRead`); knowledge has a liveliness dimension | Batters trust shots on a flat deck and not on a green top, through behaviour |
+| 2026-10-19 | Bowlers react to early batter movement; PP captains scout hitting arcs | Counter-play from the fielding side |
+| 2026-10-19 | Heights by role; release height from shoulder (78%) + arm (44%) geometry | Player height matters for bouncers, beamers and the release point |
+| 2026-10-19 | Pitch patches (`PitchPatch`) blended at impact by distance | Pitch preparation materially changes ball behaviour |
+| — | Every non-keeper has a bowling profile (part-time medium if unauthored); the keeper can never bowl; a roster giving the keeper a bowling profile is rejected | Simple eligibility rules; IPL squads include part-timers |
+| — | Batting plans (area, elevation, feet) are *leans*, never forced shots | Keeps the batter's judgement and the risk of forcing |
+| — | AI captain changes the field between balls only when something happens, naming each change in the field name | Explainable, visible captaincy |
+
+## UI
+
+| Date | Decision | Why / alternatives |
+|---|---|---|
+| 2026-10-18 | Clean tactical-board look (handoff default); local system fonts; native CSS; no UI kit | Small, offline, accessible |
+| 2026-10-18 | Ratings shown as bars (owner's choice); BAT = bat control, BWL = accuracy, FLD = catching; the XI screen shows the catalog's authored tiers, all on the 0–100 scale (2026-10-21 fix: it had used 1–5) | Real engine skills, not invented composites |
+| 2026-10-18 | Next.js 16.3.8, React 19.3.0 pinned; **webpack** in dev and production; WASM copied to `public/` | Consistent worker bundling; stable wasm URL |
+| 2026-10-18 | Captain's-language bowling controls (named lengths and lines from `options.menu`, no metres hard-coded); no free "place a marker" targeting | Owner's direction: modern and cricket-literate |
+| 2026-10-18 | Ball tracking in SVG with a hand-written projection; no 3-D library | Small, fast, reduced-motion friendly |
+| 2026-10-18 | Toss: the player calls heads/tails, but the engine's seeded winner is authoritative and the coin face is aligned to it | The API exposes no coin face; the call cannot change the hash |
+| 2026-10-18 | Light palette by default | — (theme switch still open) |
+| 2026-10-18 | Full-screen match desk: ground 60% width, plan panel beside it, only commentary scrolls; the bowler's end is always at the bottom (camera rotation, not a mirror) | Fits the viewport; off/leg stay true |
+| 2026-10-18 | The field is set **on the ground only**, never in a picker; a field book remembers custom fields per bowler/batter/end | What is shown is what is set |
+| 2026-10-19 | Match setup split into steps: match → playing XI → pitch preparation | Keeps each decision focused |
+| 2026-10-21 | Dedicated playing-XI step; drag or up/down to order; XI order = batting order | Batting order is a real pre-match decision |
+| 2026-10-21 | Completed-match exports via the File System Access API into `exports/`, with a download fallback | Durable match records for analysis and bug reports |
