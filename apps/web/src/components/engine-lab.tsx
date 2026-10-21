@@ -36,6 +36,7 @@ export function EngineLab() {
         pitchProfile: catalog.pitches.find((item) => item.key === "flat")!.profile,
         weather: { temperature_c: 29, pressure_hpa: 1008, humidity: 0.62, cloud_cover: 0.15, wind_speed_ms: 3, wind_toward_deg: 40, dew: 0.35 },
         seed,
+        lineups: {},
       });
       match = await runtime.engine.create(config);
       const step = await match.run(1000);

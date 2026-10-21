@@ -21,11 +21,32 @@ function playOut(match, onEvent = () => {}) {
 
 test("catalog and versions", () => {
   const c = getCatalog();
-  assert.equal(c.teams.length, 2);
+  assert.equal(c.teams.length, 5);
+  assert.deepEqual(c.teams.slice(2).map((team) => team.short), ["RCB", "MI", "CSK"]);
   assert.ok(c.grounds.length >= 2 && c.pitches.some((p) => p.key === "turner"));
   const v = engineVersions();
   assert.equal(v.api, 1);
   assert.match(v.model, /^physics-/);
+});
+
+test("full IPL squads can be reduced to a selected playing XI", () => {
+  const c = getCatalog();
+  const rcb = c.teams.find((team) => team.short === "RCB");
+  const mi = c.teams.find((team) => team.short === "MI");
+  const csk = c.teams.find((team) => team.short === "CSK");
+  assert.equal(rcb.players.length + rcb.reserves.length, 25);
+  assert.equal(csk.players.find((player) => player.name === "Ruturaj Gaikwad").bats, "Right");
+  const selected = rcb.players.map((player) => player.name);
+  selected[10] = "Vicky Ostwal";
+  const matchConfig = catalogConfig({
+    seed: 9,
+    teams: ["RCB", "MI"],
+    controllers: ["ai", "ai"],
+    lineups: [selected, mi.players.map((player) => player.name)],
+  });
+  assert.equal(matchConfig.teams[0].players.length, 11);
+  assert.equal(matchConfig.teams[0].players[10].name, "Vicky Ostwal");
+  assert.equal(matchConfig.teams[1].players.length, 11);
 });
 
 test("a full human-vs-AI match plays through with typed events", () => {

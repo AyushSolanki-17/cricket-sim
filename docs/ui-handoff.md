@@ -166,6 +166,7 @@ Build in this order. Each milestone should be usable on its own and have its acc
 ### M1 — Match setup
 - [ ] Choose your team and the opponent from the catalog, which side you control (`human`/`ai`), ground, pitch and seed (random by default, editable for reproducibility).
 - [ ] Show the squads: name, role, batting hand, bowling label (`player.bowling_label` isn't exported, so derive it from `bowling.arm`/`style`/`skills.pace_kmh` the same way `players.rs::bowling_label` does), and key ratings.
+- [x] Include full 2026 RCB, MI and CSK rosters, with a selectable playing XI for both sides in setup. Only the selected 11 enter `MatchConfig`; the engine continues to validate XI eligibility.
 - [ ] Start → toss result → toss decision if the human won it (`toss` decision).
 - **Accept:** a human-vs-AI match starts from the UI. `invalid_config` errors (e.g. the same team twice) are shown, not thrown.
 

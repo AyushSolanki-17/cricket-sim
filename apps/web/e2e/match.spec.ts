@@ -31,6 +31,7 @@ test("squads show rating bars and invalid configs are shown inline", async ({
   await expect(page.getByRole("meter")).toHaveCount(44);
   const team = await page.getByLabel("Your team", { exact: true }).inputValue();
   await page.getByLabel("Opponent", { exact: true }).selectOption(team);
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
   await page.getByRole("button", { name: "Continue to preparation" }).click();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await expect(
@@ -41,21 +42,38 @@ test("squads show rating bars and invalid configs are shown inline", async ({
   await expect(page).toHaveURL(/\/new$/);
 });
 
-test("both 25-player IPL squads allow choosing exactly eleven", async ({ page }) => {
+test("the playing XI screen sets the XI and batting order by drag and drop", async ({ page }) => {
+  // Native drag and drop is cancelled if Playwright scrolls mid-drag.
+  await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto("/new");
   await page.getByLabel("Your team", { exact: true }).selectOption("RCB");
   await page.getByLabel("Opponent", { exact: true }).selectOption("MI");
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
+  await expect(page.getByRole("heading", { name: "Squad previews" })).toHaveCount(0);
   const lineups = page.locator(".lineup-picker");
   await expect(lineups).toHaveCount(2);
   for (const lineup of await lineups.all()) {
-    await expect(lineup.locator('input[type="checkbox"]')).toHaveCount(25);
-    await expect(lineup.locator('input[type="checkbox"]:checked')).toHaveCount(11);
+    await expect(lineup.locator("ol.xi-player-list > li[draggable]")).toHaveCount(11);
+    await expect(lineup.locator(".xi-reserve-list > li")).toHaveCount(14);
   }
-  const rcbLineup = lineups.first();
-  await rcbLineup.getByLabel("Suyash Sharma").uncheck();
-  await rcbLineup.locator(".lineup-reserves summary").click();
-  await rcbLineup.getByLabel("Vicky Ostwal").check();
-  await expect(rcbLineup.locator('input[type="checkbox"]:checked')).toHaveCount(11);
+  const rcb = lineups.first().locator("ol.xi-player-list");
+  const rows = rcb.locator("li[draggable]");
+  const opener = await rows.nth(0).locator("strong").innerText();
+  const third = await rows.nth(2).locator("strong").innerText();
+  await rows.nth(0).dragTo(rows.nth(2));
+  await expect(rows.nth(2).locator("strong")).toHaveText(opener);
+  await expect(rows.nth(1).locator("strong")).toHaveText(third);
+  const reserve = lineups.first().locator(".xi-reserve-list > li").first();
+  const reserveName = await reserve.locator("strong").innerText();
+  const replaced = await rows.nth(5).locator("strong").innerText();
+  await reserve.dragTo(rows.nth(5));
+  await expect(rows.nth(5).locator("strong")).toHaveText(reserveName);
+  await expect(lineups.first().locator(".xi-reserve-list")).toContainText(replaced);
+  await rows.nth(10).dragTo(lineups.first().locator(".xi-reserves"));
+  await expect(rows).toHaveCount(10);
+  await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeDisabled();
+  await lineups.first().getByRole("button", { name: /^Add .* to playing XI$/ }).first().click();
+  await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeEnabled();
 });
 
 test("a human can start and accept every decision through to the result", async ({
@@ -65,6 +83,7 @@ test("a human can start and accept every decision through to the result", async 
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
   await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
   await page.getByRole("button", { name: "Continue to preparation" }).click();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await expect(page).toHaveURL(/\/match\//);
@@ -107,6 +126,7 @@ test("a human can start and accept every decision through to the result", async 
 test("setup fits a tablet without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/new");
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
   await expect(
     page.getByRole("button", { name: "Continue to preparation" }),
   ).toBeVisible();
@@ -120,6 +140,7 @@ test("setup fits a tablet without horizontal overflow", async ({ page }) => {
 test("pitch preparation changes the engine profile and conditions are visible in the match", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("2026");
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
   await page.getByRole("button", { name: "Continue to preparation" }).click();
   await expect(page.getByRole("heading", { name: "Prepare the wicket." })).toBeVisible();
   await page.getByRole("button", { name: /Roll the strip/ }).click();
@@ -158,6 +179,7 @@ for (const choice of ["Bat first", "Bowl first"]) {
   }) => {
     await page.goto("/new");
     await page.getByLabel("Match seed", { exact: true }).fill("7");
+    await page.getByRole("button", { name: "Select playing XIs" }).click();
     await page.getByRole("button", { name: "Continue to preparation" }).click();
     await page.getByRole("button", { name: "Walk out for the toss" }).click();
     await callToss(page);
