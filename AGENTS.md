@@ -1,7 +1,29 @@
 # Engineering guidelines
 
-Read `docs/ui-handoff.md` and `docs/api.md` for web work. `MASTER_SPEC.md`
-defines the product; its sections 17, 23 and 26 cover presentation and process.
+Start with the knowledge base: `docs/kb/index.md`, or search `docs/kb/kb.json`
+by source path or topic. It describes every feature, its mechanism, constants,
+decisions and follow-on work, so read it before reading code. Read
+`docs/ui-handoff.md` and `docs/api.md` for web work. `MASTER_SPEC.md` defines
+the product; its sections 17, 23 and 26 cover presentation and process.
+
+## Knowledge base (mandatory)
+
+Every change that adds, removes or alters a feature, rule, constant, API
+type, data file, workflow, test expectation or decision must update
+`docs/kb` **in the same change**. A change is not complete until the KB
+matches the code.
+
+- Find affected pages by searching `docs/kb/kb.json` for the paths you
+  touched (`"sources"`). Edit them, and set `updated:` to today's date.
+- New feature or module: add a page from `docs/kb/_template.md`, list it in
+  `docs/kb/index.md`, and link it from related pages (`related:`).
+- New or changed decision: record what was chosen, why, and what was
+  rejected in `docs/kb/overview/decisions.md` and on the feature page.
+- Status, calibration numbers, pinned hashes or known failures: update
+  `docs/kb/overview/status.md` (and `overview/testing.md`).
+- Run `pnpm kb:build && pnpm kb:check` and fix every error before finishing.
+- If the code and the KB disagree, the code is correct. Fix the KB, and
+  mention the discrepancy in your report.
 
 ## Ownership and invariants
 

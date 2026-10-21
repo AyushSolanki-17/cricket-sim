@@ -1,0 +1,66 @@
+---
+id: overview.testing
+title: Tests and verification
+area: overview
+kind: reference
+summary: Every test suite (Rust unit/integration/session, engine package, web unit, Playwright e2e), what each covers, pinned values, and how to run them.
+sources: [engine/tests/delivery_physics.rs, engine/tests/match_invariants.rs, engine/tests/technique.rs, engine/src/session/tests.rs, packages/engine/test/session.test.mjs, packages/engine/test/worker.test.mjs, apps/web/src/engine/determinism.test.ts, apps/web/e2e/match.spec.ts, apps/web/e2e/live-match.spec.ts, apps/web/e2e/bowling-plan.spec.ts, apps/web/playwright.config.ts]
+related: [overview.workflows, overview.status, overview.invariants]
+updated: 2026-10-21
+---
+
+# Tests and verification
+
+## Rust (`cargo test --release`)
+
+| Suite | Covers |
+|---|---|
+| Unit tests in modules (`rng`, `geometry`, `environment`, `ground`, `pitch`, `conditions`, `content`, `tactics`, …) | Stream independence and normal moments; polar and ground round trips; inner-circle shape; air density; oval geometry; patches only change their own area; a green top looks lively; evidence overrides the look; every catalog player bats and every non-keeper bowls; IPL squads are 25 players with valid default XIs; a keeper with a bowling spec is rejected; crafty bowlers follow away-swingers with the inswinger |
+| `engine/tests/delivery_physics.rs` | Release side follows arm and side of the wicket; left-arm over angles across a right-hander; spin turns the right way for each variety; a turner turns more than a flat deck; the outswinger swings away and the inswinger in; yorker skill shows in execution; overstepping bowlers bowl no-balls; a painted rough zone adds turn |
+| `engine/tests/match_invariants.rs` | The same seed reproduces the match exactly; matches obey the laws and add up |
+| `engine/tests/technique.rs` | A head that falls over gets trapped LBW; a wide gate is bowled through; a poor short-ball method fends; batters never play shots outside their game |
+| `engine/src/session/tests.rs` | AI vs AI session equals the headless engine; a human taking every recommendation plays the AI's match; `step` bowls at most one ball; commands are validated; save/load round trip mid-match; tampered saves rejected; views hide the other side's decisions and timelines are sane; humans can change the batting order and set custom fields; every delivery is tracked release→stumps; delivery previews are pure and private; the AI field is previewed and then set (100+ balls, hash unchanged, human gets `null`); batting plans lean the batter without forcing every ball |
+
+`cargo test` with the `ts` feature (via `gen-types.mjs`) also exports the
+TypeScript bindings.
+
+## Engine package (`pnpm engine:test`)
+
+`packages/engine/test/session.test.mjs` and `worker.test.mjs` run Node tests
+against the real wasm: full matches, the worker protocol (including the
+`catalog` request), `autoField`, previews, lineups and errors.
+
+## Web unit (`pnpm web:check` → Vitest)
+
+Pure modules each have a `*.test.ts`: `game/timeline` (ends, midpoints, gaps,
+run legs, instant moves, throws), `playback`, `tracking` (projections, zones,
+`splitAtStop`, `ballsOfOver`, `spellBalls`, `comparePlan`, `trackForHand`,
+`keeperProjector`), `bowling-plan`, `dials`, `field-book`, `format`,
+`ground-geometry` (camera turn and its inverse), `delivery-label`,
+`components/ground/draw-ground`, `components/panels/playing-xi`
+(`placePlayer`), `engine/controller` (fake client: queued events,
+rejection, pause/speed/skip, completion, disposal) and
+`engine/determinism.test.ts` (real wasm, human-vs-AI and AI-vs-AI, at every
+speed, skip and batch → one hash).
+
+**Pinned:** `determinism.test.ts` expects the hash `1a11e9be84ef496f` for
+seed 7.
+
+## Playwright e2e (`pnpm web:test:e2e`, Chromium, `testDir: ./e2e`)
+
+| Spec | Tests |
+|---|---|
+| `match.spec.ts` | A real worker completes a deterministic AI match (`/debug`, repeated hash); squads show rating bars and invalid configs inline; the playing XI screen sets the XI and order by drag and drop; a human can accept every decision through to the result (network disconnected); setup fits a tablet; pitch preparation changes the engine profile and conditions are visible; a human toss winner can choose bat or bowl; failed WASM loading shows a recoverable error |
+| `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins "Deccan Thunder won 6 wickets (3 balls left)" and hash `1a11e9be84ef496f`); reduced motion renders static trajectories; a tablet fit with an accessible fielder list (**currently failing**: the "Player positions" label was removed) |
+| `bowling-plan.spec.ts` | A human bowls from named targets with a live path and tracking (full window, focus a ball, nudge, compare, over replay, keeper's view); a field the captain moves is saved and returns for the same bowler and batter |
+| `e2e/toss.ts` | `callToss(page, call)` helper for the toss ceremony that opens every human match |
+
+Run against dev (:3000) and production (`pnpm web:build`, `start --port 3001`,
+`PLAYWRIGHT_BASE_URL=http://localhost:3001`).
+
+## When you add a feature
+
+Add the narrowest test that proves the behaviour (Rust test for engine
+behaviour, Vitest for pure TS, Playwright for flows). Record what you ran in
+`docs/ui-development.md` (UI) and update this page and
+[status.md](status.md) if counts or known failures change.

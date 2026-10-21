@@ -1,0 +1,40 @@
+---
+id: tools.sim-runner
+title: sim-runner CLI — play, batch, probe, learn
+area: tools
+kind: reference
+summary: The native Rust CLI for playing commented matches, batch calibration statistics, probing bowling execution, and learning shot knowledge; flags, outputs and typical calibration workflow.
+sources: [tools/sim-runner/src/main.rs, data/knowledge/shots.json]
+related: [engine.shot-knowledge, overview.status, overview.workflows, engine.determinism]
+updated: 2026-10-21
+---
+
+# `sim-runner` CLI (`tools/sim-runner`)
+
+Run `cargo run --release -p sim-runner -- <command> [flags]`. Run
+`source ~/.cargo/env` first if `cargo` is missing.
+
+| Command | Purpose | Output |
+|---|---|---|
+| `play` (the default) | One AI-vs-AI IPL-style T20 | Ball-by-ball commentary and scorecards; the result ("X won by …" or "Match tied (super over not yet modelled)"); `--json FILE` writes the full event log |
+| `batch` | Calibration over `--n` matches | Totals (mean and sd), wickets, 4s and 6s, dots, run rate by phase (1 powerplay 1–6, 2 middle 7–16, 3 death 17–20), dismissal mix and **dismissal stories**, contact mix (middled, edged, gloved, missed), footwork shares and their dismissal rates (including how often the bowler saw early movement), technique flaws per innings, the conditions read, shot-by-length, economy by phase for pace and spin, chase wins and ties, caught/dropped chances |
+| `probe` | Bowling execution only (`--n` deliveries) | Execution accuracy and movement statistics |
+| `learn` | Generates shot knowledge | Plays `--n` matches with `--explore` (uniform random shots), cycling pitches flat/turner/green/bouncy and grounds harbour/garden, and writes `data/knowledge/shots.json`. Then prints "Rebuild to embed the new table: cargo build --release" |
+
+**Flags:** `--seed N`, `--n N`, `--pitch flat|turner|green|bouncy`,
+`--ground harbour|garden`, `--json FILE`, `--data DIR` (the data folder),
+`--quiet`, `--explore`.
+
+## Typical uses
+
+```sh
+cargo run --release -p sim-runner -- play  --seed 7 --pitch turner
+cargo run --release -p sim-runner -- play  --seed 7 --json /tmp/m.json   # byte-diff across commits to prove neutrality
+cargo run --release -p sim-runner -- batch --n 300 --pitch flat         # calibration table in docs/engine.md
+cargo run --release -p sim-runner -- batch --n 150                      # ~12 s, for one-change ablations
+cargo run --release -p sim-runner -- probe --n 400
+cargo run --release -p sim-runner -- learn --n 5000 && cargo build --release
+```
+
+A match takes about 70 ms natively. After calibration runs, update
+[overview/status.md](../overview/status.md) and `docs/engine.md`.

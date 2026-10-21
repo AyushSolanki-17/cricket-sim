@@ -173,7 +173,9 @@ tracks, gaps, run legs, instant moves, bounce positions, ground orientation and
 throws. Fake-client tests cover queued events, rejection, pause/speed/skip,
 completion and disposal. Full real-WASM matches test every speed, Skip and
 batch mode for both human-vs-AI and AI-vs-AI; every animated ball is presented
-and all final state hashes equal `f769ac343044d941` for seed 7. Browser tests
+and all final state hashes equal `f769ac343044d941` for seed 7 (superseded:
+since the 19 October engine changes the pinned seed-7 hash is
+`1a11e9be84ef496f`). Browser tests
 exercise the real worker, visible playback controls, scoreboard/commentary,
 reduced motion, offline completion, field rosters and tablet overflow.
 
@@ -271,7 +273,9 @@ in `ui-handoff.md`: the M3 bowling panel and §5a.
 - `delivery.tracking`, with `actual` and `intended` tracks in the delivery frame.
 
 Outcomes are unchanged. Engine match logs are byte-identical to the previous
-commit, and the seed-7 state hash is still `f769ac343044d941`.
+commit, and the seed-7 state hash is still `f769ac343044d941` (true on
+18 October; superseded by `1a11e9be84ef496f` after the 19 October engine
+changes).
 
 **Bowling panel** (`components/panels/bowling-panel.tsx`):
 - **Choices:** quick plans with number keys, and Delivery and Field tabs. Delivery, side of the wicket, crease, effort and flight are named segmented buttons. A crease diagram shows the planned release point.
@@ -343,7 +347,7 @@ commit, and the seed-7 state hash is still `f769ac343044d941`.
 **Engine addition:**
 - `MatchSession::auto_field` (wasm `autoField`, TS `MatchApi.autoField`) is read-only. Before an AI side's ball it returns the field that side will set. While a bowler is being chosen, it returns the AI's field for the recommended bowler (`Match::ai_field_for`). It returns `null` when a human side is about to plan, or after a wicket before the new batter is in.
 - It is covered by a Rust test: over 100 AI balls start from the previewed field, the state hash is unchanged, and a human side gets `null`. A package test covers it too.
-- No rules or simulation changed. The seed-7 match still ends "Deccan Thunder won 5 wickets (12 balls left)", and the AI-playback hash `f769ac343044d941` still matches.
+- No rules or simulation changed. The seed-7 match still ends "Deccan Thunder won 5 wickets (12 balls left)", and the AI-playback hash `f769ac343044d941` still matches. (Superseded: since the 19 October engine changes the pinned result is "Deccan Thunder won 6 wickets (3 balls left)" and the hash is `1a11e9be84ef496f`.)
 
 **Verification on 18 October 2026:**
 - **Rust and engine package:** `cargo test --release` passes 48 tests. `pnpm engine:test` passes 11. `pnpm engine:check-types` is up to date.
