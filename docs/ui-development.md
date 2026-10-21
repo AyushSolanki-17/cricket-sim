@@ -42,6 +42,22 @@ entry as side-effectful so bundlers preserve its message listener.
 
 ## Acceptance and verification
 
+### Dedicated playing XI step
+
+Match setup now proceeds through a dedicated XI screen before pitch preparation.
+Each team's ordered XI is displayed vertically in side-by-side columns. Players
+can be reordered by dragging or with accessible up/down buttons; the same order
+is passed through `Setup.lineups` to `MatchConfig` as the batting order. Squad
+reserves can be added and selected players removed here. BAT, BWL and FLD bars
+show the catalog's authored 1–5 skill tiers (BWL is omitted as a value for
+non-bowlers), rather than claiming to be generated match ratings.
+
+**Objective:** make XI choice and batting order a clear pre-match decision.
+**Scope:** setup presentation and this document; engine contracts and gameplay
+rules are unchanged. **Acceptance:** both XIs must contain 11 players to
+continue; reordering updates the eventual config; drag and keyboard controls
+are available. Validation for this addition is recorded with the change.
+
 M0 and M1 are complete. Verified on 18 October 2026:
 
 - `pnpm install --frozen-lockfile`: passed.

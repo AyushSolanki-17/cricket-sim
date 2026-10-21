@@ -309,6 +309,22 @@ fieldset {
   overflow-y: auto;
   margin-top: 7px;
 }
+.xi-selectors { align-items: start; }
+.xi-player-list { list-style: none; margin: 0; padding: 0 2px 8px; display: grid; gap: 5px; }
+.xi-player-list li { display: grid; grid-template-columns: 25px minmax(100px, 1fr) minmax(115px, .9fr) 42px 28px; align-items: center; gap: 7px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 5px; background: color-mix(in srgb, var(--surface) 72%, var(--text) 4%); cursor: grab; }
+.xi-player-list li:active { cursor: grabbing; }
+.xi-player-main { display: grid; gap: 3px; min-width: 0; }
+.xi-player-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 11px; }
+.xi-player-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 9px; }
+.xi-ratings { display: grid; gap: 3px; }
+.xi-rating { display: grid; grid-template-columns: 24px 1fr; gap: 4px; align-items: center; color: var(--muted); font: 8px monospace; }
+.xi-rating meter { width: 100%; height: 6px; }
+.xi-order-controls { display: grid; grid-template-rows: 1fr 1fr; gap: 2px; }
+.xi-order-controls button, .xi-remove { min-height: 18px; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; background: var(--background); color: var(--text); cursor: pointer; }
+.xi-order-controls button:disabled { opacity: .35; cursor: default; }
+.xi-remove { color: var(--muted); }
+.lineup-reserve-grid button { min-width: 0; padding: 5px 6px; border: 1px solid var(--border); border-radius: 4px; background: color-mix(in srgb, var(--surface) 72%, var(--text) 4%); color: var(--text); font-size: 10px; text-align: left; cursor: pointer; }
+.lineup-reserve-grid button:disabled { opacity: .5; cursor: default; }
 .lineup-player-grid label:has(input:checked) {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   background: color-mix(in srgb, var(--accent) 9%, var(--surface));

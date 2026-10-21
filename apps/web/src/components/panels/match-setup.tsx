@@ -23,7 +23,7 @@ export function MatchSetup() {
   }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [setupStep, setSetupStep] = useState<"match" | "preparation">("match");
+  const [setupStep, setSetupStep] = useState<"match" | "xi" | "preparation">("match");
   const catalog = runtime.catalog;
   const squad = runtime.squads.find((team) => team.short === setup.team);
   const opposition = runtime.squads.find(
@@ -45,6 +45,20 @@ export function MatchSetup() {
     });
     setError(null);
   }
+  function reorderPlayer(short: string, from: string, to: string) {
+    setSetup((current) => {
+      const order = [...(current.lineups[short] ?? [])];
+      const fromIndex = order.indexOf(from);
+      const toIndex = order.indexOf(to);
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return current;
+      order.splice(fromIndex, 1);
+      order.splice(toIndex, 0, from);
+      return { ...current, lineups: { ...current.lineups, [short]: order } };
+    });
+  }
+  function battingStyle(style: string) {
+    return style.split("_").map((word) => word[0]!.toUpperCase() + word.slice(1)).join(" ");
+  }
 
   return (
     <main id="main" className={`page-shell${setupStep === "preparation" ? " pitch-prep-workspace" : ""}`}>
@@ -52,10 +66,10 @@ export function MatchSetup() {
         <div>
           <p className="eyebrow">THE PAVILION / EXHIBITION MATCH</p>
             <h1>
-            {setupStep === "match" ? <>Your match. <em>Your call.</em></> : <>Prepare the <em>wicket.</em></>}
+            {setupStep === "match" ? <>Your match. <em>Your call.</em></> : setupStep === "xi" ? <>Pick your <em>playing XI.</em></> : <>Prepare the <em>wicket.</em></>}
           </h1>
           <p>
-            {setupStep === "match" ? "Choose your sides, ground and pitch." : "Shape the surface and set the playing conditions."}
+            {setupStep === "match" ? "Choose your sides, ground and pitch." : setupStep === "xi" ? "Set each batting order and compare player skills." : "Shape the surface and set the playing conditions."}
           </p>
         </div>
         <span className="format-badge">
@@ -179,27 +193,27 @@ export function MatchSetup() {
               </span>
             </label>
           </div>}
-          {setupStep === "match" && <div className="lineup-selectors">
+          {setupStep === "xi" && <div className="lineup-selectors xi-selectors">
             {[setup.team, setup.opponent].map((short) => {
               const team = catalog.teams.find((candidate) => candidate.short === short);
               if (!team) return null;
               const players = [...team.players, ...team.reserves];
               const selected = setup.lineups[short] ?? team.players.map((player) => player.name);
-              const starting = players.filter((player) => selected.includes(player.name));
+              const starting = selected.map((name) => players.find((player) => player.name === name)).filter((player) => player !== undefined);
               const reserves = players.filter((player) => !selected.includes(player.name));
               return <fieldset className="lineup-picker" key={short}>
                 <legend><span className="lineup-team-name">{team.name}</span><span className="lineup-count">{selected.length}<small> / 11</small></span></legend>
-                <p className="lineup-caption">PLAYING XI</p>
-                <div className="lineup-player-grid lineup-starting-grid">{starting.map((player, index) => <label key={player.name}>
-                  <input type="checkbox" checked={selected.includes(player.name)} disabled={!selected.includes(player.name) && selected.length >= 11} onChange={(event) => togglePlayer(short, player.name, event.target.checked)} />
-                  <span className="lineup-player-number">{String(index + 1).padStart(2, "0")}</span><span className="lineup-player-name">{player.name}</span>{player.overseas && <span className="lineup-overseas">OS</span>}
-                </label>)}</div>
+                <p className="lineup-caption">PLAYING XI · DRAG TO SET BATTING ORDER</p>
+                <ol className="xi-player-list" aria-label={`${team.name} playing XI and batting order`} onDragOver={(event) => event.preventDefault()}>{starting.map((player, index) => <li key={player.name} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", player.name); event.dataTransfer.effectAllowed = "move"; }} onDrop={(event) => { event.preventDefault(); reorderPlayer(short, event.dataTransfer.getData("text/plain"), player.name); }}>
+                  <span className="lineup-player-number">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="xi-player-main"><strong>{player.name}</strong><small>{player.keeper ? "Wicketkeeper" : battingStyle(player.batting)} · {player.bats === "Right" ? "RHB" : "LHB"}{player.overseas ? " · OS" : ""}</small></span>
+                  <span className="xi-ratings">{[["BAT", player.batting_tier], ["BWL", player.bowling?.tier], ["FLD", player.fielding_tier]].map(([label, value]) => <span key={label} className="xi-rating"><span>{label}</span>{value ? <meter min={1} max={5} value={value} aria-label={`${player.name} ${label} tier ${value} of 5`} /> : <span className="xi-na" aria-label={`${label} not applicable`}>—</span>}</span>)}</span>
+                  <span className="xi-order-controls"><button type="button" aria-label={`Move ${player.name} up in batting order`} disabled={index === 0} onClick={() => reorderPlayer(short, player.name, starting[index - 1]!.name)}>↑</button><button type="button" aria-label={`Move ${player.name} down in batting order`} disabled={index === starting.length - 1} onClick={() => reorderPlayer(short, player.name, starting[index + 1]!.name)}>↓</button></span>
+                  <button type="button" className="xi-remove" aria-label={`Remove ${player.name} from playing XI`} onClick={() => togglePlayer(short, player.name, false)}>×</button>
+                </li>)}</ol>
                 <details className="lineup-reserves">
                   <summary>Squad reserves <span>{reserves.length} available</span></summary>
-                  <div className="lineup-player-grid lineup-reserve-grid">{reserves.map((player) => <label key={player.name}>
-                    <input type="checkbox" checked={false} disabled={selected.length >= 11} onChange={() => togglePlayer(short, player.name, true)} />
-                    <span className="lineup-player-name">{player.name}</span>{player.overseas && <span className="lineup-overseas">OS</span>}
-                  </label>)}</div>
+                  <div className="lineup-player-grid lineup-reserve-grid">{reserves.map((player) => <button type="button" key={player.name} disabled={selected.length >= 11} onClick={() => togglePlayer(short, player.name, true)}>＋ {player.name}{player.overseas ? " · OS" : ""}</button>)}</div>
                 </details>
               </fieldset>;
             })}
@@ -212,7 +226,10 @@ export function MatchSetup() {
           />}
           {setupStep === "match" ? <div className="setup-bottom setup-next-step">
             <p><span className="status-dot" /> Match setup · T20<br /><small>Your chosen pitch preset is the starting surface.</small></p>
-            <button className="primary" type="button" onClick={() => setSetupStep("preparation")}>Continue to preparation <span aria-hidden="true">→</span></button>
+            <button className="primary" type="button" onClick={() => setSetupStep("xi")}>Select playing XIs <span aria-hidden="true">→</span></button>
+          </div> : setupStep === "xi" ? <div className="setup-bottom">
+            <p><span className="status-dot" /> {setup.lineups[setup.team]?.length ?? 0} and {setup.lineups[setup.opponent]?.length ?? 0} selected<br /><small>Batting order is the order shown above.</small></p>
+            <div className="setup-step-actions"><button type="button" onClick={() => setSetupStep("match")}>← Match setup</button><button className="primary" type="button" disabled={setup.lineups[setup.team]?.length !== 11 || setup.lineups[setup.opponent]?.length !== 11} onClick={() => setSetupStep("preparation")}>Continue to preparation <span aria-hidden="true">→</span></button></div>
           </div> : <div className="setup-bottom">
             <p>
               <span className="status-dot" /> Played entirely on your device.
@@ -221,7 +238,7 @@ export function MatchSetup() {
                 Use the same seed and decisions to reproduce a match.
               </small>
             </p>
-            <div className="setup-step-actions"><button type="button" onClick={() => setSetupStep("match")}>← Match setup</button><button className="primary" type="submit">
+            <div className="setup-step-actions"><button type="button" onClick={() => setSetupStep("xi")}>← Playing XIs</button><button className="primary" type="submit">
               {busy ? "Preparing match…" : "Walk out for the toss"}
               <span aria-hidden="true">↗</span>
             </button></div>
