@@ -2,4 +2,4 @@
 import type { Controller } from "./Controller.js";
 import type { Player } from "./Player.js";
 
-export type TeamView = { index: number, name: string, short: string, controller: Controller, players: Array<Player>, };
+export type TeamView = { index: number, name: string, short: string, controller: Controller, captain: number, players: Array<Player>, };

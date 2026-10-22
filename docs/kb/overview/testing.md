@@ -40,7 +40,7 @@ run legs, instant moves, throws), `playback`, `tracking` (projections, zones,
 `highlights` (milestones cross each 50, hauls only on the credited fifth
 wicket), `wicket` (dismissal notation),
 `components/ground/draw-ground`, `components/panels/playing-xi`
-(`placePlayer`), `engine/controller` (fake client: queued events,
+(`placePlayer`, `inheritRole`), `engine/controller` (fake client: queued events,
 rejection, pause/speed/skip, completion, disposal, the highlight hold
 after a wicket, dismissal, none in batch) and
 `engine/determinism.test.ts` (real wasm, human-vs-AI and AI-vs-AI, at every
@@ -53,7 +53,7 @@ seed 7.
 
 | Spec | Tests |
 |---|---|
-| `match.spec.ts` | A real worker completes a deterministic AI match (`/debug`, repeated hash); squads show rating bars and invalid configs inline; the playing XI screen sets the XI and order by drag and drop; a human can accept every decision through to the result (network disconnected); setup fits a tablet; pitch preparation changes the engine profile and conditions are visible; a human toss winner can choose bat or bowl; failed WASM loading shows a recoverable error |
+| `match.spec.ts` | A real worker completes a deterministic AI match (`/debug`, repeated hash); squads show rating bars and invalid configs inline; the playing XI screen sets the XI and order by drag and drop; captain and keeper are set from the right-click and ⋯ menu and pass to a reserve swapped in; a human can accept every decision through to the result (network disconnected); setup fits a tablet; pitch preparation changes the engine profile and conditions are visible; a human toss winner can choose bat or bowl; failed WASM loading shows a recoverable error |
 | `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins "Deccan Thunder won 6 wickets (3 balls left)" and hash `1a11e9be84ef496f`); reduced motion renders static trajectories (45 s wait, since highlights hold play); a wicket raises the highlight banner and Esc dismisses it; a tablet fit with an accessible fielder list (**currently failing**: the "Player positions" label was removed) |
 | `bowling-plan.spec.ts` | A human bowls from named targets with a live path and tracking (full window, focus a ball, nudge, compare, over replay, keeper's view); a field the captain moves is saved and returns for the same bowler and batter |
 | `e2e/toss.ts` | `callToss(page, call)` helper for the toss ceremony that opens every human match |

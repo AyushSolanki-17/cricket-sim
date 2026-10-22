@@ -110,6 +110,9 @@ fn default_fielding() -> f64 {
 pub struct TeamSpec {
     pub name: String,
     pub short: String,
+    /// Captain's name in the selected XI; defaults to the first player for older configs.
+    #[serde(default)]
+    pub captain: Option<String>,
     /// Playing XI in batting order.
     pub players: Vec<PlayerSpec>,
     /// Additional contracted squad players available for XI selection.
@@ -121,6 +124,7 @@ pub struct TeamSpec {
 pub struct Team {
     pub name: String,
     pub short: String,
+    pub captain: PlayerId,
     /// Playing XI in batting order.
     pub players: Vec<Player>,
 }
@@ -177,10 +181,14 @@ impl TeamSpec {
             .iter()
             .enumerate()
             .map(|(i, s)| build_player(s, team_index * 100 + i as u32 + 1))
-            .collect();
+            .collect::<Vec<_>>();
+        let captain = self.captain.as_deref().unwrap_or(&self.players[0].name);
+        let captain = self.players.iter().position(|player| player.name == captain)
+            .ok_or_else(|| format!("{}: captain must be in the playing XI", self.name))?;
         Ok(Team {
             name: self.name.clone(),
             short: self.short.clone(),
+            captain: players[captain].id,
             players,
         })
     }
@@ -771,7 +779,33 @@ mod tests {
                 .iter()
                 .filter(|player| player.is_keeper())
                 .all(|player| player.bowling.is_none()));
+            assert_eq!(team.captain, team.players[0].id);
         }
+    }
+
+    #[test]
+    fn selected_captain_is_resolved_from_the_xi_and_selected_keeper_cannot_bowl() {
+        let mut spec = catalog().teams[0].clone();
+        let captain_name = spec.players[1].name.clone();
+        spec.captain = Some(captain_name);
+        let old_keeper = spec.players.iter().position(|player| player.keeper).unwrap();
+        let new_keeper = (0..spec.players.len()).find(|index| *index != old_keeper).unwrap();
+        spec.players[old_keeper].keeper = false;
+        spec.players[new_keeper].keeper = true;
+        spec.players[new_keeper].bowling = None;
+
+        let team = spec.build(0).unwrap();
+        assert_eq!(team.captain, team.players[1].id);
+        assert!(team.players[new_keeper].is_keeper());
+        assert!(team.players[new_keeper].bowling.is_none());
+        assert!(team.players[old_keeper].bowling.is_some());
+    }
+
+    #[test]
+    fn rejects_captain_outside_the_playing_xi() {
+        let mut spec = catalog().teams[0].clone();
+        spec.captain = Some("Not in the XI".to_string());
+        assert!(spec.build(0).unwrap_err().contains("captain must be in the playing XI"));
     }
 
     #[test]

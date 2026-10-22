@@ -6,7 +6,7 @@ kind: feature
 summary: Player attribute model (0–100 skills, technique tendencies, physical, bowling profile), how content.rs generates players from archetype + tier specs, heights and release height, part-time bowlers, roles, XI validation and the catalog.
 sources: [engine/src/players.rs, engine/src/content.rs, data/teams/rcb.json, data/teams/mariners.json]
 related: [data.content-files, engine.bowling, engine.batting, web.match-setup, engine.tactics-ai]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Players, archetypes and squad content
@@ -111,7 +111,11 @@ An XI must have exactly 11 players, at most 4 overseas (also checked against
 least 5 non-keepers (bowling options to cover 20 overs). Both teams must have
 different names. Errors are returned as `SessionError::InvalidConfig { reason }`.
 
-`TeamSpec { name, short, players (the default XI in batting order), reserves }`.
+`TeamSpec { name, short, captain?, players (the default XI in batting order), reserves }`.
+`captain` is the selected XI player's name; it defaults to the first player
+when reading older configs. `Team` stores the resolved captain `PlayerId`,
+and `TeamView` exposes it. This designation is metadata and does not alter
+simulation behavior.
 Only the selected 11 go into `MatchConfig.teams[i].players`. The web setup
 assembles them from `players ∪ reserves` (`game/config.ts::createConfig`).
 

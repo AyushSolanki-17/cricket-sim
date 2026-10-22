@@ -76,6 +76,38 @@ test("the playing XI screen sets the XI and batting order by drag and drop", asy
   await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeEnabled();
 });
 
+test("captain and wicketkeeper are set from the player menu and pass to a replacement", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto("/new");
+  await page.getByLabel("Your team", { exact: true }).selectOption("RCB");
+  await page.getByLabel("Opponent", { exact: true }).selectOption("MI");
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
+  const lineup = page.locator(".lineup-picker").first();
+  await expect(lineup.getByRole("radio")).toHaveCount(0);
+  const rows = lineup.locator("ol.xi-player-list > li[draggable]");
+  // A player who holds neither role yet.
+  const name = await rows.filter({ hasNot: page.locator(".xi-role-badge") }).nth(3).locator("strong").innerText();
+  const row = rows.filter({ hasText: name });
+  await row.click({ button: "right" });
+  await page.getByRole("menuitemradio", { name: "Make captain" }).click();
+  await expect(row.locator(".xi-role-badge.captain")).toHaveCount(1);
+  await expect(lineup.locator("ol .xi-role-badge.captain")).toHaveCount(1);
+  // Keyboard path through the ⋯ button.
+  await row.getByRole("button", { name: `${name} options: captain, wicketkeeper` }).click();
+  // Focus starts on the first available choice; the captain item is already taken.
+  await expect(page.getByRole("menuitemradio", { name: "Make wicketkeeper" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".xi-role-badge.keeper")).toHaveCount(1);
+  await expect(lineup.locator("ol .xi-role-badge.keeper")).toHaveCount(1);
+  // A reserve dropped on the captain and keeper takes over both roles.
+  const reserve = lineup.locator(".xi-reserve-list > li").first();
+  const reserveName = await reserve.locator("strong").innerText();
+  await reserve.dragTo(row);
+  const replacement = rows.filter({ hasText: reserveName });
+  await expect(replacement.locator(".xi-role-badge")).toHaveCount(2);
+  await expect(rows.filter({ hasText: name })).toHaveCount(0);
+});
+
 test("a human can start and accept every decision through to the result", async ({
   page,
 }) => {

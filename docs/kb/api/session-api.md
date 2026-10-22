@@ -4,9 +4,9 @@ title: Game API — MatchSession, decisions, commands, events, views, previews
 area: api
 kind: reference
 summary: The complete session contract — MatchConfig, the step/run loop, the five decisions with options/recommended/previous, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.
-sources: [engine/src/session/mod.rs, engine/src/session/types.rs, docs/api.md]
+sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/content.rs, docs/api.md]
 related: [overview.architecture, api.saves, api.wasm-ts-package, engine.match-state, engine.tactics-ai, engine.timeline-tracking, web.architecture]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Game API (`cts_engine::session`)
@@ -23,7 +23,7 @@ internally tagged with `type`, and fields are `snake_case`.
 | Field | Notes |
 |---|---|
 | `seed: u32` | Same seed + config + commands ⇒ same match |
-| `teams: [TeamSpec; 2]` | Each with exactly the 11 selected `players` (in batting order); `reserves` are ignored by the engine |
+| `teams: [TeamSpec; 2]` | Each with exactly the 11 selected `players` (in batting order), optional `captain` name (defaults to the first player), and `reserves` ignored by the engine |
 | `controllers: [Controller; 2]` | `"human"` or `"ai"` |
 | `ground: GroundSpec`, `pitch: PitchProfile` | |
 | `weather?: Weather` | Default: warm subcontinental evening ([ball-weather-ground](../engine/ball-weather-ground.md)) |
@@ -111,7 +111,7 @@ the order was changed), `delivery {delivery: DeliveryEvent}`,
 decisions.
 
 `MatchView` contains `api_version`, `perspective`, `teams: [TeamView]` (the
-players with full attributes, and the controller), `venue: VenueView`
+players with full attributes, controller and captain player id), `venue: VenueView`
 (boundary polygon, `pitch_length`, `popping_crease`, `inner_circle_radius`,
 `pitch`, `weather`), `toss: {winner, bat_first?}`, `innings: [Innings]`,
 `live?: LiveView`, `result?` and `waiting`.

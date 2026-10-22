@@ -3,6 +3,10 @@ import type { PlayerSpec } from "./PlayerSpec.js";
 
 export type TeamSpec = { name: string, short: string,
 /**
+ * Captain's name in the selected XI; defaults to the first player for older configs.
+ */
+captain: string | null,
+/**
  * Playing XI in batting order.
  */
 players: Array<PlayerSpec>,
