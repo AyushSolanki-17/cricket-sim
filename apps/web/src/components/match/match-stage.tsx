@@ -10,6 +10,7 @@ import { TrackDrawing, type TrackLayer } from "@/components/tracking/ball-tracki
 import { deliveryKind, deliveryLabel } from "@/game/delivery-label";
 import { PlaybackControls } from "./playback-controls";
 import { PitchConditionCard } from "./pitch-condition-card";
+import { HighlightBanner } from "./highlight-banner";
 
 const BOUNDARY_KEY = "cricket-sim.show-boundary";
 
@@ -91,6 +92,15 @@ export function MatchStage({
       ]
     : [];
   const striker = lastBall && view.teams.flatMap((team) => team.players).find((player) => player.id === lastBall.record.striker);
+  const highlight = state.highlight && (
+    <HighlightBanner
+      key={`${state.highlight.delivery.record.innings}-${state.highlight.delivery.record.seq}`}
+      highlight={state.highlight}
+      view={view}
+      reducedMotion={state.reducedMotion}
+      onDismiss={controller.dismissHighlight}
+    />
+  );
   function toggleBoundary(value: boolean) {
     setShowBoundary(value);
     try {
@@ -133,6 +143,7 @@ export function MatchStage({
         </label>}
       </div>
       <div className="stage-body" hidden={stageView !== "ground"}>
+        {stageView === "ground" && highlight}
         <GroundView
           controller={controller}
           state={state}
@@ -144,6 +155,7 @@ export function MatchStage({
         />
       </div>
       {stageView === "pitch" && <div className="pitch-stage-view">
+        {highlight}
         <PitchConditionCard view={view} deliveries={deliveries} />
         {lastBall ? <section className="pitch-stage-tracking" aria-label="Latest delivery pitch view">
           <div><p className="eyebrow">LATEST DELIVERY · {lastBall.record.over + 1}.{lastBall.record.ball}</p><h2>{lastBall.record.intent.label}</h2></div>

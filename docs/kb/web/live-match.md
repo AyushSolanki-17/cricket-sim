@@ -4,9 +4,9 @@ title: Live match desk — ground, playback, scoreboard, commentary
 area: web
 kind: feature
 summary: The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch stage tabs, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.
-sources: [apps/web/src/components/match/match-desk.tsx, apps/web/src/components/match/match-stage.tsx, apps/web/src/components/ground/ground-view.tsx, apps/web/src/components/ground/draw-ground.ts, apps/web/src/components/ground/field-overlay.tsx, apps/web/src/components/match/playback-controls.tsx, apps/web/src/components/match/scoreboard.tsx, apps/web/src/components/match/this-over.tsx, apps/web/src/components/match/commentary-feed.tsx, apps/web/src/components/match/pitch-condition-card.tsx, apps/web/src/game/ground-geometry.ts]
+sources: [apps/web/src/components/match/match-desk.tsx, apps/web/src/components/match/match-stage.tsx, apps/web/src/components/ground/ground-view.tsx, apps/web/src/components/ground/draw-ground.ts, apps/web/src/components/ground/field-overlay.tsx, apps/web/src/components/match/playback-controls.tsx, apps/web/src/components/match/scoreboard.tsx, apps/web/src/components/match/this-over.tsx, apps/web/src/components/match/commentary-feed.tsx, apps/web/src/components/match/pitch-condition-card.tsx, apps/web/src/components/match/highlight-banner.tsx, apps/web/src/game/highlights.ts, apps/web/src/game/wicket.ts, apps/web/src/game/ground-geometry.ts]
 related: [web.architecture, web.decision-panels, web.ball-tracking, engine.timeline-tracking, overview.coordinates]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Live match desk (`/match/[id]`)
@@ -64,6 +64,42 @@ analysis and the export button.
   (the whole over, see [ball-tracking.md](ball-tracking.md)) and the switch.
 - The old *Player positions* text list was removed from `ground-view.tsx`.
   The e2e test that expects it currently fails.
+
+## Highlights: wickets and milestones (`highlight-banner.tsx`)
+
+When a presented ball produces a **wicket**, a **batting milestone** (each
+50: *Fifty*, *Hundred*, *150 up*, *Double hundred*) or a **five-wicket
+haul**, a banner drops over the stage (Ground or Pitch view). It shows the
+over and ball, the score, and then:
+
+- wicket: the mode (*Bowled*, *Caught*, *LBW*, *Stumped*, *Run out*,
+  *Hit wicket*), the batter's runs (balls) and scorecard notation
+  ("c Fielder b Bowler", "lbw b Bowler", "c & b Bowler", "run out (Fielder)");
+- milestone: the batter's runs (balls), fours and sixes;
+- haul: the bowler's figures and overs.
+
+One ball can carry several moments, for example the fifth wicket of a haul.
+The first moment leads, and the others follow as extra lines. Each kind has
+its own tone and icon: stumps whose bails fly off for a wicket, and a badge
+("50", "5W") for a milestone. The kinds also differ in text, not colour
+alone. The banner is `role="status"`. Esc or the × button dismisses it.
+
+**Mechanism.** `game/highlights.ts::ballMoments(delivery, view)` reads the
+rules decision and the committed scorecard, never physics. The striker's
+card already includes the ball, so the runs before it are
+`card.runs − adjudication.batter_runs` (this matches `rules/state.rs`, where
+byes never reach the batter). A haul is the credited ball that brings the
+bowler's `wickets` to exactly 5. `game/wicket.ts` holds `dismissalTitle` and
+`dismissalLine`; the scorecard in `match-analysis.tsx` uses the same
+notation.
+
+**Hold.** `MatchController` sets `state.highlight` when the queue
+finishes, then holds automatic stepping for `HIGHLIGHT_HOLD_MS` (2400 ms)
+divided by the speed (at least 1; Skip and reduced motion count as 4, because
+they resolve balls at once). Reduced motion shows a still banner. Anything that advances the match clears the
+highlight: a submitted decision, `advance()`, `dismissHighlight()` or the
+timer. Batch simulation never raises one. All of this is presentation only:
+no engine call changes, and the determinism test still gets one hash.
 
 ## Playback and simulation (`playback-controls.tsx`)
 

@@ -6,7 +6,7 @@ kind: decisions
 summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
 sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
 related: [overview.project, overview.architecture, overview.invariants, overview.status]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Decision log
@@ -77,3 +77,4 @@ of deleting it.
 | 2026-10-19 | Match setup split into steps: match → playing XI → pitch preparation | Keeps each decision focused |
 | 2026-10-21 | Dedicated playing-XI step; drag or up/down to order; XI order = batting order | Batting order is a real pre-match decision |
 | 2026-10-21 | Completed-match exports via the File System Access API into `exports/`, with a download fallback | Durable match records for analysis and bug reports |
+| 2026-10-22 | Wickets, batting milestones (each 50) and five-wicket hauls show a banner, and the next ball is **held** (2.4 s at 1×, scaled by speed). The controller owns the hold; a decision or × dismisses it; batch simulation skips it | They are the big moments of a match, and a banner over a ball already in play would hide it. Rejected: a non-blocking overlay (it covers the next delivery), a React-owned timer (the controller already owns pacing), and inferring milestones from the delivery list (it would duplicate scoring; the engine's scorecard is used) |

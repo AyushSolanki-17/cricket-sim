@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { DeliveryEvent, MatchView, Event } from "@cricket-sim/engine";
 import { BallTracking } from "@/components/tracking/ball-tracking";
+import { dismissalLine } from "@/game/wicket";
 
 function displayName(view: MatchView, id: number): string {
   for (const team of view.teams) {
@@ -14,11 +15,7 @@ function displayName(view: MatchView, id: number): string {
 
 function howOut(view: MatchView, card: MatchView["innings"][number]["batters"][number] | undefined): string {
   if (!card?.out) return "not out";
-  const wicket = card.out;
-  const bowler = wicket.bowler_credited && card.bowler !== null ? ` b ${displayName(view, card.bowler)}` : "";
-  if (wicket.kind === "Caught") return `c ${wicket.fielder === null ? "fielder" : displayName(view, wicket.fielder)}${bowler}`;
-  if (wicket.kind === "RunOut") return `run out${wicket.fielder === null ? "" : ` (${displayName(view, wicket.fielder)})`}`;
-  return `${wicket.kind}${bowler}`;
+  return dismissalLine(card.out, card.bowler, (id) => displayName(view, id));
 }
 
 function WagonWheel({ deliveries }: { deliveries: DeliveryEvent[] }) {

@@ -6,7 +6,7 @@ import type {
   MatchView,
   Step,
 } from "@cricket-sim/engine";
-import { MatchController } from "./controller";
+import { MatchController, HIGHLIGHT_HOLD_MS } from "./controller";
 
 function fixture() {
   const view = {
@@ -100,7 +100,7 @@ function ballFixture() {
     },
     tracking: { actual: emptyTrack(), intended: emptyTrack() },
     commentary: "Recorded ball",
-    record: { innings: 0, seq: 1 } as DeliveryRecord,
+    record: { innings: 0, seq: 1, adjudication: { wicket: null } } as unknown as DeliveryRecord,
     score: {
       innings: 0,
       runs: 1,
@@ -226,6 +226,60 @@ it("simulates one innings and stops at its completion event", async () => {
   expect(client.run).toHaveBeenCalledWith(1);
   expect(controller.getSnapshot().summary).toContain("Innings complete.");
   expect(controller.getSnapshot().status).not.toBe("complete");
+});
+
+function wicketFixture() {
+  const fixture = ballFixture();
+  fixture.view.waiting = [];
+  fixture.delivery.record = {
+    innings: 0,
+    seq: 1,
+    adjudication: { wicket: { kind: "Bowled", batter: 3, fielder: null, bowler_credited: true } },
+  } as unknown as DeliveryRecord;
+  return fixture;
+}
+
+const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+describe("highlight presentation", () => {
+  it("holds the next ball after an animated wicket, then continues on its own", async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, controller, delivery } = wicketFixture();
+      await controller.advance();
+      controller.frame(0);
+      controller.frame(4000);
+      expect(controller.getSnapshot().highlight?.delivery).toBe(delivery);
+      await flush();
+      expect(client.step).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(HIGHLIGHT_HOLD_MS);
+      await flush();
+      expect(controller.getSnapshot().highlight).toBeNull();
+      expect(client.step).toHaveBeenCalledTimes(2);
+      await controller.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows skipped wickets too, and dismissing resumes play at once", async () => {
+    const { client, controller, delivery } = wicketFixture();
+    controller.setSpeed("skip");
+    await controller.advance();
+    expect(controller.getSnapshot().highlight?.delivery).toBe(delivery);
+    controller.dismissHighlight();
+    expect(controller.getSnapshot().highlight).toBeNull();
+    await flush();
+    expect(client.step).toHaveBeenCalledTimes(2);
+    await controller.dispose();
+  });
+
+  it("never celebrates wickets during batch simulation", async () => {
+    const { controller } = wicketFixture();
+    await controller.simulate("next");
+    expect(controller.getSnapshot().highlight).toBeNull();
+    await controller.dispose();
+  });
 });
 
 function emptyTrack() {

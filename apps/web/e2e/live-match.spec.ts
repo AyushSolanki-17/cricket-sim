@@ -89,12 +89,13 @@ test("reduced motion renders a full match as static trajectories", async ({
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await watchMatch(page);
+  // Wickets and milestones still hold play briefly, so a full match takes some seconds.
   await expect(
     page.getByRole("heading", {
       name: "Deccan Thunder won 6 wickets (3 balls left)",
       exact: true,
     }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 45_000 });
   await expect(page.getByTestId("ground")).toHaveAttribute(
     "data-playback",
     "complete",
@@ -122,4 +123,15 @@ test("animated live match fits a tablet and provides an accessible fielder list"
   await expect(page.locator(".field-positions li")).toHaveCount(11);
   await expect(page.locator(".field-positions")).toContainText("wicketkeeper");
   await expect(page.locator(".field-positions")).toContainText("bowler");
+});
+
+test("a wicket stops play with a highlight banner that Esc dismisses", async ({ page }) => {
+  await watchMatch(page);
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  const banner = page.getByTestId("highlight-banner").filter({ hasText: /^WICKET/ });
+  await expect(banner).toBeVisible({ timeout: 45_000 });
+  await expect(banner.getByRole("heading")).toHaveText(/Bowled|Caught|LBW|Stumped|Run out|Hit wicket/);
+  await page.screenshot({ path: "test-results/highlight-wicket.png" });
+  await page.keyboard.press("Escape");
+  await expect(banner).toHaveCount(0);
 });

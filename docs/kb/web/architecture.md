@@ -6,7 +6,7 @@ kind: concept
 summary: How apps/web is wired — Next.js routes, client-only GameProvider (worker lifecycle, start/resume/leave, autosave), the framework-free MatchController state machine and event queue, the presentation clock, and styling.
 sources: [apps/web/package.json, apps/web/src/app/layout.tsx, apps/web/src/components/client-game.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/engine/controller.ts, apps/web/src/engine/connect.ts, apps/web/src/engine/engine.worker.ts, apps/web/src/game/playback.ts, apps/web/src/game/timeline.ts]
 related: [api.wasm-ts-package, web.live-match, web.match-setup, web.analysis-saves-exports, overview.invariants]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Web app architecture
@@ -69,8 +69,9 @@ calls and presents only already-resolved events.**
 
 - `MatchState`: `status` (`idle | stepping | presenting | awaiting | complete`),
   `view`, `events`, `delivery` (the ball being shown), `error`, `speed`
-  (0.5, 1, 2, 4 or "skip"), `paused`, `reducedMotion`, `summary` and `hash`
-  (set at completion).
+  (0.5, 1, 2, 4 or "skip"), `paused`, `reducedMotion`, `summary`, `hash`
+  (set at completion) and `highlight` (a wicket or milestone being shown;
+  see [live-match.md](live-match.md)).
 - `subscribe` / `getSnapshot` work with `useSyncExternalStore`. React is
   notified only at event boundaries, never every frame.
 - `advance(command?)`: submit (if given) → `step()` → `view(perspective)`.
@@ -80,8 +81,11 @@ calls and presents only already-resolved events.**
   resets the clock to `timeline.duration` and switches to `presenting`. With
   "skip" or reduced motion it finishes at once. The new view, score and
   status are committed only after the whole queue is presented. The next
-  `step()` is requested only after presentation, and only if not paused
-  (`schedule()` via a microtask).
+  `step()` is requested only after presentation, and only if not paused and
+  no highlight is showing (`schedule()` via a microtask). If the last
+  presented ball has `ballMoments`, it sets `highlight` and a timer of
+  `HIGHLIGHT_HOLD_MS / speed`. `dismissHighlight()`, `advance()`,
+  `simulate()` and `dispose()` clear it.
 - `frame(timestamp)` is called by the renderer's single
   `requestAnimationFrame`. It samples the `PlaybackClock` and finishes the
   ball when `t ≥ duration`. `suspend()` excludes time spent in a hidden tab.
@@ -110,6 +114,8 @@ calls and presents only already-resolved events.**
 | `format.ts` | `bowlingLabel` (mirrors `players.rs::bowling_label`), `resultText`, `errorText`, `overs`, `rate` |
 | `config.ts` | `Setup`, `createConfig(catalog, setup)` (validates the seed as a non-negative safe integer and the lineups as 11 unique squad names), `randomSeed()` |
 | `delivery-label.ts` | Labels from the **rules decision**. It never infers legality or dismissals from physics |
+| `highlights.ts` | `ballMoments` (wicket, batting milestone every 50, five-wicket haul from the scorecard), `milestoneTitle` |
+| `wicket.ts` | `dismissalTitle`, `dismissalLine` (scorecard notation, shared by the highlight banner and the scorecard) |
 | `ground-geometry.ts`, `tracking.ts`, `bowling-plan.ts`, `dials.ts`, `field-book.ts`, `pitch-material.ts` | See the live-match, decision-panel and tracking pages |
 
 ## Invariants

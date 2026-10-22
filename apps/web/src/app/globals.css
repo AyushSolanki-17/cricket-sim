@@ -2392,14 +2392,140 @@ body:has(.live-match) .site-footer {
   background: #ffffff;
 }
 .stage-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 .stage-body[hidden] { display: none; }
 .pitch-stage-view {
+  position: relative;
   min-height: 420px;
   padding: 14px;
+}
+.highlight-banner {
+  --tone: #c0542f;
+  --tone-soft: #f0b195;
+  --tone-border: #a36c53;
+  position: absolute;
+  z-index: 5;
+  top: 44px;
+  left: 50%;
+  width: min(390px, calc(100% - 24px));
+  padding: 12px 40px 12px 14px;
+  border: 1px solid var(--tone-border);
+  border-left: 6px solid var(--tone);
+  border-radius: 8px;
+  color: #fff3ea;
+  background: rgb(58 33 26 / 94%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 32%);
+  transform: translateX(-50%);
+  animation: highlight-in 420ms cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.highlight-banner.batting {
+  --tone: #8fb35b;
+  --tone-soft: #cfe3a6;
+  --tone-border: #627b48;
+  background: rgb(33 47 27 / 94%);
+}
+.highlight-banner.bowling {
+  --tone: #e2b13c;
+  --tone-soft: #f5d98c;
+  --tone-border: #a8843a;
+  background: rgb(52 42 20 / 94%);
+}
+.highlight-banner p { margin: 0; }
+.highlight-lead { display: flex; align-items: center; gap: 14px; }
+.highlight-body { min-width: 0; }
+.highlight-eyebrow {
+  color: var(--tone-soft);
+  font: 700 11px monospace;
+  letter-spacing: .08em;
+}
+.highlight-title {
+  margin: 0;
+  font: 700 26px/1.1 Georgia, serif;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+.highlight-subject { font-size: 15px; }
+.highlight-figures { color: var(--tone-soft); font-family: monospace; }
+.highlight-detail {
+  overflow: hidden;
+  color: rgb(255 243 234 / 78%);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.highlight-extra {
+  margin-top: 10px !important;
+  padding-top: 8px;
+  border-top: 1px solid var(--tone-border);
+  font-size: 13px;
+}
+.highlight-extra.bowling strong { color: #f5d98c; }
+.highlight-extra.batting strong { color: #cfe3a6; }
+.highlight-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+}
+.highlight-close:hover { border-color: var(--tone-border); }
+.highlight-icon { flex: none; }
+.highlight-badge {
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  border: 3px double var(--tone);
+  border-radius: 50%;
+  justify-content: center;
+  align-items: center;
+  color: var(--tone-soft);
+  font: 700 17px Georgia, serif;
+  animation: highlight-badge 900ms 150ms ease-out both;
+}
+.wicket-stumps { width: 48px; height: 56px; overflow: visible; }
+.wicket-stump { fill: #f2e3c4; }
+.wicket-bail { fill: #f2cd68; transform-box: fill-box; transform-origin: center; }
+.wicket-stumps .wicket-stump:first-child { transform-box: fill-box; transform-origin: bottom center; animation: wicket-stump 500ms 120ms ease-out both; }
+.wicket-bail.left { animation: wicket-bail-left 700ms 100ms cubic-bezier(.3, .6, .5, 1) both; }
+.wicket-bail.right { animation: wicket-bail-right 760ms 100ms cubic-bezier(.3, .6, .5, 1) both; }
+@keyframes highlight-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(.9); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+@keyframes highlight-badge {
+  0% { transform: scale(.4) rotate(-20deg); opacity: 0; }
+  60% { transform: scale(1.15) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes wicket-stump { to { transform: rotate(-9deg); } }
+@keyframes wicket-bail-left {
+  to { transform: translate(-12px, 30px) rotate(-130deg); opacity: .9; }
+}
+@keyframes wicket-bail-right {
+  to { transform: translate(14px, 36px) rotate(160deg); opacity: .9; }
+}
+.highlight-banner.still,
+.highlight-banner.still .highlight-badge,
+.highlight-banner.still .wicket-stump:first-child { animation: none; }
+.highlight-banner.still .wicket-bail.left { animation: none; transform: translate(-12px, 30px) rotate(-130deg); }
+.highlight-banner.still .wicket-bail.right { animation: none; transform: translate(14px, 36px) rotate(160deg); }
+@media (prefers-reduced-motion: reduce) {
+  .highlight-banner,
+  .highlight-badge,
+  .wicket-stumps .wicket-stump:first-child { animation: none; }
+  .wicket-bail.left { animation: none; transform: translate(-12px, 30px) rotate(-130deg); }
+  .wicket-bail.right { animation: none; transform: translate(14px, 36px) rotate(160deg); }
 }
 .pitch-stage-view .pitch-condition-card { margin: 0; }
 .pitch-stage-tracking {
