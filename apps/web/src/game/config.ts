@@ -10,6 +10,8 @@ export type Setup = {
   weather: Weather;
   seed: string;
   lineups: Record<string, string[]>;
+  keepers: Record<string, string>;
+  captains: Record<string, string>;
 };
 
 export function createConfig(catalog: Catalog, setup: Setup): MatchConfig {
@@ -32,7 +34,21 @@ export function createConfig(catalog: Catalog, setup: Setup): MatchConfig {
     if (players.some((player) => player === undefined)) {
       throw new Error(`${selectedTeam.name}: a selected player is not in the squad.`);
     }
-    return { ...selectedTeam, players: players as typeof selectedTeam.players };
+    const keeper = setup.keepers[selectedTeam.short] ?? "";
+    const captain = setup.captains[selectedTeam.short] ?? "";
+    if (!lineup.includes(keeper)) throw new Error(`${selectedTeam.name}: choose a wicketkeeper in the playing XI.`);
+    if (!lineup.includes(captain)) throw new Error(`${selectedTeam.name}: choose a captain in the playing XI.`);
+    return {
+      ...selectedTeam,
+      captain: captain || null,
+      players: (players as typeof selectedTeam.players).map((player) => ({
+        ...player,
+        keeper: player.name === keeper,
+        // The selected keeper cannot bowl. A former keeper becomes a part-time option
+        // through the engine's normal missing-profile rule.
+        bowling: player.name === keeper ? null : player.bowling,
+      })),
+    };
   };
   return {
     seed,

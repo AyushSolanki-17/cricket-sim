@@ -4,9 +4,9 @@ title: Match setup — teams, playing XI, pitch preparation, toss
 area: web
 kind: feature
 summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
-sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts]
+sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
 related: [engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Match setup (`/new`)
@@ -37,7 +37,21 @@ hidden, and the workshop fills the viewport.
 - Each team appears in a column: the XI in batting order, then the reserves.
   The roster is `players ∪ reserves` from the catalog `TeamSpec`. **XI
   order = batting order**, and it is passed as `Setup.lineups[short]` (11
-  names) into `MatchConfig.teams[i].players`.
+  names) into `MatchConfig.teams[i].players`. The chosen captain is carried
+  in `TeamSpec.captain`.
+- **Captain and wicketkeeper** appear as `C` and `WK` badges beside the
+  name, not as per-row controls. To change them, **right-click a player** in
+  the XI, or use the row's ⋯ button (keyboard and touch). Either opens a
+  small menu (`role="menu"`, arrow keys, Esc) with *Make captain*, *Make
+  wicketkeeper* and *Remove from XI*. Focus starts on the first available
+  choice.
+- **Role inheritance** (`inheritRole`, unit-tested): a role holder keeps the
+  role wherever they bat. A reserve who replaces the holder in the same
+  batting slot (a swap onto a full XI) **inherits** the role. If the holder
+  simply leaves, the role falls back: the keeper to the catalog keeper still
+  in the XI, else the first player; the captain to the first player. Before
+  2026-10-22 the roles were WK/C radios on every row, and a replacement
+  never inherited a role.
 - Drag and drop (`placePlayer`, unit-tested):
   - an XI player dropped on another row moves into that batting slot;
   - a reserve dropped on a row joins at that slot, or swaps with that player
@@ -51,6 +65,11 @@ hidden, and the workshop fills the viewport.
   scale as the squad cards; accessible name "… tier N out of 100"). BWL
   shows "—" for non-bowlers. Before 2026-10-21 these used a 1–5 scale and
   saturated. See [players-content.md](../engine/players-content.md).
+- `createConfig` applies the chosen wicketkeeper flag to exactly one selected
+  player and removes that player's bowling spec. A former catalog keeper
+  becomes a part-time bowling option under the engine's existing default.
+- `createConfig` also carries the chosen captain's name. The engine validates
+  that the captain is in the XI and returns the captain player id in `TeamView`.
 - The engine still validates the XI: keeper, overseas count and bowling
   options.
 

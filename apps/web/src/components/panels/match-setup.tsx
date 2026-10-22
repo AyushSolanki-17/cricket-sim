@@ -7,7 +7,7 @@ import { createConfig, randomSeed } from "@/game/config";
 import type { Setup } from "@/game/config";
 import { errorText } from "@/game/format";
 import { PitchWorkshop } from "./pitch-workshop";
-import { PlayingXi } from "./playing-xi";
+import { PlayingXi, inheritRole } from "./playing-xi";
 
 export function MatchSetup() {
   const { runtime, start, savedMatch, resume } = useGame();
@@ -21,6 +21,8 @@ export function MatchSetup() {
     weather: { temperature_c: 29, pressure_hpa: 1008, humidity: 0.62, cloud_cover: 0.15, wind_speed_ms: 3, wind_toward_deg: 40, dew: 0.35 },
     seed: randomSeed(),
     lineups: Object.fromEntries(runtime.catalog.teams.map((team) => [team.short, team.players.map((player) => player.name)])),
+    keepers: Object.fromEntries(runtime.catalog.teams.map((team) => [team.short, team.players.find((player) => player.keeper)?.name ?? team.players[0]!.name])),
+    captains: Object.fromEntries(runtime.catalog.teams.map((team) => [team.short, team.players[0]!.name])),
   }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,7 @@ export function MatchSetup() {
             {setupStep === "match" ? <>Your match. <em>Your call.</em></> : setupStep === "xi" ? <>Pick your <em>playing XI.</em></> : <>Prepare the <em>wicket.</em></>}
           </h1>
           <p>
-            {setupStep === "match" ? "Choose your sides, ground and pitch." : setupStep === "xi" ? "Drag players between the XI and reserves. The XI order is the batting order." : "Shape the surface and set the playing conditions."}
+            {setupStep === "match" ? "Choose your sides, ground and pitch." : setupStep === "xi" ? "Set each side’s XI and batting order. Right-click a player to make them captain or wicketkeeper." : "Shape the surface and set the playing conditions."}
           </p>
         </div>
         <span className="format-badge">
@@ -176,7 +178,23 @@ export function MatchSetup() {
           {setupStep === "xi" && <PlayingXi
             teams={[setup.team, setup.opponent].map((short) => catalog.teams.find((team) => team.short === short)).filter((team) => team !== undefined)}
             lineups={setup.lineups}
-            onLineupChange={(short, lineup) => setSetup((current) => ({ ...current, lineups: { ...current.lineups, [short]: lineup } }))}
+            keepers={setup.keepers}
+            captains={setup.captains}
+            onLineupChange={(short, lineup) => setSetup((current) => {
+              const team = catalog.teams.find((item) => item.short === short);
+              const roster = team ? [...team.players, ...team.reserves] : [];
+              const keeper = current.keepers[short] ?? "";
+              const captain = current.captains[short] ?? "";
+              const previous = current.lineups[short] ?? [];
+              return {
+                ...current,
+                lineups: { ...current.lineups, [short]: lineup },
+                keepers: { ...current.keepers, [short]: inheritRole(previous, lineup, keeper, (next) => next.find((name) => roster.find((player) => player.name === name)?.keeper) ?? next[0] ?? "") },
+                captains: { ...current.captains, [short]: inheritRole(previous, lineup, captain, (next) => next[0] ?? "") },
+              };
+            })}
+            onKeeperChange={(short, name) => setSetup((current) => ({ ...current, keepers: { ...current.keepers, [short]: name } }))}
+            onCaptainChange={(short, name) => setSetup((current) => ({ ...current, captains: { ...current.captains, [short]: name } }))}
           />}
           {setupStep === "preparation" && <PitchWorkshop
             profile={setup.pitchProfile}

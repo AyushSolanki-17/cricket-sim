@@ -311,11 +311,24 @@ fieldset {
 }
 .xi-selectors { align-items: start; }
 .xi-player-list { list-style: none; margin: 0; padding: 0 2px 8px; display: grid; gap: 5px; }
-.xi-player-list li { display: grid; grid-template-columns: 25px minmax(100px, 1fr) minmax(115px, .9fr) 42px 28px; align-items: center; gap: 7px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 5px; background: color-mix(in srgb, var(--surface) 72%, var(--text) 4%); cursor: grab; }
+.xi-player-list li { display: grid; grid-template-columns: 25px minmax(100px, 1fr) minmax(95px, .7fr) 42px 24px 28px; align-items: center; gap: 7px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 5px; background: color-mix(in srgb, var(--surface) 72%, var(--text) 4%); cursor: grab; }
 .xi-player-list li:active { cursor: grabbing; }
 .xi-player-main { display: grid; gap: 3px; min-width: 0; }
 .xi-player-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 11px; }
 .xi-player-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 9px; }
+.xi-player-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.xi-role-badge { display: inline-flex; flex: none; min-width: 17px; height: 15px; padding: 0 4px; border: 1px solid; border-radius: 3px; justify-content: center; align-items: center; font: 700 8px/1 monospace; letter-spacing: .04em; }
+.xi-role-badge.captain { border-color: #a8843a; color: #6b4e12; background: #f7e6b5; }
+.xi-role-badge.keeper { border-color: #4f7d8f; color: #1f4756; background: #d6e9ef; }
+.xi-more { min-height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 3px; background: var(--background); color: var(--text); font-size: 13px; line-height: 1; cursor: pointer; }
+.xi-more[aria-expanded="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.xi-role-menu { position: fixed; z-index: 30; display: grid; width: 180px; padding: 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); box-shadow: 0 10px 28px rgb(0 0 0 / 18%); }
+.xi-role-menu-title { overflow: hidden; margin: 2px 6px 5px; color: var(--muted); font: 9px monospace; letter-spacing: .06em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.xi-role-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 0; font-weight: 500; padding: 6px 8px; border: 0; border-radius: 4px; color: var(--text); background: transparent; font-size: 12px; text-align: left; cursor: pointer; }
+.xi-role-menu button:hover:not(:disabled), .xi-role-menu button:focus-visible { background: var(--raised); outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.xi-role-menu button:disabled { color: var(--muted); cursor: default; }
+.xi-role-menu button[aria-checked="true"]::after { content: "✓" / ""; margin-left: auto; color: var(--accent); }
+.xi-role-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
 .xi-ratings { display: grid; gap: 3px; }
 .xi-rating { display: grid; grid-template-columns: 24px 1fr; gap: 4px; align-items: center; color: var(--muted); font: 8px monospace; }
 .xi-rating meter { width: 100%; height: 6px; }
@@ -336,7 +349,7 @@ fieldset {
 .xi-reserves.drop-remove { background: color-mix(in srgb, var(--accent) 8%, transparent); outline: 1px dashed var(--accent); }
 .xi-reserves-caption { display: flex; justify-content: space-between; gap: 8px; }
 .xi-reserve-list { max-height: 260px; overflow-y: auto; }
-.xi-reserve-list li { grid-template-columns: 25px minmax(100px, 1fr) minmax(115px, .9fr) 28px; }
+.xi-reserve-list li { grid-template-columns: 25px minmax(100px, 1fr) minmax(95px, .7fr) 28px; }
 .xi-add { min-height: 24px; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; background: var(--background); color: var(--accent); cursor: pointer; }
 .xi-add:disabled { opacity: .35; cursor: default; }
 .lineup-reserve-grid button { min-width: 0; padding: 5px 6px; border: 1px solid var(--border); border-radius: 4px; background: color-mix(in srgb, var(--surface) 72%, var(--text) 4%); color: var(--text); font-size: 10px; text-align: left; cursor: pointer; }

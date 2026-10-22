@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placePlayer } from "./playing-xi";
+import { inheritRole, placePlayer } from "./playing-xi";
 
 const xi = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
 
@@ -21,5 +21,22 @@ describe("placePlayer", () => {
     const ten = xi.slice(0, 10);
     expect(placePlayer(ten, "R", 1).slice(0, 3)).toEqual(["A", "R", "B"]);
     expect(placePlayer(ten, "R", 10).at(-1)).toBe("R");
+  });
+});
+
+describe("inheritRole", () => {
+  const first = (lineup: string[]) => lineup[0] ?? "";
+
+  it("keeps the role while the holder stays in the XI, wherever they bat", () => {
+    expect(inheritRole(xi, placePlayer(xi, "D", 0), "D", first)).toBe("D");
+  });
+
+  it("passes the role to the reserve who replaces the holder", () => {
+    expect(inheritRole(xi, placePlayer(xi, "R", 3), "D", first)).toBe("R");
+  });
+
+  it("falls back when the holder simply leaves the XI", () => {
+    const without = xi.filter((name) => name !== "D");
+    expect(inheritRole(xi, without, "D", first)).toBe("A");
   });
 });

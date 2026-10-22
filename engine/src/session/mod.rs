@@ -664,6 +664,7 @@ impl MatchSession {
                 name: t.name.clone(),
                 short: t.short.clone(),
                 controller: self.config.controllers[i],
+                captain: t.captain,
                 players: t.players.clone(),
             })
             .collect();

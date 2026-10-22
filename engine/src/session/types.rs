@@ -586,6 +586,7 @@ pub struct TeamView {
     pub name: String,
     pub short: String,
     pub controller: Controller,
+    pub captain: PlayerId,
     pub players: Vec<Player>,
 }
 

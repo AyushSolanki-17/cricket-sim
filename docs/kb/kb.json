@@ -32,6 +32,7 @@
       "sources": [
         "engine/src/session/mod.rs",
         "engine/src/session/types.rs",
+        "engine/src/content.rs",
         "docs/api.md"
       ],
       "related": [
@@ -43,7 +44,7 @@
         "engine.timeline-tracking",
         "web.architecture"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "api.wasm-ts-package",
@@ -333,7 +334,7 @@
         "web.match-setup",
         "engine.tactics-ai"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "engine.records-commentary",
@@ -829,8 +830,11 @@
         "apps/web/src/components/panels/squad.tsx",
         "apps/web/src/components/panels/pitch-workshop.tsx",
         "apps/web/src/components/panels/toss-panel.tsx",
+        "apps/web/src/components/game-provider.tsx",
+        "apps/web/src/components/engine-lab.tsx",
         "apps/web/src/game/config.ts",
-        "apps/web/src/game/pitch-material.ts"
+        "apps/web/src/game/pitch-material.ts",
+        "apps/web/src/app/globals.css"
       ],
       "related": [
         "engine.players-content",
@@ -839,7 +843,7 @@
         "web.architecture",
         "data.content-files"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     }
   ]
 }
