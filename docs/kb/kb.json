@@ -509,7 +509,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "overview.glossary",
@@ -594,7 +594,7 @@
         "overview.architecture",
         "overview.workflows"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "overview.status",
@@ -615,7 +615,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "overview.testing",
@@ -642,7 +642,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "overview.workflows",
@@ -707,7 +707,7 @@
         "web.ball-tracking",
         "engine.records-commentary"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "web.architecture",
@@ -734,7 +734,7 @@
         "web.analysis-saves-exports",
         "overview.invariants"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "web.ball-tracking",
@@ -802,6 +802,9 @@
         "apps/web/src/components/match/this-over.tsx",
         "apps/web/src/components/match/commentary-feed.tsx",
         "apps/web/src/components/match/pitch-condition-card.tsx",
+        "apps/web/src/components/match/highlight-banner.tsx",
+        "apps/web/src/game/highlights.ts",
+        "apps/web/src/game/wicket.ts",
         "apps/web/src/game/ground-geometry.ts"
       ],
       "related": [
@@ -811,7 +814,7 @@
         "engine.timeline-tracking",
         "overview.coordinates"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-22"
     },
     {
       "id": "web.match-setup",

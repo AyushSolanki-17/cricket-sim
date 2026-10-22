@@ -6,7 +6,7 @@ kind: reference
 summary: Every directory and notable file in the repository, what it contains and which KB page covers it.
 sources: [engine/src/lib.rs, apps/web/src, packages/engine/src, tools/sim-runner/src/main.rs, data]
 related: [overview.architecture, overview.workflows]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Repository map
@@ -72,7 +72,7 @@ updated: 2026-10-21
 | `components/match/*`, `components/ground/*` | [web/live-match.md](../web/live-match.md) |
 | `components/panels/bowling-panel.tsx`, `delivery-controls.tsx`, `live-decisions.tsx`, `plan-tracking.tsx` | [web/decision-panels.md](../web/decision-panels.md) |
 | `components/tracking/*`, `game/tracking.ts` | [web/ball-tracking.md](../web/ball-tracking.md) |
-| `game/*.ts`: pure helpers (timeline, playback, tracking, bowling-plan, dials, field-book, format, ground-geometry, config, delivery-label, pitch-material) | the relevant web page |
+| `game/*.ts`: pure helpers (timeline, playback, tracking, bowling-plan, dials, field-book, format, ground-geometry, config, delivery-label, highlights, wicket, pitch-material) | the relevant web page |
 | `storage/matches.ts`, `storage/exports.ts`, `components/match/match-analysis.tsx`, `match-export-button.tsx` | [web/analysis-saves-exports.md](../web/analysis-saves-exports.md) |
 | `apps/web/e2e/*.spec.ts`, `toss.ts` | [overview/testing.md](testing.md) |
 | `apps/web/scripts/copy-wasm.mjs`: copies wasm to `public/cts_engine_bg.wasm` | [overview/workflows.md](workflows.md) |

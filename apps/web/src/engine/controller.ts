@@ -14,6 +14,7 @@ import type {
 } from "@cricket-sim/engine";
 import type { AsyncMatchApi } from "@cricket-sim/engine/worker-client";
 import { errorText } from "@/game/format";
+import { ballMoments, type Highlight } from "@/game/highlights";
 import { PlaybackClock } from "@/game/playback";
 import type { PlaybackSpeed } from "@/game/playback";
 
@@ -28,7 +29,12 @@ export type MatchState = {
   reducedMotion: boolean;
   summary: string | null;
   hash: string | null;
+  /** A wicket or milestone being shown; automatic stepping waits until it clears. */
+  highlight: Highlight | null;
 };
+
+/** How long a highlight holds the next ball at 1× (shorter at higher speeds). */
+export const HIGHLIGHT_HOLD_MS = 2400;
 
 export type MatchConnection = Pick<
   AsyncMatchApi,
@@ -55,6 +61,7 @@ export class MatchController {
     reducedMotion: false,
     summary: null,
     hash: null,
+    highlight: null,
   };
   private listeners = new Set<() => void>();
   private clock = new PlaybackClock();
@@ -62,6 +69,8 @@ export class MatchController {
   private disposed = false;
   private busy = false;
   private scheduled = false;
+  private presented: DeliveryEvent | null = null;
+  private highlightTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly match: MatchConnection,
@@ -121,6 +130,7 @@ export class MatchController {
       this.disposed ||
       this.state.paused ||
       this.state.error ||
+      this.state.highlight ||
       this.state.status !== "idle"
     )
       return;
@@ -143,6 +153,7 @@ export class MatchController {
       return;
     this.busy = true;
     const previousStatus = this.state.status;
+    this.clearHighlight();
     this.update({ status: "stepping", error: null, summary: null });
     try {
       const before =
@@ -188,18 +199,50 @@ export class MatchController {
         }
         this.clock.finish();
         this.update({ delivery: event.delivery });
+        this.presented = event.delivery;
       }
       events.push(event);
     }
     this.pending = null;
+    const presented = this.presented;
+    this.presented = null;
     this.update({
       events,
       view: pending.view,
       status: this.status(pending.view, pending.complete),
       hash: pending.hash,
     });
+    if (presented) this.showHighlight(presented, pending.view);
     this.schedule();
   }
+
+  /** Presentation only: the banner and the pause before the next ball never reach the engine. */
+  private showHighlight(delivery: DeliveryEvent, view: MatchView): void {
+    this.clearHighlight();
+    const moments = ballMoments(delivery, view);
+    if (!moments.length) return;
+    // Skip and reduced motion resolve balls at once, so they get the shortest hold.
+    const speed =
+      this.state.speed === "skip" || this.state.reducedMotion ? 4 : Math.max(1, this.state.speed);
+    this.update({ highlight: { delivery, moments } });
+    this.highlightTimer = setTimeout(() => {
+      this.highlightTimer = null;
+      this.dismissHighlight();
+    }, HIGHLIGHT_HOLD_MS / speed);
+  }
+
+  private clearHighlight(): void {
+    if (this.highlightTimer !== null) clearTimeout(this.highlightTimer);
+    this.highlightTimer = null;
+    this.presented = null;
+    if (this.state.highlight) this.update({ highlight: null });
+  }
+
+  dismissHighlight = (): void => {
+    if (!this.state.highlight && this.highlightTimer === null) return;
+    this.clearHighlight();
+    this.schedule();
+  };
 
   /** Called by the renderer's RAF. React is notified only at event boundaries. */
   frame(timestamp: number): number {
@@ -219,10 +262,12 @@ export class MatchController {
     if (!this.pending || this.state.status !== "presenting") return;
     this.clock.finish();
     const delivery = this.state.delivery;
-    if (delivery)
+    if (delivery) {
+      this.presented = delivery;
       this.update({
         events: [...this.state.events, { type: "delivery", delivery }],
       });
+    }
     this.drain();
   };
 
@@ -249,6 +294,7 @@ export class MatchController {
     this.busy = true;
     // Finish the already-resolved ball before asking the worker for more.
     this.skipCurrent();
+    this.clearHighlight();
     this.update({ status: "stepping", error: null, summary: null });
     let count = 0;
     let inningsComplete = false;
@@ -307,6 +353,7 @@ export class MatchController {
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
+    this.clearHighlight();
     this.disposed = true;
     this.pending = null;
     this.listeners.clear();

@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-21
+updated: 2026-10-22
 ---
 
 # Status, calibration and known gaps
@@ -85,7 +85,7 @@ saveable named pitch templates.
 - `live-match.spec.ts` › "accessible fielder list" fails because it expects a
   "Player positions" label that was removed from the live UI. The test needs
   updating.
-- Last recorded counts: 72 web unit tests (2026-10-21); 48 Rust tests,
+- Last recorded counts: 81 web unit tests (2026-10-22); 48 Rust tests,
   11 engine-package tests (2026-10-18). Counts change, so re-run to confirm.
 - Not verified: the Ground/Pitch tabs on the match stage, and
   completed-match exports (they need a manual browser check of the File
