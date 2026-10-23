@@ -6,7 +6,7 @@ kind: feature
 summary: The force model (drag, Magnus, phenomenological swing with reverse), RK4 integration, rigid-sphere Coulomb bounce with seam kick, and post-contact flight/roll to the rope.
 sources: [engine/src/ballistics.rs, engine/src/ball.rs, engine/src/pitch.rs]
 related: [engine.pitch, engine.bowling, engine.ball-weather-ground, engine.delivery-pipeline]
-updated: 2026-10-21
+updated: 2026-10-23
 ---
 
 # Ball physics
@@ -36,11 +36,18 @@ velocity relative to the air, so wind is included.
 - **Conventional** swing (towards the seam) needs the seam to trip the
   boundary layer. It ramps in with `smoothstep(15, 23 m/s)` and dies out
   approaching the reverse speed. Its gain is
-  `0.24·(1−0.6·rough_other)·(1+0.12·cloud)·trip_gain`, where
+  `0.30·(1−0.6·rough_other)·(1+0.12·cloud)·trip_gain`, where
   `trip_gain = 0.55+0.45·seam_prominence`.
 - **Reverse** swing (away from the seam) applies above the critical speed
   `v_rev = 43 − 12·rough_seam_side − 3·rough_other` m/s. Roughness lowers
   it. Its gain is `0.28·(0.35+0.65·asym)`.
+- The conventional gain was raised from 0.24 to 0.30 on 2026-10-23, so a
+  new ball's peak side-force coefficient (about 0.30–0.34 at a 20° seam)
+  matches Mehta's wind-tunnel figure of about 0.3. Swingers went from 0.52°
+  to 0.63° mean swing, and pace powerplay swing from 0.25° to 0.31°. That is
+  still below Test red-ball averages (about 1°): only about 12% of pace
+  balls are dedicated swingers, and the seam-up ball (7° × `natural_swing`)
+  barely swings. See [status](../overview/status.md).
 - Cloud gives a small, **explicitly speculative** boost. The link between
   humidity, cloud and swing is disputed.
 - Whether a grip produces conventional or reverse swing is decided by the

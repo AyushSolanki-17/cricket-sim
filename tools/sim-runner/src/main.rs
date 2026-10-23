@@ -18,6 +18,9 @@ use cts_engine::rules::Ruleset;
 use cts_engine::scorecard::innings_card;
 use cts_engine::sim::{Match, MatchResult, MatchSetup};
 use cts_engine::tactics::Phase;
+use cts_engine::tracking::{
+    deviation_degrees, standard_swing_degrees, swing_curvature, swing_degrees, STANDARD_FLIGHT,
+};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -170,6 +173,12 @@ struct Agg {
     swing: (f64, f64),
     turn: (f64, f64),
     seam: (f64, f64),
+    /// "pace"/"spin" × phase → (|swing°|, |seam or turn°|, |curvature|, balls).
+    angles: BTreeMap<String, [f64; 4]>,
+    /// Delivery family → (|swing°|, |seam or turn°|, |curvature|, balls).
+    family_angles: BTreeMap<String, [f64; 4]>,
+    /// Pace: (|swing° over the standard flight|, balls).
+    std_swing: (f64, f64),
     yorker_hits: (f64, f64),
     caught_chances: (f64, f64),
     shots: BTreeMap<String, [f64; 6]>,
@@ -328,6 +337,33 @@ fn batch(a: &Args) -> Result<(), String> {
             }
             e[4] += r.adjudication.batter_runs as f64;
             e[5] += r.adjudication.wicket.is_some() as u32 as f64;
+            let pitched = r.flight.pitched_at.filter(|&p| p > -0.5);
+            let e = g
+                .angles
+                .entry(format!(
+                    "{} {}",
+                    if prof.style.is_spin() { "spin" } else { "pace" },
+                    phase
+                ))
+                .or_default();
+            e[0] += swing_degrees(r.release.pos.x, pitched, r.flight.air_movement).abs();
+            e[1] += deviation_degrees(pitched, r.flight.pitch_movement).abs();
+            e[2] += swing_curvature(r.release.pos.x, pitched, r.flight.air_movement).abs();
+            e[3] += 1.0;
+            if !prof.style.is_spin() {
+                g.std_swing.0 += standard_swing_degrees(swing_curvature(
+                    r.release.pos.x,
+                    pitched,
+                    r.flight.air_movement,
+                ))
+                .abs();
+                g.std_swing.1 += 1.0;
+            }
+            let f = g.family_angles.entry(format!("{:?}", r.intent.family)).or_default();
+            f[0] += swing_degrees(r.release.pos.x, pitched, r.flight.air_movement).abs();
+            f[1] += deviation_degrees(pitched, r.flight.pitch_movement).abs();
+            f[2] += swing_curvature(r.release.pos.x, pitched, r.flight.air_movement).abs();
+            f[3] += 1.0;
             if prof.style.is_spin() {
                 g.turn.0 += r.flight.pitch_movement.abs();
                 g.turn.1 += 1.0;
@@ -490,6 +526,32 @@ fn batch(a: &Args) -> Result<(), String> {
         "  spin |movement| off pitch {:.1} cm",
         100.0 * g.turn.0 / g.turn.1.max(1.0)
     );
+    println!(
+        "  pace |swing| over a {STANDARD_FLIGHT} m flight {:.2}°",
+        g.std_swing.0 / g.std_swing.1.max(1.0)
+    );
+    println!("  movement angles:            |air|°  |pitch|°  |curvature| 1/km");
+    for (k, a) in &g.angles {
+        let b = a[3].max(1.0);
+        println!(
+            "    {k:<24} {:>6.2} {:>8.2} {:>10.2}",
+            a[0] / b,
+            a[1] / b,
+            1000.0 * a[2] / b
+        );
+    }
+    let total: f64 = g.family_angles.values().map(|a| a[3]).sum();
+    println!("  by delivery family:   share  |air|°  |pitch|°  |curvature| 1/km");
+    for (k, a) in &g.family_angles {
+        let b = a[3].max(1.0);
+        println!(
+            "    {k:<16} {:>5.1}% {:>6.2} {:>8.2} {:>10.2}",
+            100.0 * a[3] / total.max(1.0),
+            a[0] / b,
+            a[1] / b,
+            1000.0 * a[2] / b
+        );
+    }
     println!(
         "  yorkers landing 0.4–2.2 m: {:.0}% of attempts",
         100.0 * g.yorker_hits.0 / g.yorker_hits.1.max(1.0)

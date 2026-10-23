@@ -117,6 +117,16 @@ fn footwork_phrase(r: &DeliveryRecord) -> Option<&'static str> {
     }
 }
 
+/// An angle the way ball tracking quotes it: two decimals under a degree, one above.
+fn angle(deg: f64) -> String {
+    let d = deg.abs();
+    if d < 1.0 {
+        format!("{d:.2}°")
+    } else {
+        format!("{d:.1}°")
+    }
+}
+
 pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
     let bowler = bowling.player(r.bowler);
     let batter = batting.player(r.striker);
@@ -136,13 +146,15 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
     s += &format!("{:.0} km/h {fam}, {len} {ln}", r.release.speed_kmh);
     let mv = r.flight.air_movement;
     if !spin && mv.abs() > 0.08 {
+        let pitched = r.flight.pitched_at.filter(|&p| p > -0.5);
         s += &format!(
-            ", {} {:.0} cm in the air",
+            ", {} {} ({:.0} cm) in the air",
             if mv > 0.0 {
                 "swinging away"
             } else {
                 "swinging in"
             },
+            angle(crate::tracking::swing_degrees(r.release.pos.x, pitched, mv)),
             mv.abs() * 100.0
         );
     }
@@ -157,8 +169,9 @@ pub fn line_for(r: &DeliveryRecord, batting: &Team, bowling: &Team) -> String {
             "seaming"
         };
         s += &format!(
-            ", {verb} {} {:.0} cm",
+            ", {verb} {} {} ({:.0} cm)",
             if pm > 0.0 { "away" } else { "in" },
+            angle(r.deviation_deg()),
             pm.abs() * 100.0
         );
     }

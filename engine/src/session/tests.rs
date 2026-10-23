@@ -371,6 +371,15 @@ fn every_delivery_is_tracked_from_release_to_the_stumps() {
             rec.flight.pitched_at.filter(|x| *x > 0.0)
         );
         assert_eq!(tr.actual.stumps.map(|s| s.off), rec.flight.line_at_stumps);
+        // Broadcast-style angles agree in sign with the movement and stay small.
+        let a = &tr.actual;
+        assert_eq!(a.swing, rec.flight.air_movement);
+        assert!(a.swing_deg * a.swing >= 0.0 && a.swing_deg.abs() < 6.0, "{a:?}");
+        assert!(a.swing_curvature * a.swing >= 0.0);
+        assert!(a.deviation_deg * a.deviation >= 0.0, "{a:?}");
+        if a.pitched.is_some_and(|p| p.x > 2.0) {
+            assert!(a.deviation_deg.abs() < 20.0, "{a:?}");
+        }
         // The intended track lands on the target.
         if rec.intent.length_m > 0.5 {
             let p = tr.intended.pitched.expect("intended to pitch");

@@ -11,6 +11,9 @@ function track(overrides: Partial<BallTrack> = {}): BallTrack {
     pitched_line: "outside_off",
     swing: 0.04,
     deviation: -0.02,
+    swing_deg: 0.18,
+    deviation_deg: -0.19,
+    swing_curvature: 0.000512,
     path: [release, { t: 0.4, x: 6, off: 0.2, z: 0.036 }, { t: 0.5, x: 1.7, off: 0.2, z: 0.4 }, { t: 0.55, x: 0, off: 0.19, z: 0.5 }],
     stopped: null,
     stumps: { off: 0.19, z: 0.5, verdict: "missing", projected: false },
@@ -80,14 +83,14 @@ describe("describeDelivery", () => {
   it("states movement relative to the batter and the miss against the plan", () => {
     const intended = track({ pitched: { t: 0.4, x: 6.4, off: 0.2, z: 0.036 }, stumps: { off: 0.13, z: 0.5, verdict: "clipping", projected: false } });
     const lines = describeDelivery(track(), intended, false);
-    expect(lines[0]).toBe("137 km/h. Swung 4 cm away, seamed 2 cm in.");
+    expect(lines[0]).toBe("137 km/h. Swung 0.18° away (4 cm), seamed 0.19° in (2 cm).");
     expect(lines[1]).toBe("Against the plan: 0.4 m fuller, 6 cm further to the off side.");
     expect(lines[2]).toBe("Passing outside off.");
   });
 
   it("uses spin words and recognises a ball that went where it was aimed", () => {
-    const lines = describeDelivery(track({ swing: 0, deviation: 0.12 }), track({ swing: 0, deviation: 0.12 }), true);
-    expect(lines[0]).toBe("137 km/h. Went straight in the air, turned 12 cm away.");
+    const lines = describeDelivery(track({ swing: 0, swing_deg: 0, deviation: 0.12, deviation_deg: 1.14 }), track({ swing: 0, swing_deg: 0, deviation: 0.12, deviation_deg: 1.14 }), true);
+    expect(lines[0]).toBe("137 km/h. Went straight in the air, turned 1.1° away (12 cm).");
     expect(lines[1]).toBe("Landed where it was aimed.");
   });
 });
@@ -141,6 +144,8 @@ describe("trackForHand", () => {
     expect(seen.pitched_line).toBe("outside_leg");
     expect(seen.stopped?.line).toBe("outside_leg");
     expect(seen.swing).toBe(-0.04);
+    expect(seen.swing_deg).toBe(-0.18);
+    expect(seen.deviation_deg).toBe(0.19);
     expect(trackForHand(toLeft, "Left", "Left")).toBe(toLeft);
     // Projected through the right-hander's frame, the mirrored ball lands where the original did through the left-hander's.
     expect(pitchProjector("Right", 170, 340)(6, seen.pitched!.off)).toEqual(pitchProjector("Left", 170, 340)(6, toLeft.pitched!.off));

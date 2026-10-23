@@ -1312,9 +1312,9 @@ mod tests {
         let inswingers = |recent: &[RecentBall]| {
             let mut rng = Rng::from_seed(4);
             let read = ConditionsRead {
-                swing: 0.09,
-                seam: 0.03,
-                turn: 0.12,
+                swing: 0.36,
+                seam: 0.24,
+                turn: 1.73,
                 ..Default::default()
             };
             (0..3000)

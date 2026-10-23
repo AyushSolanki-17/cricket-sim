@@ -18,7 +18,7 @@ use crate::delivery::LengthBand;
 use crate::geometry::{
     y_to_off, Handedness, BAIL_TOP, BALL_RADIUS, STUMP_HEIGHT, WICKET_HALF_WIDTH,
 };
-use crate::math::Vec3;
+use crate::math::{deg, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// Spacing of path points, seconds.
@@ -99,6 +99,16 @@ pub struct BallTrack {
     pub swing: f64,
     /// Lateral movement off the pitch (seam and turn), off positive.
     pub deviation: f64,
+    /// Swing as broadcast ball tracking quotes it: degrees in plan view between
+    /// the release direction and the chord from release to bounce, off positive.
+    pub swing_deg: f64,
+    /// Seam or turn in degrees: plan-view angle between the pre-bounce line and
+    /// the line from the bounce to where the ball crosses the stumps, off positive.
+    pub deviation_deg: f64,
+    /// Plan-view curvature of the flight before bouncing, 1/m (`2·swing / l²`
+    /// over the release-to-bounce distance `l`), off positive. Unlike
+    /// `swing_deg` it does not depend on the length bowled.
+    pub swing_curvature: f64,
     /// Release to the stumps, every 10 ms plus each bounce. After `stopped`, the
     /// points are the projection of the unobstructed ball.
     pub path: Vec<TrackPoint>,
@@ -199,6 +209,45 @@ pub(crate) fn movement(
     (air, pitch)
 }
 
+/// Swing angle in degrees for `swing` metres of air movement between release
+/// at `release_x` and the bounce at `pitched_x` (delivery frame).
+pub fn swing_degrees(release_x: f64, pitched_x: Option<f64>, swing: f64) -> f64 {
+    match pitched_x.map(|p| release_x - p) {
+        Some(l) if l > 0.0 => deg(swing.atan2(l)),
+        _ => 0.0,
+    }
+}
+
+/// Seam or turn angle in degrees for `deviation` metres of movement between
+/// the bounce at `pitched_x` and the stumps.
+pub fn deviation_degrees(pitched_x: Option<f64>, deviation: f64) -> f64 {
+    match pitched_x {
+        Some(p) if p > 0.0 => deg(deviation.atan2(p)),
+        _ => 0.0,
+    }
+}
+
+/// Plan-view curvature of a parabolic flight with `swing` metres of sideways
+/// movement over the release-to-bounce distance, 1/m.
+pub fn swing_curvature(release_x: f64, pitched_x: Option<f64>, swing: f64) -> f64 {
+    match pitched_x.map(|p| release_x - p) {
+        Some(l) if l > 0.0 => 2.0 * swing / (l * l),
+        _ => 0.0,
+    }
+}
+
+/// Flight length over which [`standard_swing_degrees`] states swing: release
+/// to a good length for pace, metres.
+pub const STANDARD_FLIGHT: f64 = 12.0;
+
+/// Swing in degrees as if the same curve had been bowled over
+/// [`STANDARD_FLIGHT`]. Unlike [`swing_degrees`] it does not grow with a fuller
+/// length, so balls of different lengths are fair evidence of how much the
+/// ball is swinging.
+pub fn standard_swing_degrees(curvature: f64) -> f64 {
+    deg((0.5 * curvature * STANDARD_FLIGHT).atan())
+}
+
 /// Track a delivery path up to the stumps. `stopped` is where bat or body
 /// interrupted it.
 pub(crate) fn track(
@@ -238,6 +287,8 @@ pub(crate) fn track(
     let bounce = path.first_bounce().filter(|b| b.pos.x > -0.5);
     let pitched = bounce.filter(|b| b.pos.x > 0.0).map(|b| point(b.t, b.pos));
     let (swing, deviation) = movement(path, release_pos, release_vel, hand);
+    let swing = swing.unwrap_or(0.0);
+    let pitched_x = bounce.map(|b| b.pos.x);
     let stopped = stopped.map(|(s, by)| Interception {
         by,
         at: point(s.t, s.pos),
@@ -248,8 +299,11 @@ pub(crate) fn track(
         speed_kmh: release_vel.len() * 3.6,
         pitched,
         pitched_line: pitched.map(|p| stump_line(p.off)),
-        swing: swing.unwrap_or(0.0),
+        swing,
         deviation,
+        swing_deg: swing_degrees(release_pos.x, pitched_x, swing),
+        deviation_deg: deviation_degrees(pitched_x, deviation),
+        swing_curvature: swing_curvature(release_pos.x, pitched_x, swing),
         path: pts,
         stopped,
         stumps: crossing.map(|s| AtStumps {
@@ -258,5 +312,28 @@ pub(crate) fn track(
             verdict: stumps_verdict(&s),
             projected: stopped.is_some_and(|i| i.at.t < s.t),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn angles_follow_the_chord_from_release_and_from_the_bounce() {
+        // 8 cm of swing over 12 m of flight is about a third of a degree.
+        let sw = swing_degrees(19.2, Some(7.2), 0.08);
+        assert!((sw - 0.382).abs() < 0.001, "{sw}");
+        assert!((swing_degrees(19.2, Some(7.2), -0.08) + sw).abs() < 1e-12);
+        // 18 cm of turn from a ball pitching 5 m out is about 2 degrees.
+        let dv = deviation_degrees(Some(5.0), 0.18);
+        assert!((dv - 2.062).abs() < 0.001, "{dv}");
+        // Curvature does not depend on length: the same curve swings 4x as far over 2x the flight.
+        let k1 = swing_curvature(19.0, Some(9.0), 0.05);
+        let k2 = swing_curvature(19.0, Some(-1.0), 0.20);
+        assert!((k1 - k2).abs() < 1e-12 && (k1 - 0.001).abs() < 1e-12);
+        // Full tosses and balls pitching behind the stumps have no angle.
+        assert_eq!(swing_degrees(19.0, None, 0.1), 0.0);
+        assert_eq!(deviation_degrees(Some(-0.2), 0.1), 0.0);
     }
 }

@@ -2,15 +2,15 @@
 
 export type ConditionsRead = {
 /**
- * Expected swing in the air for pace (magnitude, metres).
+ * Expected swing in the air for pace, degrees over the standard 12 m flight.
  */
 swing: number,
 /**
- * Expected seam movement off the pitch for pace (metres).
+ * Expected seam movement off the pitch for pace, degrees.
  */
 seam: number,
 /**
- * Expected turn for spin (metres).
+ * Expected turn for spin, degrees.
  */
 turn: number,
 /**

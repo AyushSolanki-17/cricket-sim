@@ -6,7 +6,7 @@ kind: feature
 summary: Timeline (ground-frame animation data per ball), BallTrack/DeliveryTracking (delivery-frame actual vs intended paths, interception, stumps verdict), and the pure DeliveryPreview with plan warnings.
 sources: [engine/src/timeline.rs, engine/src/tracking.rs, engine/src/sim/delivery.rs, engine/src/session/mod.rs]
 related: [overview.coordinates, web.ball-tracking, web.live-match, engine.bowling, api.session]
-updated: 2026-10-21
+updated: 2026-10-23
 ---
 
 # Timelines, ball tracking and delivery previews
@@ -41,12 +41,36 @@ field, because they walk in.
 `BallTrack`:
 - `release: TrackPoint` and `speed_kmh`;
 - `pitched` and `pitched_line` (`outside_off` / `in_line` / `outside_leg`);
-- `swing` (air) and `deviation` (off the pitch), both off positive;
+- `swing` (air) and `deviation` (off the pitch), both off positive, in metres;
+- `swing_deg`, `deviation_deg` and `swing_curvature`: the same movement the
+  way broadcast ball tracking (Hawk-Eye, CricViz) quotes it. See
+  [movement angles](#movement-angles) below;
 - `path`: points every 10 ms (`STEP = 0.01`) plus each bounce, up to the
   stumps. After `stopped`, the points are the **projection** of the
   unobstructed ball;
 - `stopped: Option<Interception{by: bat|pad|body, at, line}>`;
 - `stumps: Option<AtStumps{line, height, verdict, projected}>`.
+
+### Movement angles
+
+All three are measured in plan view (top-down, height ignored) and are positive towards off,
+like the metre values. They are pure functions of the metre values, so the
+`sim-runner` probe can compute them from a `DeliveryRecord`:
+
+| Field | Function | Definition |
+|---|---|---|
+| `swing_deg` | `swing_degrees(release_x, pitched_x, swing)` | `atan(swing / (release_x − pitched_x))`: the angle between the release direction and the chord from release to bounce. This is CricViz's "degrees of swing". |
+| `deviation_deg` | `deviation_degrees(pitched_x, deviation)` | `atan(deviation / pitched_x)`: the angle between the pre-bounce line and the line from the bounce to where the ball crosses the stumps (seam for pace, turn for spin). |
+| `swing_curvature` | `swing_curvature(release_x, pitched_x, swing)` | `2·swing / l²`, in 1/m, where `l` is the release-to-bounce distance. This is the curvature of a parabolic flight. It is ×1/0.0077 off the "swing coefficient" in the Swing Doctor articles; that constant's units are not published, so it is not used. |
+
+All three are 0 for a full toss and for a ball that pitches behind the
+stumps (`pitched_x ≤ 0` for `deviation_deg`). Because the swing angle is
+measured against the chord, it depends on length: the same curve shows more
+degrees on a fuller ball. Curvature does not depend on length. Typical
+published values come from Tests with the red ball: James Anderson's career
+averages are 1.18° of swing and 0.63° of seam, typical match averages run
+0.8–1.8° of swing, and turn is a few degrees. Our calibration against these is
+in [status](../overview/status.md).
 
 `stumps_verdict`:
 - `Hitting`: the centre is within the stumps (|y| ≤ 0.1143 and z ≤ 0.711);

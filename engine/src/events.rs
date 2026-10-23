@@ -141,3 +141,22 @@ pub struct DeliveryRecord {
     /// Score after the delivery: (runs, wickets, legal balls).
     pub score_after: (u32, u32, u32),
 }
+
+impl DeliveryRecord {
+    /// Swing as an angle over the standard flight (degrees, off positive): how
+    /// much the ball curved, whatever length it was bowled.
+    pub fn standard_swing_deg(&self) -> f64 {
+        let f = &self.flight;
+        let pitched = f.pitched_at.filter(|&p| p > -0.5);
+        crate::tracking::standard_swing_degrees(crate::tracking::swing_curvature(
+            self.release.pos.x,
+            pitched,
+            f.air_movement,
+        ))
+    }
+
+    /// Seam or turn off the pitch as an angle (degrees, off positive).
+    pub fn deviation_deg(&self) -> f64 {
+        crate::tracking::deviation_degrees(self.flight.pitched_at, self.flight.pitch_movement)
+    }
+}

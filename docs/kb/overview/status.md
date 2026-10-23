@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-22
+updated: 2026-10-23
 ---
 
 # Status, calibration and known gaps
@@ -30,8 +30,8 @@ Keep this page current. It is the first place to answer "is X done?".
 
 | Statistic | Engine | IPL reference (approx.) |
 |---|---|---|
-| 1st-innings mean / sd | 153 / 44 | 170–190 / about 30 |
-| Wickets per innings | 7.5 | about 6.5 |
+| 1st-innings mean / sd (flat) | 140 / 51 | 170–190 / about 30 |
+| Wickets per innings (flat) | 7.6 | about 6.5 |
 | Fours / sixes per innings | 13.4 / 5.5 | about 15 / about 9 |
 | Dot balls | 44% | about 33–35% |
 | Run rate PP / middle / death | 11.9 / 5.7 / 7.4 | about 8.5 / 8 / 10.5 |
@@ -39,9 +39,24 @@ Keep this page current. It is the first place to answer "is X done?".
 | Caught behind or in the cordon | 7% of wickets | about 10–15% |
 | Pace release speed | 136 km/h | 130–150 |
 | Mean swing (pace) / spin turn | 6 cm / 13 cm | — |
+| Pace swing angle (powerplay / later) | 0.27–0.31° / 0.14–0.20°; dedicated swingers about 0.6° | Tests, red ball: 0.8–1.8° match averages (Anderson career 1.18°); white ball lower, no published T20 figure |
+| Pace seam angle | flat 0.2–0.3°, green 0.5–0.8° | Anderson career 0.63°; 0.89° combined swing+seam is the lowest England Test day since 2006 |
+| Spin turn angle | flat 1.7–2.1°, turner 2.5–3.0° | a few degrees; about 20 cm of deviation at the stumps |
 
-By surface (150 matches each): flat 153, bouncy 143, turner 133 (16% bowled,
-12% LBW), green 111 (19% bowled, 21% LBW).
+Measured 2026-10-23 after the swing gain change (0.24 → 0.30) and the
+angle-based conditions read, with shot knowledge re-learned, 150 matches
+per pitch. **Gap:** pace swing is still about 3× below the red-ball Test
+averages, and probably below white-ball powerplay swing. Only about 12% of
+pace balls are dedicated swingers (about 0.6° each), and the seam-up ball
+(32% of pace balls) swings about 0.15°. Possible next levers: the natural
+seam angle of the seam-up ball, and how often captains bowl swingers with
+a new ball. Seam and turn are in range.
+
+**Flat-deck scoring was already about 143, not 153, before this change:**
+HEAD `e0f1a64`, re-measured with 150 matches. The 153 figure was out of date.
+
+By surface (150 matches each, 2026-10-23): flat 140, bouncy 128, turner 126
+(17% bowled, 15% LBW), green 109 (18% bowled, 21% LBW).
 
 **Main scoring knob:** the across-the-face width of contact quality in
 `batting/contact.rs` (0.03 → mean 143, 0.035 → 176, 0.04 → 196, measured
@@ -76,8 +91,11 @@ saveable named pitch templates.
 
 ## Known test state (2026-10-21)
 
-- Pinned seed-7 values: the web AI-playback hash is `1a11e9be84ef496f`, and
-  `live-match.spec.ts` expects "Deccan Thunder won 6 wickets (3 balls left)".
+- Pinned seed-7 values (since physics-0.2, 2026-10-23): the web AI-playback
+  hash is `857d4bdc59183a15`, and `live-match.spec.ts` and `match.spec.ts`
+  expect "Arabian Sea Mariners won 4 runs". The first ball is a dot: "Lofted
+  drive - inside edge. No run. [0/0]". The values before that were
+  `1a11e9be84ef496f` and "Deccan Thunder won 6 wickets (3 balls left)".
   `docs/ui-development.md` still contains the older `f769ac343044d941` and
   "won 5 wickets (12 balls left)" in its dated 18 October verification
   records. They are annotated as superseded there and predate the 2026-10-19

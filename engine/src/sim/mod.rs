@@ -332,10 +332,10 @@ impl Match {
                 .as_ref()
                 .is_some_and(|b| b.style.is_spin());
             if r.flight.pitched_at.is_some_and(|x| x > 0.0) {
-                read.observe_surface(spin, r.flight.pitch_movement);
+                read.observe_surface(spin, r.deviation_deg());
             }
             if !spin && r.innings == current {
-                read.observe_swing(r.flight.air_movement);
+                read.observe_swing(r.standard_swing_deg());
             }
         }
         read

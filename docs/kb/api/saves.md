@@ -6,7 +6,7 @@ kind: concept
 summary: Event-sourced SavedMatch (config + commands + hashes/versions), how load replays and verifies, what the state hash and model fingerprint cover, and why saves get rejected.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/lib.rs, engine/src/sim/mod.rs]
 related: [engine.determinism, api.session, web.analysis-saves-exports, engine.shot-knowledge]
-updated: 2026-10-21
+updated: 2026-10-23
 ---
 
 # Saves, replay and the state hash
@@ -27,7 +27,7 @@ of every delivery record's bytes). **Any change to any record changes it.**
 
 ## `model_fingerprint()` (`lib.rs`)
 
-`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.1"`
+`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.2"` (bumped 2026-10-23 for the swing gain and the angle-based conditions read)
 and the suffix hashes the embedded `data/knowledge/shots.json`. It changes
 when the shot knowledge is re-learned or `MODEL_VERSION` is bumped. Bump
 `MODEL_VERSION` whenever simulation behaviour changes.

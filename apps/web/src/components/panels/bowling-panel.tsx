@@ -6,7 +6,7 @@ import type { MatchController } from "@/engine/controller";
 import { LENGTH_NUDGE, LINE_NUDGE, defaultPlan, intentFromPlan, lengthMetres, lineMetres, planFromIntent, quickPlans, type BowlingPlan } from "@/game/bowling-plan";
 import { deliveryKind } from "@/game/delivery-label";
 import { errorText } from "@/game/format";
-import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, describeDelivery, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
+import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, describeDelivery, movementText, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
 import { PitchSurface, TrackDrawing, TrackLegend, TrackOverlay, ViewSwitch, type TrackView } from "@/components/tracking/ball-tracking";
 import { createPortal } from "react-dom";
 import type { GroundCamera } from "@/components/ground/draw-ground";
@@ -389,8 +389,8 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
         {Math.round(preview.track.speed_kmh)} km/h · release {preview.track.release.z.toFixed(2)} m ·{" "}
         {preview.track.pitched ? `pitches ${preview.track.pitched.x.toFixed(1)} m (${preview.length ? menu.lengths.find((choice) => choice.band === preview.length)?.label : "full toss"})` : "full toss"} · {preview.line}
         {stumps ? ` · ${verdictText[stumps.verdict].toLowerCase()}` : ""}
-        {Math.abs(preview.track.swing) >= 0.01 ? ` · ${spin ? "drifts" : "swings"} ${Math.round(Math.abs(preview.track.swing) * 100)} cm ${preview.track.swing > 0 ? "away" : "in"}` : ""}
-        {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${spin ? "turns" : "seams"} ${Math.round(Math.abs(preview.track.deviation) * 100)} cm ${preview.track.deviation > 0 ? "away" : "in"}` : ""}
+        {Math.abs(preview.track.swing) >= 0.01 ? ` · ${movementText(spin ? "drifts" : "swings", preview.track.swing, preview.track.swing_deg)}` : ""}
+        {Math.abs(preview.track.deviation) >= 0.01 ? ` · ${movementText(spin ? "turns" : "seams", preview.track.deviation, preview.track.deviation_deg)}` : ""}
       </p>
       {preview.warnings.length > 0 && (
         <ul className="plan-warnings">

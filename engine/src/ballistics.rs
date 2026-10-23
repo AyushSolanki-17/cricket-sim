@@ -90,7 +90,7 @@ impl BallAero {
             cd: 0.42 + 0.06 * 0.5 * (rough_seam_side + rough_other),
             seam_gain: seam.azimuth.signum() * f_seam * stability,
             trip_gain: 0.55 + 0.45 * seam_prominence,
-            conv_gain: 0.24 * (1.0 - 0.6 * rough_other) * (1.0 + 0.12 * cloud),
+            conv_gain: 0.30 * (1.0 - 0.6 * rough_other) * (1.0 + 0.12 * cloud),
             rev_gain: 0.28 * (0.35 + 0.65 * asym),
             v_rev: 43.0 - 12.0 * rough_seam_side - 3.0 * rough_other,
         }
