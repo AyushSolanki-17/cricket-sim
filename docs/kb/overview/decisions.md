@@ -6,7 +6,7 @@ kind: decisions
 summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
 sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
 related: [overview.project, overview.architecture, overview.invariants, overview.status]
-updated: 2026-10-22
+updated: 2026-10-23
 ---
 
 # Decision log
@@ -47,6 +47,9 @@ of deleting it.
 | 2026-10-18 | Keyed RNG streams (xoshiro256++ via SplitMix64), one `Stream` per subsystem, keyed by innings/ball | A new draw in one stage never shifts others; a ball can be re-simulated alone |
 | 2026-10-18 | All transcendentals through pure-Rust `libm` | Bit-identical results across platforms |
 | 2026-10-18 | Batters use **learned shot knowledge** (`sim-runner learn`), not hand-tuned run values | Expectations stay consistent with the physics automatically |
+| 2026-10-23 | Ball tracking reports movement as broadcast-style angles (`swing_deg`: chord from release to bounce; `deviation_deg`: bounce to stumps against the pre-bounce line) plus plan-view curvature, alongside the metre values. The angles live on `BallTrack` only, not on `DeliveryRecord` | Viewers know swing and seam in degrees (Hawk-Eye/CricViz), and curvature does not depend on length, so it gives a fair comparison between balls. Kept out of the record so the state hash and saves do not change. Rejected: an angle to the tangent at bounce (twice the chord angle; analysts use the chord), the seam angle from bounce velocities alone (it disagrees with the cm deviation at the stumps), and the 0.0077 "swing coefficient" (its units are not published) |
+| 2026-10-23 | The conditions read uses angles as evidence: swing over a standard 12 m flight (from the curvature), and seam or turn as the deviation angle. Commentary quotes movement in degrees with cm | Metres are length-biased (a full ball swings more cm, and a short ball deviates more cm at the stumps, for the same physics), so captains misread the conditions when a bowler changed length. The constants were converted with measured ratios so the share of each read carries over. Rejected: raw chord degrees (still length-biased), and keeping metres (not what analysts measure) |
+| 2026-10-23 | Conventional swing gain 0.24 → 0.30; `MODEL_VERSION` physics-0.2; shot knowledge re-learned | Mehta's new-ball side-force coefficient is about 0.3, and the engine's swing was 3–5× below published degrees. Rejected for now: widening the seam-up ball's natural seam angle and bowling more swingers in the powerplay. They are tuning and tactics changes, and they need a white-ball target, which no public source gives |
 | 2026-10-18 | The batter's *believed* ball is re-simulated separately from the true ball | Misreads (googly, slower ball) and late surprises (seam, uneven bounce) create edges naturally |
 | 2026-10-18 | Ball tracking: every delivery carries `actual` and `intended` tracks; intended reuses `execute()`'s aim (`Release.planned`) | A separate aim solve per ball made matches 43% slower; reusing the aim is outcome-neutral (verified by byte-diff) |
 | 2026-10-18 | `preview_delivery` flies a no-error plan; pure (about 0.1 ms in wasm) | Planning, replay and LBW projection all come from one model |

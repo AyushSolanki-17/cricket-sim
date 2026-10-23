@@ -61,23 +61,23 @@ test("AI playback pauses, resumes and skips a resolved ball before batch simulat
     .click();
   await expect(
     page.getByRole("region", { name: "This over", exact: true }),
-  ).toContainText("2");
+  ).toContainText("·");
   await expect(
     page.getByRole("region", { name: "Scoreboard", exact: true }),
-  ).toContainText("2/0");
+  ).toContainText("0/0");
   await expect(
     page.getByRole("region", { name: "Commentary", exact: true }),
-  ).toContainText("Lofted drive connects");
+  ).toContainText("Lofted drive - inside edge");
   await page
     .getByRole("button", { name: "Simulate to end", exact: true })
     .click();
   await expect(
     page.getByRole("heading", {
-      name: "Deccan Thunder won 6 wickets (3 balls left)",
+      name: "Arabian Sea Mariners won 4 runs",
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByTestId("match-hash")).toHaveText("1a11e9be84ef496f");
+  await expect(page.getByTestId("match-hash")).toHaveText("857d4bdc59183a15");
   await expect(
     page.getByRole("status").filter({ hasText: /^↗ Simulated/ }),
   ).toContainText("Match complete");
@@ -92,7 +92,7 @@ test("reduced motion renders a full match as static trajectories", async ({
   // Wickets and milestones still hold play briefly, so a full match takes some seconds.
   await expect(
     page.getByRole("heading", {
-      name: "Deccan Thunder won 6 wickets (3 balls left)",
+      name: "Arabian Sea Mariners won 4 runs",
       exact: true,
     }),
   ).toBeVisible({ timeout: 45_000 });
@@ -103,7 +103,7 @@ test("reduced motion renders a full match as static trajectories", async ({
   await expect(
     page.getByRole("region", { name: "Match playback" }),
   ).toContainText("Reduced motion");
-  await expect(page.getByTestId("match-hash")).toHaveText("1a11e9be84ef496f");
+  await expect(page.getByTestId("match-hash")).toHaveText("857d4bdc59183a15");
 });
 
 test("animated live match fits a tablet and provides an accessible fielder list", async ({

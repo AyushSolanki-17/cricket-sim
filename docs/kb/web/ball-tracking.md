@@ -4,9 +4,9 @@ title: Ball tracking UI — views, replays, over tracking, comparisons
 area: web
 kind: feature
 summary: The SVG ball-tracking component (pitch, side-on, behind-bowler and keeper views), track layers and line styles, LBW review panels, the over replay dialog, plan-vs-ball comparison text, and the pure projection/zone helpers in game/tracking.ts.
-sources: [apps/web/src/components/tracking/ball-tracking.tsx, apps/web/src/components/tracking/over-tracking.tsx, apps/web/src/game/tracking.ts, apps/web/src/components/panels/plan-tracking.tsx]
+sources: [apps/web/src/components/tracking/ball-tracking.tsx, apps/web/src/components/tracking/over-tracking.tsx, apps/web/src/game/tracking.ts, apps/web/src/components/panels/plan-tracking.tsx, apps/web/src/components/panels/bowling-panel.tsx]
 related: [engine.timeline-tracking, overview.coordinates, web.decision-panels, web.analysis-saves-exports]
-updated: 2026-10-21
+updated: 2026-10-23
 ---
 
 # Ball tracking UI
@@ -66,6 +66,12 @@ Side, with full names as the accessible labels.
 - Aimed vs bowled is described relative to the batter ("away" / "in"), e.g.
   "0.6 m fuller, 14 cm further to the off side". It uses `swing`,
   `deviation` (off positive) and `speed_kmh`.
+- Movement is given as an angle with its distance, as broadcasters quote
+  it: "Swung 0.38° away (8 cm), seamed 0.6° in (4 cm)". `movementText` and
+  `degrees` (two decimals under 1°, one above) build these phrases. The bowling
+  plan readout uses the same phrases ("swings 0.21° away (5 cm)").
+  `trackForHand` mirrors `swing_deg`, `deviation_deg` and `swing_curvature`
+  along with the metre values. Curvature is not shown in the UI.
 - Plan vs a ball: "This plan against ball 2 as bowled: pitches 0.4 m fuller,
   passes the stumps 6 cm wider of off".
 

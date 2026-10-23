@@ -4,9 +4,9 @@ title: Delivery records, commentary and scorecards
 area: engine
 kind: reference
 summary: The DeliveryRecord (every fact about a ball), its sub-summaries, dismissal stories from commentary::dismissal_mode, the fact-only commentary line, and text scorecards.
-sources: [engine/src/events.rs, engine/src/commentary.rs, engine/src/scorecard.rs]
+sources: [engine/src/events.rs, engine/src/commentary.rs, engine/src/scorecard.rs, engine/src/tracking.rs]
 related: [engine.delivery-pipeline, api.session, web.analysis-saves-exports, engine.timeline-tracking]
-updated: 2026-10-21
+updated: 2026-10-23
 ---
 
 # Delivery records, commentary and scorecards
@@ -35,12 +35,21 @@ downstream may invent facts the simulation did not record.**
 | `free_hit` | This ball was a free hit |
 | `score_after` | (runs, wickets, legal balls) |
 
+`DeliveryRecord::standard_swing_deg()` and `deviation_deg()` give the
+movement as angles, computed from `release.pos`, `pitched_at` and the metre
+values. See [movement angles](timeline-tracking.md#movement-angles). The
+conditions read uses them as evidence. They are methods, not stored fields,
+so the record and the state hash do not carry them.
+
 The session wraps the record in a `DeliveryEvent { record, timeline, tracking, commentary, score }`.
 
 ## Commentary (`commentary.rs`)
 
 - `line_for(record, batting, bowling)` builds a template line **strictly
   from recorded facts** (spec §17.4). It describes the footwork too.
+  Movement is quoted the way ball tracking quotes it, as an angle with its
+  distance: "swinging away 0.62° (13 cm) in the air, seaming in 0.71° (5 cm)".
+  It is mentioned only above 8 cm of swing or 6 cm off the pitch.
 - `dismissal_mode(record) -> Option<&str>` turns the contact, flaw, footwork
   and catcher into a dismissal story: "edged, caught behind", "lbw, falling
   over", "bowled through the gate", "mistimed, caught in the ring", "hit

@@ -20,7 +20,7 @@
         "web.analysis-saves-exports",
         "engine.shot-knowledge"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "api.session",
@@ -177,15 +177,17 @@
       "sources": [
         "engine/src/conditions.rs",
         "engine/src/sim/mod.rs",
-        "engine/src/tactics/mod.rs"
+        "engine/src/tactics/mod.rs",
+        "engine/src/events.rs"
       ],
       "related": [
+        "engine.timeline-tracking",
         "engine.shot-knowledge",
         "engine.tactics-ai",
         "engine.pitch",
         "engine.batting"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "engine.delivery-pipeline",
@@ -292,7 +294,7 @@
         "engine.ball-weather-ground",
         "engine.delivery-pipeline"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "engine.pitch",
@@ -346,7 +348,8 @@
       "sources": [
         "engine/src/events.rs",
         "engine/src/commentary.rs",
-        "engine/src/scorecard.rs"
+        "engine/src/scorecard.rs",
+        "engine/src/tracking.rs"
       ],
       "related": [
         "engine.delivery-pipeline",
@@ -354,7 +357,7 @@
         "web.analysis-saves-exports",
         "engine.timeline-tracking"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "engine.rules",
@@ -440,7 +443,7 @@
         "engine.bowling",
         "api.session"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "overview.architecture",
@@ -510,7 +513,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-23"
     },
     {
       "id": "overview.glossary",
@@ -595,7 +598,7 @@
         "overview.architecture",
         "overview.workflows"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-23"
     },
     {
       "id": "overview.status",
@@ -616,7 +619,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-23"
     },
     {
       "id": "overview.testing",
@@ -643,7 +646,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-23"
     },
     {
       "id": "overview.workflows",
@@ -686,7 +689,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "web.analysis-saves-exports",
@@ -748,7 +751,8 @@
         "apps/web/src/components/tracking/ball-tracking.tsx",
         "apps/web/src/components/tracking/over-tracking.tsx",
         "apps/web/src/game/tracking.ts",
-        "apps/web/src/components/panels/plan-tracking.tsx"
+        "apps/web/src/components/panels/plan-tracking.tsx",
+        "apps/web/src/components/panels/bowling-panel.tsx"
       ],
       "related": [
         "engine.timeline-tracking",
@@ -756,7 +760,7 @@
         "web.decision-panels",
         "web.analysis-saves-exports"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-23"
     },
     {
       "id": "web.decision-panels",

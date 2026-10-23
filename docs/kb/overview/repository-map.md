@@ -6,7 +6,7 @@ kind: reference
 summary: Every directory and notable file in the repository, what it contains and which KB page covers it.
 sources: [engine/src/lib.rs, apps/web/src, packages/engine/src, tools/sim-runner/src/main.rs, data]
 related: [overview.architecture, overview.workflows]
-updated: 2026-10-22
+updated: 2026-10-23
 ---
 
 # Repository map
@@ -32,7 +32,7 @@ updated: 2026-10-22
 
 | File | KB page |
 |---|---|
-| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.1"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
+| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.2"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
 | `math.rs` (libm wrappers, Vec2/Vec3), `rng.rs` (keyed streams) | [engine/determinism.md](../engine/determinism.md) |
 | `geometry.rs`: frames and pitch constants | [overview/coordinates.md](coordinates.md) |
 | `ballistics.rs`: flight, swing, Magnus, bounce, hit ball | [engine/physics.md](../engine/physics.md) |

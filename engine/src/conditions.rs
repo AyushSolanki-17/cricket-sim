@@ -15,6 +15,10 @@
 //!   hit the deck; nothing at all, go to variations and hard lengths;
 //! - captains set a higher par, and a more aggressive intent, on a flat deck.
 //!
+//! Movement is read as angles, the way ball tracking quotes it: swing over the
+//! standard 12 m flight (so a full ball is no stronger evidence than a good
+//! length), seam and turn as the deviation angle off the pitch.
+//!
 //! Pitch evidence (seam, turn) carries across innings; swing belongs to the
 //! ball, so it is read afresh each innings and weighted to recent balls as the
 //! ball ages.
@@ -33,11 +37,11 @@ const SWING_MEMORY: f64 = 18.0;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct ConditionsRead {
-    /// Expected swing in the air for pace (magnitude, metres).
+    /// Expected swing in the air for pace, degrees over the standard 12 m flight.
     pub swing: f64,
-    /// Expected seam movement off the pitch for pace (metres).
+    /// Expected seam movement off the pitch for pace, degrees.
     pub seam: f64,
-    /// Expected turn for spin (metres).
+    /// Expected turn for spin, degrees.
     pub turn: f64,
     /// Balls of evidence behind each estimate, including the prior.
     pub swing_weight: f64,
@@ -82,16 +86,17 @@ impl ConditionsRead {
         ball: &BallCondition,
     ) -> ConditionsRead {
         ConditionsRead {
-            swing: 0.025 + 0.03 * ball.shine + 0.03 * weather.cloud_cover + 0.01 * weather.humidity,
-            seam: 0.026 + 0.05 * pitch.grass + 0.035 * pitch.moisture,
-            turn: 0.105 + 0.1 * pitch.abrasiveness,
+            swing: 0.1 + 0.12 * ball.shine + 0.12 * weather.cloud_cover + 0.04 * weather.humidity,
+            seam: 0.21 + 0.4 * pitch.grass + 0.28 * pitch.moisture,
+            turn: 1.5 + 1.45 * pitch.abrasiveness,
             swing_weight: PRIOR_WEIGHT,
             seam_weight: PRIOR_WEIGHT,
             turn_weight: PRIOR_WEIGHT,
         }
     }
 
-    /// Watch a pace delivery's swing (from this innings' ball).
+    /// Watch a pace delivery's swing (from this innings' ball), degrees over
+    /// the standard flight.
     pub fn observe_swing(&mut self, air: f64) {
         blend(
             &mut self.swing,
@@ -101,7 +106,7 @@ impl ConditionsRead {
         );
     }
 
-    /// Watch a delivery's movement off the pitch.
+    /// Watch a delivery's movement off the pitch, degrees.
     pub fn observe_surface(&mut self, spin: bool, movement: f64) {
         if spin {
             blend(
@@ -123,9 +128,11 @@ impl ConditionsRead {
     /// 0 (nothing happening) .. 1 (plenty) for this type of bowling.
     pub fn liveliness_index(&self, spin: bool) -> f64 {
         if spin {
-            clamp((self.turn - 0.115) / 0.07, 0.0, 1.0)
+            clamp((self.turn - 1.5) / 1.0, 0.0, 1.0)
         } else {
-            clamp((self.swing + self.seam - 0.075) / 0.06, 0.0, 1.0)
+            // A degree of swing over 12 m moves the ball about twice as far as a
+            // degree of seam from a good length, so it counts double.
+            clamp((2.0 * self.swing + self.seam - 0.6) / 0.48, 0.0, 1.0)
         }
     }
 
@@ -139,16 +146,16 @@ impl ConditionsRead {
 
     /// Is the ball swinging enough to bowl for it?
     pub fn swinging(&self) -> f64 {
-        clamp((self.swing - 0.035) / 0.05, 0.0, 1.5)
+        clamp((self.swing - 0.14) / 0.2, 0.0, 1.5)
     }
 
     /// Is the pitch seaming enough to hit the deck for it?
     pub fn seaming(&self) -> f64 {
-        clamp((self.seam - 0.025) / 0.05, 0.0, 1.5)
+        clamp((self.seam - 0.2) / 0.4, 0.0, 1.5)
     }
 
     pub fn turning(&self) -> f64 {
-        clamp((self.turn - 0.11) / 0.07, 0.0, 1.5)
+        clamp((self.turn - 1.42) / 1.0, 0.0, 1.5)
     }
 }
 
@@ -179,8 +186,8 @@ mod tests {
         );
         let before = r.liveliness_index(false);
         for _ in 0..60 {
-            r.observe_surface(false, 0.01);
-            r.observe_swing(0.01);
+            r.observe_surface(false, 0.08);
+            r.observe_swing(0.04);
         }
         assert!(
             r.liveliness_index(false) < before - 0.4,

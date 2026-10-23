@@ -18,6 +18,22 @@ swing: number,
  */
 deviation: number,
 /**
+ * Swing as broadcast ball tracking quotes it: degrees in plan view between
+ * the release direction and the chord from release to bounce, off positive.
+ */
+swing_deg: number,
+/**
+ * Seam or turn in degrees: plan-view angle between the pre-bounce line and
+ * the line from the bounce to where the ball crosses the stumps, off positive.
+ */
+deviation_deg: number,
+/**
+ * Plan-view curvature of the flight before bouncing, 1/m (`2·swing / l²`
+ * over the release-to-bounce distance `l`), off positive. Unlike
+ * `swing_deg` it does not depend on the length bowled.
+ */
+swing_curvature: number,
+/**
  * Release to the stumps, every 10 ms plus each bounce. After `stopped`, the
  * points are the projection of the unobstructed ball.
  */

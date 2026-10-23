@@ -148,16 +148,24 @@ export const stumpLineText: Record<StumpLine, string> = {
 
 const cm = (metres: number) => `${Math.round(Math.abs(metres) * 100)} cm`;
 
-function movement(verb: string, metres: number, air: boolean): string {
+/** An angle the way ball tracking quotes it: two decimals under a degree, one above. */
+export const degrees = (deg: number) => `${Math.abs(deg).toFixed(Math.abs(deg) < 1 ? 2 : 1)}°`;
+
+/** Sideways movement as an angle with its distance, e.g. "swung 0.38° away (8 cm)". */
+export function movementText(verb: string, metres: number, deg: number): string {
+  return `${verb} ${degrees(deg)} ${metres > 0 ? "away" : "in"} (${cm(metres)})`;
+}
+
+function movement(verb: string, metres: number, deg: number, air: boolean): string {
   if (Math.abs(metres) < 0.01) return air ? "went straight in the air" : "held its line off the pitch";
-  return `${verb} ${cm(metres)} ${metres > 0 ? "away" : "in"}`;
+  return movementText(verb, metres, deg);
 }
 
 /** What the ball did, and how it differed from what the bowler aimed, in a captain's words. */
 export function describeDelivery(actual: BallTrack, intended: BallTrack | null, spin: boolean): string[] {
   const lines: string[] = [];
-  const air = movement(spin ? "drifted" : "swung", actual.swing, true);
-  const pitch = movement(spin ? "turned" : "seamed", actual.deviation, false);
+  const air = movement(spin ? "drifted" : "swung", actual.swing, actual.swing_deg, true);
+  const pitch = movement(spin ? "turned" : "seamed", actual.deviation, actual.deviation_deg, false);
   lines.push(`${Math.round(actual.speed_kmh)} km/h. ${actual.pitched ? `${capitalise(air)}, ${pitch}.` : "Arrived on the full."}`);
   if (intended) {
     const parts: string[] = [];
@@ -243,6 +251,9 @@ export function trackForHand(track: BallTrack, from: Handedness, to: Handedness)
     pitched_line: track.pitched_line && OTHER_SIDE[track.pitched_line],
     swing: -track.swing,
     deviation: -track.deviation,
+    swing_deg: -track.swing_deg,
+    deviation_deg: -track.deviation_deg,
+    swing_curvature: -track.swing_curvature,
     path: track.path.map(m),
     stopped: track.stopped && { ...track.stopped, at: m(track.stopped.at), line: OTHER_SIDE[track.stopped.line] },
     stumps: track.stumps && { ...track.stumps, off: -track.stumps.off },

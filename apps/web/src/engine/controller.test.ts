@@ -284,5 +284,5 @@ describe("highlight presentation", () => {
 
 function emptyTrack() {
   const release = { t: 0, x: 18.5, off: 0, z: 2 };
-  return { release, speed_kmh: 130, pitched: null, pitched_line: null, swing: 0, deviation: 0, path: [release], stopped: null, stumps: null };
+  return { release, speed_kmh: 130, pitched: null, pitched_line: null, swing: 0, deviation: 0, swing_deg: 0, deviation_deg: 0, swing_curvature: 0, path: [release], stopped: null, stumps: null };
 }
