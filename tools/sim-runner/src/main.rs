@@ -2,7 +2,7 @@
 //! the aggregate statistics used to calibrate the engine.
 //!
 //! ```text
-//! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground harbour|garden] [--quiet] [--json FILE]
+//! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground chinnaswamy|wankhede|chepauk] [--quiet] [--json FILE]
 //! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...]
 //! ```
 
@@ -44,7 +44,7 @@ fn parse() -> Result<Args, String> {
         seed: 1,
         n: 200,
         pitch: "flat".into(),
-        ground: "harbour".into(),
+        ground: "chinnaswamy".into(),
         quiet: false,
         explore: false,
         json: None,
@@ -73,11 +73,10 @@ fn load<T: serde::de::DeserializeOwned>(path: PathBuf) -> Result<T, String> {
 }
 
 fn setup(a: &Args, seed: u64) -> Result<MatchSetup, String> {
-    let t1: TeamSpec = load(a.data.join("teams/mariners.json"))?;
-    let t2: TeamSpec = load(a.data.join("teams/thunder.json"))?;
+    let t1: TeamSpec = load(a.data.join("teams/rcb.json"))?;
+    let t2: TeamSpec = load(a.data.join("teams/mi.json"))?;
     let gfile = match a.ground.as_str() {
-        "harbour" => "harbour_oval",
-        "garden" => "garden_park",
+        g @ ("chinnaswamy" | "wankhede" | "chepauk") => g,
         g => return Err(format!("unknown ground {g}")),
     };
     let gspec: GroundSpec = load(a.data.join(format!("grounds/{gfile}.json")))?;
@@ -583,56 +582,56 @@ fn probe(a: &Args) -> Result<(), String> {
     let ball = BallCondition::new_white();
     let cases: Vec<(&str, &str, DeliveryFamily, LengthBand, f64)> = vec![
         (
-            "Mitchell Haldane",
+            "Josh Hazlewood",
             "yorker",
             DeliveryFamily::SeamUp,
             LengthBand::Yorker,
             line::MIDDLE,
         ),
         (
-            "Mitchell Haldane",
+            "Josh Hazlewood",
             "good length",
             DeliveryFamily::SeamUp,
             LengthBand::Good,
             line::FOURTH_STUMP,
         ),
         (
-            "Mitchell Haldane",
+            "Josh Hazlewood",
             "bouncer",
             DeliveryFamily::SeamUp,
             LengthBand::Bouncer,
             line::MIDDLE,
         ),
         (
-            "Nikhil Pawar",
+            "Bhuvneshwar Kumar",
             "outswinger full",
             DeliveryFamily::Outswinger,
             LengthBand::Full,
             line::FOURTH_STUMP,
         ),
         (
-            "Jayden Marsh-Clarke",
+            "Romario Shepherd",
             "knuckle ball",
             DeliveryFamily::KnuckleBall,
             LengthBand::Good,
             line::OFF_STUMP,
         ),
         (
-            "Tanvir Sheikh",
+            "Suyash Sharma",
             "leg-break",
             DeliveryFamily::StockSpin,
             LengthBand::Good,
             line::OFF_STUMP,
         ),
         (
-            "Tanvir Sheikh",
+            "Suyash Sharma",
             "googly",
             DeliveryFamily::WrongUn,
             LengthBand::Good,
             line::OFF_STUMP,
         ),
         (
-            "Harsh Vardhan Joshi",
+            "Krunal Pandya",
             "orthodox",
             DeliveryFamily::StockSpin,
             LengthBand::Good,
@@ -738,14 +737,14 @@ fn learn(a: &Args) -> Result<(), String> {
     let mut k = ShotKnowledge::empty();
     let t0 = Instant::now();
     let pitches = ["flat", "turner", "green", "bouncy"];
-    let grounds = ["harbour", "garden"];
+    let grounds = ["chinnaswamy", "wankhede", "chepauk"];
     for i in 0..a.n {
         let mut args = Args {
             cmd: a.cmd.clone(),
             seed: a.seed,
             n: a.n,
             pitch: pitches[i as usize % 4].into(),
-            ground: grounds[(i as usize / 4) % 2].into(),
+            ground: grounds[(i as usize / 4) % 3].into(),
             quiet: true,
             explore: true,
             json: None,

@@ -20,14 +20,14 @@ const { EngineWorker } = await import("../dist/worker-client.js");
 test("catalog crosses the worker boundary", async () => {
   const engine = await EngineWorker.connect(fakeWorker);
   const catalog = await engine.catalog();
-  assert.deepEqual(catalog.teams.map((team) => team.short), ["MAR", "DEC", "RCB", "MI", "CSK"]);
-  assert.ok(catalog.grounds.length >= 2);
+  assert.deepEqual(catalog.teams.map((team) => team.short), ["RCB", "MI", "CSK"]);
+  assert.ok(catalog.grounds.length === 3);
   assert.ok(catalog.pitches.some((pitch) => pitch.key === "flat"));
 });
 
 test("a match runs through the worker client with structured-cloned data", async () => {
   const engine = await EngineWorker.connect(fakeWorker);
-  const match = await engine.create(catalogConfig({ seed: 5, teams: ["MAR", "DEC"], controllers: ["human", "ai"] }));
+  const match = await engine.create(catalogConfig({ seed: 5, teams: ["RCB", "MI"], controllers: ["human", "ai"] }));
   let deliveries = 0;
   for (let i = 0; i < 5000; i++) {
     const step = await match.step();
@@ -45,8 +45,8 @@ test("a match runs through the worker client with structured-cloned data", async
 
 test("typed errors survive the worker boundary", async () => {
   const engine = await EngineWorker.connect(fakeWorker);
-  const match = await engine.create(catalogConfig({ seed: 5, teams: ["MAR", "DEC"], controllers: ["human", "ai"] }));
+  const match = await engine.create(catalogConfig({ seed: 5, teams: ["RCB", "MI"], controllers: ["human", "ai"] }));
   await assert.rejects(match.submit({ type: "bat", team: 1, orders: {} }), (e) => e instanceof CommandRejected && e.error.type === "not_human_controlled");
-  const bad = catalogConfig({ seed: 1, teams: ["MAR", "MAR"], controllers: ["ai", "ai"] });
+  const bad = catalogConfig({ seed: 1, teams: ["RCB", "RCB"], controllers: ["ai", "ai"] });
   await assert.rejects(engine.create(bad), (e) => e instanceof SessionFailed && e.error.type === "invalid_config");
 });

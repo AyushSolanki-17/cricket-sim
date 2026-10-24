@@ -3,10 +3,10 @@ id: data.content-files
 title: Data files — teams, grounds, shot knowledge
 area: data
 kind: reference
-summary: What lives in data/ (5 team JSONs incl. IPL 2026 RCB/MI/CSK squads, 2 ground JSONs, learned shots.json), their schemas, how they are embedded, and rules for editing them.
-sources: [data/teams/mariners.json, data/teams/thunder.json, data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/grounds/harbour_oval.json, data/grounds/garden_park.json, data/knowledge/shots.json, engine/src/content.rs]
+summary: What lives in data/ (3 IPL 2026 team JSONs RCB/MI/CSK, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.
+sources: [data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/grounds/chinnaswamy.json, data/grounds/wankhede.json, data/grounds/chepauk.json, data/knowledge/shots.json, engine/src/content.rs]
 related: [engine.players-content, engine.ball-weather-ground, engine.shot-knowledge, web.match-setup]
-updated: 2026-10-21
+updated: 2026-10-24
 ---
 
 # Data files (`data/`)
@@ -20,12 +20,13 @@ browser).
 
 | File | Name | Short | XI | Reserves |
 |---|---|---|---|---|
-| `mariners.json` | Arabian Sea Mariners (fictional) | MAR | 11 | 0 |
-| `thunder.json` | Deccan Thunder (fictional) | DEC | 11 | 0 |
 | `rcb.json` | Royal Challengers Bengaluru (IPL 2026) | RCB | 11 | 14 |
 | `mi.json` | Mumbai Indians (IPL 2026) | MI | 11 | 14 |
 | `csk.json` | Chennai Super Kings (IPL 2026) | CSK | 11 | 14 |
 
+- Catalog order is RCB, MI, CSK, so the default setup is RCB vs MI. The
+  fictional Arabian Sea Mariners (MAR) and Deccan Thunder (DEC) were removed
+  on 2026-10-24.
 - `players` is the default XI **in batting order**. `reserves` holds the
   other contracted squad members, available in setup.
 - Player fields: `name`, `bats` ("Right"/"Left"), `overseas?`, `keeper?`,
@@ -46,8 +47,10 @@ browser).
 
 ## Grounds (`data/grounds/*.json`, schema `GroundSpec`)
 
-Harbour Oval (73/70 straight, 66/63 square) and Garden Park (67/65, 60/58),
-with outfield settings. See
+Three real IPL venues, in catalog order: M. Chinnaswamy Stadium, Bengaluru
+(`chinnaswamy.json`, the default), Wankhede Stadium, Mumbai (`wankhede.json`)
+and M. A. Chidambaram Stadium, Chennai (`chepauk.json`). The fictional Harbour
+Oval and Garden Park were removed on 2026-10-24. Dimensions and sources are in
 [engine/ball-weather-ground.md](../engine/ball-weather-ground.md).
 
 ## Shot knowledge (`data/knowledge/shots.json`)
@@ -60,7 +63,7 @@ hash is part of `model_fingerprint()`. See
 ## When you change data
 
 - Team or ground edits change matches. Update the pinned seed-7 values if a
-  default team or ground changes (the tests use MAR and DEC on the first
+  default team or ground changes (the tests use RCB and MI on the first
   ground).
 - Adding a team: add the `include_str!` to `content::catalog()` and update
   the content tests and this page.

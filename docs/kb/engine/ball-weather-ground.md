@@ -3,10 +3,10 @@ id: engine.ball-weather-ground
 title: Ball condition, weather and grounds
 area: engine
 kind: feature
-summary: Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the two bundled grounds.
-sources: [engine/src/ball.rs, engine/src/environment.rs, engine/src/ground.rs, data/grounds/harbour_oval.json, data/grounds/garden_park.json]
+summary: Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the three bundled IPL grounds.
+sources: [engine/src/ball.rs, engine/src/environment.rs, engine/src/ground.rs, data/grounds/chinnaswamy.json, data/grounds/wankhede.json, data/grounds/chepauk.json]
 related: [engine.physics, engine.pitch, engine.conditions-read, data.content-files]
-updated: 2026-10-21
+updated: 2026-10-24
 ---
 
 # Ball condition, weather and grounds
@@ -71,9 +71,28 @@ The bowling panel shows these values but cannot edit them.
 
 | Ground | straight A / B | square +y / −y | rolling_decel | restitution | friction |
 |---|---|---|---|---|---|
-| Harbour Oval | 73 / 70 | 66 / 63 | 1.9 | 0.42 | 0.45 |
-| Garden Park | 67 / 65 | 60 / 58 | 1.6 | 0.45 | 0.40 |
+| M. Chinnaswamy Stadium, Bengaluru | 72 / 70 | 66 / 60 | 1.5 | 0.46 | 0.38 |
+| Wankhede Stadium, Mumbai | 70 / 68 | 66 / 64 | 1.6 | 0.45 | 0.40 |
+| M. A. Chidambaram Stadium, Chennai | 74 / 73 | 70 / 63 | 1.9 | 0.42 | 0.45 |
 
-The `sim-runner` CLI calls these grounds `harbour` and `garden`. The venue
+**Where the numbers come from (2026-10-24).** No ground publishes official
+boundary measurements, and boundaries move by a few metres from match to
+match with the strip in use. The radii are rounded from press pitch reports:
+
+- **Chinnaswamy:** straight about 70–73 m, square 68 and 61 m, shortest pocket
+  about 54 m (SportsRush, News24). It is the smallest of the three, and its
+  SubAir-drained outfield is very fast, so it has the lowest `rolling_decel`.
+- **Wankhede:** reports range from 68–72 m straight and 64–68 m square, and all
+  agree it is under about 72 m (myKhel, ZapCricket, SportsRush). It has a quick
+  outfield, so it uses the old Garden Park outfield settings.
+- **Chepauk:** straight 74 m, square 70 and 63 m, behind square leg about 56 m
+  (Sportskeeda, Sportsdigest). It is the largest of the three, with a slower,
+  grippier outfield, so it uses the default outfield settings.
+
+The four-radius model cannot represent the short pockets fine of square. The
+`square_neg` side carries the shorter square boundary.
+
+The `sim-runner` CLI calls these grounds `chinnaswamy`, `wankhede` and
+`chepauk`. The venue
 reaches the UI as `MatchView.venue` (`boundary`, `pitch_length`,
 `popping_crease`, `inner_circle_radius`, `pitch`, `weather`).
