@@ -4795,3 +4795,54 @@ input[type="checkbox"]:not(.switch input):focus-visible {
 .decision-panel h2 {
   font-weight: 700;
 }
+
+/* Setup-step problems (playing XI): pinned above the step actions until fixed or dismissed. */
+.setup-toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--danger);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  animation: setup-toast-in 180ms ease-out;
+}
+.setup-toast p { margin: 0; flex: 1; font-size: 13px; line-height: 1.45; }
+.setup-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--surface);
+  font: 700 13px/1 var(--font-display);
+}
+.setup-toast button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+.setup-toast button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+@keyframes setup-toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-toast { animation: none; }
+}

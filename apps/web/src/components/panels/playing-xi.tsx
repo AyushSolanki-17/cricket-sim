@@ -186,7 +186,7 @@ export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, o
       const xiTarget = target?.short === short && target.zone === "xi" ? target.index : null;
       const reserveTarget = target?.short === short && target.zone === "reserve";
       return <fieldset className="lineup-picker" key={short}>
-        <legend><span className="lineup-team-name">{team.name}</span><span className="lineup-count">{lineup.length}<small> / 11</small></span></legend>
+        <legend><span className="lineup-team-name">{team.name}</span><span className="lineup-count">{lineup.length}<small> / 11 · {starting.filter((player) => player.overseas).length} OS</small></span></legend>
         <p className="lineup-caption">PLAYING XI · BATTING ORDER · DRAG TO REORDER · RIGHT-CLICK FOR C / WK</p>
         <ol
           className={`xi-player-list${draggingHere ? " is-drop-zone" : ""}${xiTarget === starting.length ? " drop-at-end" : ""}`}

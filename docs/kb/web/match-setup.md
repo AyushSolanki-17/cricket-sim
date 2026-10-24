@@ -4,7 +4,7 @@ title: Match setup — teams, playing XI, pitch preparation, toss
 area: web
 kind: feature
 summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
-sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
+sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/setup-toast.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
 related: [web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
 updated: 2026-10-24
 ---
@@ -22,13 +22,34 @@ A `SetupProgress` step tracker (Match → Playing XI → Pitch → Toss, with
    ground, pitch preset, and seed (random by default via
    `crypto.getRandomValues`, editable for reproducibility). Squad previews
    (`Squad`) and the **Resume** card for a stored match appear only on this
+   step. **A side can never play itself:** the Opponent list leaves out your
+   team, and choosing the current opponent as your team swaps the sides.
+   "Select playing XIs" asks the engine to validate the match with the
+   catalog XIs (`checkMatch`), so seed and team problems show inline on this
    step.
-2. **Playing XI** (`PlayingXi`): see below. "Continue to preparation" is
-   disabled until both XIs have exactly 11 players.
-3. **Preparation** (`PitchWorkshop`): pitch and weather. Submitting builds
-   `MatchConfig` with `createConfig` and calls `GameProvider.start`. Engine
-   config errors (for example the same team twice, or an invalid XI) are
-   **shown inline, not thrown**.
+2. **Playing XI** (`PlayingXi`): see below. **Every XI problem is shown on
+   this page, in a `SetupToast`** (fixed at the bottom, `role="alert"`, with
+   a dismiss button).
+   - `checkXi` builds the config with `createConfig` and asks the engine
+     (create a session, then dispose it). It uses seed `0`, the preset
+     pitch and no weather, so only team-sheet problems can fail. The rules
+     stay in the engine: overseas limit, keeper, bowling options, captain.
+   - The check runs on every XI change. Problems pop up as soon as both XIs
+     have 11. An incomplete XI ("select exactly 11 players (10 selected)")
+     is reported when Continue is pressed.
+   - Continue stays enabled but does not leave the page while there is a
+     problem. It re-shows a dismissed toast.
+   - Each team's legend shows its overseas count (`11 / 11 · 4 OS`). The
+     limit itself is not repeated in the web.
+3. **Preparation** (`PitchWorkshop`): pitch and weather. Submitting runs
+   `checkXi` again; an XI problem returns the user to the XI page with the
+   toast. It then builds `MatchConfig` with `createConfig` and calls
+   `GameProvider.start`. Remaining engine config errors (pitch or weather)
+   are **shown inline, not thrown**.
+
+Before 2026-10-24 the XI rules were checked only when starting, so an XI
+error (for example a fifth overseas player) appeared on the pitch step, and
+the same team could be picked twice.
 
 Step footers are **keyed** (`key="match"`, `key="xi"`, …) so one step's
 button is never reused as the next step's submit button mid-click. Before
@@ -74,8 +95,10 @@ hidden, and the workshop fills the viewport.
   becomes a part-time bowling option under the engine's existing default.
 - `createConfig` also carries the chosen captain's name. The engine validates
   that the captain is in the XI and returns the captain player id in `TeamView`.
-- The engine still validates the XI: keeper, overseas count and bowling
-  options.
+- The engine validates the XI (keeper, overseas count, bowling options,
+  captain). The XI page reports its errors (see Flow). Two keepers may play,
+  but only one keeps. For example, MI's Rickelton and de Kock are both
+  overseas, so de Kock must replace another overseas player.
 
 ## Squad cards (`squad.tsx`)
 

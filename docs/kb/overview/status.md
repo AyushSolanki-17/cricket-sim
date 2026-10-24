@@ -94,7 +94,7 @@ the match, rain/DLS, ODI and Test formats, multi-day pitch evolution,
 covers/groundstaff costs, elapsed drying time, rain as a weather input, and
 saveable named pitch templates.
 
-## Known test state (2026-10-21)
+## Known test state (2026-10-24)
 
 - Pinned seed-7 values (since 2026-10-24, RCB vs MI at Chinnaswamy, flat
   pitch): the web AI-playback hash is `cd4b2db75fc53358`, and
@@ -111,8 +111,11 @@ saveable named pitch templates.
 - `live-match.spec.ts` › "accessible fielder list" fails because it expects a
   "Player positions" label that was removed from the live UI. The test needs
   updating.
-- Last recorded counts: 84 web unit tests (2026-10-22); 48 Rust tests,
-  11 engine-package tests (2026-10-18). Counts change, so re-run to confirm.
+- Last full e2e run (2026-10-24): 17 of 18 pass; the only failure is the
+  fielder-list test above. The `/debug` wasm test and the failed-wasm test
+  had broken when the wasm URL gained `?v=<hash>`; they now match by path.
+- Last recorded counts (2026-10-24): 89 web unit tests, 61 Rust lib tests,
+  12 engine-package tests. Counts change, so re-run to confirm.
 - Not verified: the Ground/Pitch tabs on the match stage, and
   completed-match exports (they need a manual browser check of the File
   System Access permission flow).

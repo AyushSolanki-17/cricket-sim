@@ -28,7 +28,7 @@ export function createConfig(catalog: Catalog, setup: Setup): MatchConfig {
     if (!lineup) return selectedTeam;
     const roster = [...selectedTeam.players, ...selectedTeam.reserves];
     if (lineup.length !== 11 || new Set(lineup).size !== 11) {
-      throw new Error(`${selectedTeam.name}: select exactly 11 players.`);
+      throw new Error(`${selectedTeam.name}: select exactly 11 players (${new Set(lineup).size} selected).`);
     }
     const players = lineup.map((name) => roster.find((player) => player.name === name));
     if (players.some((player) => player === undefined)) {

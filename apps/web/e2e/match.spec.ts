@@ -6,7 +6,7 @@ test("real worker completes a deterministic AI match", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   const wasm = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/cts_engine_bg.wasm") && response.ok(),
+      new URL(response.url()).pathname === "/cts_engine_bg.wasm" && response.ok(),
   );
   await page.goto("/debug");
   await wasm;
@@ -29,17 +29,46 @@ test("squads show rating bars and invalid configs are shown inline", async ({
     page.getByRole("heading", { name: "Squad previews" }),
   ).toBeVisible();
   await expect(page.getByRole("meter")).toHaveCount(44);
+  // A side can never play itself: the opponent list leaves out your team, and
+  // choosing the current opponent as your team swaps the sides.
   const team = await page.getByLabel("Your team", { exact: true }).inputValue();
-  await page.getByLabel("Opponent", { exact: true }).selectOption(team);
+  const opponent = await page.getByLabel("Opponent", { exact: true }).inputValue();
+  await expect(page.getByLabel("Opponent", { exact: true }).locator(`option[value="${team}"]`)).toHaveCount(0);
+  await page.getByLabel("Your team", { exact: true }).selectOption(opponent);
+  await expect(page.getByLabel("Opponent", { exact: true })).toHaveValue(team);
+  await page.getByLabel("Match seed").fill("-5");
   await page.getByRole("button", { name: "Select playing XIs" }).click();
-  await page.getByRole("button", { name: "Continue to preparation" }).click();
-  await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await expect(
     page
       .getByRole("alert")
-      .filter({ hasText: "the two teams must be different" }),
+      .filter({ hasText: "Seed must be a non-negative safe integer." }),
   ).toBeVisible();
+  // A match-level problem stays on the match step.
+  await expect(page.getByRole("heading", { name: "Squad previews" })).toBeVisible();
   await expect(page).toHaveURL(/\/new$/);
+});
+
+test("playing XI problems are shown as a toast on the XI page", async ({ page }) => {
+  await page.goto("/new");
+  await page.getByLabel("Your team", { exact: true }).selectOption("MI");
+  await page.getByLabel("Opponent", { exact: true }).selectOption("RCB");
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
+  const mi = page.locator(".lineup-picker").first();
+  await expect(mi.locator(".lineup-count")).toContainText("4 OS");
+  // Two keepers can play, but de Kock is a fifth overseas player.
+  await mi.getByRole("button", { name: "Remove Rohit Sharma from playing XI" }).click();
+  await mi.getByRole("button", { name: "Add Quinton de Kock to playing XI" }).click();
+  const toast = page.locator(".setup-toast");
+  await expect(toast).toContainText("5 overseas players");
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
+  await expect(page.getByRole("heading", { name: /playing XI/ })).toBeVisible();
+  await expect(toast).toBeVisible();
+  // Dropping another overseas player makes the XI valid with both keepers.
+  await mi.getByRole("button", { name: "Remove Will Jacks from playing XI" }).click();
+  await mi.getByRole("button", { name: "Add Rohit Sharma to playing XI" }).click();
+  await expect(toast).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
+  await expect(page.getByRole("heading", { name: /Prepare the/ })).toBeVisible();
 });
 
 test("the playing XI screen sets the XI and batting order by drag and drop", async ({ page }) => {
@@ -71,9 +100,10 @@ test("the playing XI screen sets the XI and batting order by drag and drop", asy
   await expect(lineups.first().locator(".xi-reserve-list")).toContainText(replaced);
   await rows.nth(10).dragTo(lineups.first().locator(".xi-reserves"));
   await expect(rows).toHaveCount(10);
-  await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeDisabled();
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
+  await expect(page.locator(".setup-toast")).toContainText("select exactly 11 players (10 selected)");
   await lineups.first().getByRole("button", { name: /^Add .* to playing XI$/ }).first().click();
-  await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeEnabled();
+  await expect(page.locator(".setup-toast")).toHaveCount(0);
 });
 
 test("captain and wicketkeeper are set from the player menu and pass to a replacement", async ({ page }) => {
@@ -226,14 +256,14 @@ for (const choice of ["Bat first", "Bowl first"]) {
 }
 
 test("failed WASM loading shows a recoverable error", async ({ page }) => {
-  await page.route("**/cts_engine_bg.wasm", (route) =>
+  await page.route("**/cts_engine_bg.wasm*", (route) =>
     route.fulfill({ status: 503, body: "Unavailable" }),
   );
   await page.goto("/new");
   await expect(
     page.getByRole("heading", { name: "Couldn’t load the match engine." }),
   ).toBeVisible();
-  await page.unroute("**/cts_engine_bg.wasm");
+  await page.unroute("**/cts_engine_bg.wasm*");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(
     page.getByRole("heading", { name: "Squad previews" }),
