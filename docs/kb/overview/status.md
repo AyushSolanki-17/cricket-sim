@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-23
+updated: 2026-10-24
 ---
 
 # Status, calibration and known gaps
@@ -22,11 +22,16 @@ Keep this page current. It is the first place to answer "is X done?".
 | M2 live match (animated ground, scoreboard, commentary, playback, simulation) | Done, verified 2026-10-18. Physical mid-range-laptop 60 fps check not done |
 | M3 human decisions | Mostly done: bowler and batter pick, bowling panel with menu and preview, batting intent plus plans, field set on the ground with engine legality. **Open:** named custom field storage (the field book is automatic, not named), direct fielder-to-position assignment |
 | M4 scorecards and analysis | Partly done: batting and bowling cards, extras, FoW, pitch and hit maps, ball inspector, tracking replays. **Open:** per-player filters, worm/Manhattan over charts |
-| M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match JSON export. **Open:** restoring event history and tracks after reload, importing a save |
-| M6 polish/a11y | Partly done: light palette, reduced motion, focus-visible, keyboard-operable editors. **Open:** theme switch, glossary, colour-blind review of the track palette |
+| M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match export (compact gzipped JSON, schema v2). **Open:** restoring event history and tracks after reload, importing a save |
+| M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
 
-## Calibration (300 matches, flat pitch, Harbour Oval, 2026-10-19)
+## Calibration (300 matches, flat pitch, Harbour Oval, MAR vs DEC, 2026-10-19)
+
+These numbers were measured on the fictional teams and ground that were removed
+on 2026-10-24, and have not been re-run on RCB vs MI at Chinnaswamy. A 60-match
+`sim-runner batch` there on 2026-10-24 gave a 1st-innings mean of 167.8 (sd
+43.9), 7.42 wickets per innings and 13.7 rpo in the powerplay.
 
 | Statistic | Engine | IPL reference (approx.) |
 |---|---|---|
@@ -91,11 +96,14 @@ saveable named pitch templates.
 
 ## Known test state (2026-10-21)
 
-- Pinned seed-7 values (since physics-0.2, 2026-10-23): the web AI-playback
-  hash is `857d4bdc59183a15`, and `live-match.spec.ts` and `match.spec.ts`
-  expect "Arabian Sea Mariners won 4 runs". The first ball is a dot: "Lofted
-  drive - inside edge. No run. [0/0]". The values before that were
-  `1a11e9be84ef496f` and "Deccan Thunder won 6 wickets (3 balls left)".
+- Pinned seed-7 values (since 2026-10-24, RCB vs MI at Chinnaswamy, flat
+  pitch): the web AI-playback hash is `cd4b2db75fc53358`, and
+  `live-match.spec.ts` and `match.spec.ts` expect "Mumbai Indians won 9
+  wickets (20 balls left)". The first ball is "Trent Boult to Rajat Patidar
+  … Lofted drive connects, wide of mid-on. 2 runs. [2/0]". The values before
+  that (MAR vs DEC at Harbour Oval) were `857d4bdc59183a15` with "Arabian Sea
+  Mariners won 4 runs", and before that `1a11e9be84ef496f` with "Deccan
+  Thunder won 6 wickets (3 balls left)".
   `docs/ui-development.md` still contains the older `f769ac343044d941` and
   "won 5 wickets (12 balls left)" in its dated 18 October verification
   records. They are annotated as superseded there and predate the 2026-10-19

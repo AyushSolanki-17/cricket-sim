@@ -15,6 +15,7 @@ import { MatchAnalysis } from "./match-analysis";
 import { MatchStage } from "./match-stage";
 import { SimulationControls } from "./playback-controls";
 import { FullscreenButton } from "./fullscreen-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { GroundCamera } from "@/components/ground/draw-ground";
 import { recordField, savedFields } from "@/game/field-book";
 import { bowlingEnd } from "@/game/ground-geometry";
@@ -186,6 +187,7 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
         <SimulationControls controller={controller} state={state} />
         <MatchAnalysis view={view} events={state.events} />
         <FullscreenButton />
+        <ThemeToggle />
         <Link className="text-link" href="/new">
           ← Pavilion
         </Link>

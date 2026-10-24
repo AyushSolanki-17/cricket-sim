@@ -78,7 +78,7 @@ export async function connectEngine() {
 - **First thing to verify:** that the `.wasm` file loads in both `next dev` and `next build && next start`. By default the wasm-bindgen glue finds it with `new URL("cts_engine_bg.wasm", import.meta.url)`. If the bundler doesn't emit it:
   - add a copy step for `packages/engine/wasm/cts_engine_bg.wasm` into `apps/web/public/`;
   - call `EngineWorker.connect(worker, "/cts_engine_bg.wasm")`.
-- **Bundled content.** `getCatalog()` / `catalogConfig()` provide two teams (`MAR`, `DEC`), two grounds (`Harbour Oval`, `Garden Park`) and four pitches (`flat`, `turner`, `green`, `bouncy`). Those helpers need the engine loaded on the main thread too: either call `initEngine()` there as well, or add a `catalog` message to the worker protocol (`packages/engine/src/protocol.ts`). Prefer the worker message, so the main thread never loads the engine.
+- **Bundled content.** `getCatalog()` / `catalogConfig()` provide three IPL 2026 teams (`RCB`, `MI`, `CSK`), three grounds (M. Chinnaswamy Stadium, Wankhede Stadium, M. A. Chidambaram Stadium) and four pitches (`flat`, `turner`, `green`, `bouncy`). Those helpers need the engine loaded on the main thread too: either call `initEngine()` there as well, or add a `catalog` message to the worker protocol (`packages/engine/src/protocol.ts`). Prefer the worker message, so the main thread never loads the engine.
 
 ---
 

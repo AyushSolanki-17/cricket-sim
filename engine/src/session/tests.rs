@@ -696,3 +696,34 @@ fn batting_plans_lean_the_batter_without_forcing_every_ball() {
         "on merit, nothing is premeditated"
     );
 }
+
+/// A finished human-vs-AI match saved under the current model. Saves and
+/// exports from users are only replayable, and only comparable, if every change
+/// to simulated outcomes also changes `model_fingerprint()`. Regenerate after
+/// bumping `MODEL_VERSION` with
+/// `UPDATE_MODEL_GUARD=1 cargo test --release model_guard`.
+#[test]
+fn model_guard_replays_under_the_current_fingerprint() {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/model-guard.json");
+    if std::env::var_os("UPDATE_MODEL_GUARD").is_some() {
+        let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 7)).unwrap();
+        play_out(&mut s);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, serde_json::to_string(&s.save()).unwrap() + "\n").unwrap();
+    }
+    let saved: SavedMatch =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    match MatchSession::load(saved) {
+        Ok(s) => assert!(s.is_complete()),
+        Err(SessionError::IncompatibleVersion { .. }) => panic!(
+            "The model fingerprint changed. Regenerate the guard: \
+             UPDATE_MODEL_GUARD=1 cargo test --release model_guard"
+        ),
+        Err(error) => panic!(
+            "Simulated outcomes changed but the model fingerprint did not ({error:?}). \
+             Bump MODEL_VERSION in engine/src/lib.rs, then regenerate the guard: \
+             UPDATE_MODEL_GUARD=1 cargo test --release model_guard"
+        ),
+    }
+}

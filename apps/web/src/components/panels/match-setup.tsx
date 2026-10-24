@@ -9,6 +9,31 @@ import { errorText } from "@/game/format";
 import { PitchWorkshop } from "./pitch-workshop";
 import { PlayingXi, inheritRole } from "./playing-xi";
 
+type SetupStep = "match" | "xi" | "preparation";
+
+// The toss is the last step but happens on the match page, so it is shown as upcoming.
+const SETUP_STEPS: readonly { id: SetupStep | "toss"; label: string }[] = [
+  { id: "match", label: "Match" },
+  { id: "xi", label: "Playing XI" },
+  { id: "preparation", label: "Pitch" },
+  { id: "toss", label: "Toss" },
+];
+
+function SetupProgress({ current }: { current: SetupStep }) {
+  const active = SETUP_STEPS.findIndex((step) => step.id === current);
+  return (
+    <ol className="setup-steps" aria-label="Match setup progress">
+      {SETUP_STEPS.map((step, index) => (
+        <li key={step.id} className={index < active ? "done" : undefined} aria-current={index === active ? "step" : undefined}>
+          <span aria-hidden="true">{index < active ? "✓" : index + 1}</span>
+          <span className="step-label">{step.label}</span>
+          {index < active && <span className="sr-only"> (done)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function MatchSetup() {
   const { runtime, start, savedMatch, resume } = useGame();
   const [setup, setSetup] = useState<Setup>(() => ({
@@ -26,7 +51,7 @@ export function MatchSetup() {
   }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [setupStep, setSetupStep] = useState<"match" | "xi" | "preparation">("match");
+  const [setupStep, setSetupStep] = useState<SetupStep>("match");
   const catalog = runtime.catalog;
   const squad = runtime.squads.find((team) => team.short === setup.team);
   const opposition = runtime.squads.find(
@@ -44,6 +69,7 @@ export function MatchSetup() {
 
   return (
     <main id="main" className={`page-shell${setupStep === "preparation" ? " pitch-prep-workspace" : ""}`}>
+      <SetupProgress current={setupStep} />
       <div className="page-heading">
         <div>
           <p className="eyebrow">THE PAVILION / EXHIBITION MATCH</p>

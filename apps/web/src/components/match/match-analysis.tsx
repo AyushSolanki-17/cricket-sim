@@ -21,14 +21,14 @@ function howOut(view: MatchView, card: MatchView["innings"][number]["batters"][n
 function WagonWheel({ deliveries }: { deliveries: DeliveryEvent[] }) {
   const hits = deliveries.filter((event) => event.record.hit);
   return <svg className="analysis-chart" viewBox="0 0 220 160" role="img" aria-label="Wagon wheel of recorded hits">
-    <ellipse cx="110" cy="82" rx="94" ry="68" fill="#e8efe3" stroke="#7f9977" />
-    <ellipse cx="110" cy="82" rx="58" ry="42" fill="none" stroke="#afbea8" />
-    <circle cx="110" cy="82" r="5" fill="#293c2e" />
+    <ellipse cx="110" cy="82" rx="94" ry="68" fill="#2c5a3d" stroke="#5f9472" />
+    <ellipse cx="110" cy="82" rx="58" ry="42" fill="none" stroke="#5f9472" />
+    <circle cx="110" cy="82" r="5" fill="#dccb9f" />
     {hits.map((event) => {
       const hit = event.record.hit!;
       const angle = (hit.region_angle * Math.PI) / 180;
       const distance = Math.min(1, hit.distance / 85);
-      return <circle key={event.record.seq} cx={110 + Math.sin(angle) * 86 * distance} cy={82 - Math.cos(angle) * 62 * distance} r="3" fill={event.record.adjudication.boundary === 6 ? "#ad5739" : "#476d3e"} />;
+      return <circle key={event.record.seq} cx={110 + Math.sin(angle) * 86 * distance} cy={82 - Math.cos(angle) * 62 * distance} r="3" fill={event.record.adjudication.boundary === 6 ? "#f6c453" : "#5cb2ff"} />;
     })}
   </svg>;
 }
@@ -40,7 +40,7 @@ function PitchMap({ deliveries }: { deliveries: DeliveryEvent[] }) {
     <line x1="55" y1="5" x2="55" y2="175" stroke="#b3a58a" strokeDasharray="3 3" />
     {balls.map((event) => {
       const flight = event.record.flight;
-      return <circle key={event.record.seq} cx={55 - (flight.pitched_line ?? 0) * 38} cy={Math.max(10, Math.min(170, ((flight.pitched_at ?? 0) / 16) * 160 + 5))} r="3.5" fill={event.record.adjudication.wicket ? "#ad3e32" : "#476d3e"} />;
+      return <circle key={event.record.seq} cx={55 - (flight.pitched_line ?? 0) * 38} cy={Math.max(10, Math.min(170, ((flight.pitched_at ?? 0) / 16) * 160 + 5))} r="3.5" fill={event.record.adjudication.wicket ? "#e5484d" : "#2563eb"} />;
     })}
   </svg>;
 }

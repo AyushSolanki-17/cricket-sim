@@ -1,0 +1,2 @@
+{ "name": "M. Chinnaswamy Stadium, Bengaluru", "straight_a": 72, "straight_b": 70, "square_pos": 66, "square_neg": 60,
+  "outfield": { "rolling_decel": 1.5, "restitution": 0.46, "friction": 0.38 } }

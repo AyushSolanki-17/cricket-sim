@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ClientGame } from "@/components/client-game";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { DEFAULT_THEME, themeBootScript } from "@/storage/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +14,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme={DEFAULT_THEME} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <a className="skip-link" href="#main">
           Skip to content
@@ -31,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <span className="local-badge">
             <i /> LOCAL PLAY
           </span>
+          <ThemeToggle />
         </header>
         <ClientGame>{children}</ClientGame>
         <footer className="site-footer">

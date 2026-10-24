@@ -3,10 +3,10 @@ id: web.analysis-saves-exports
 title: Scorecards and analysis, browser saves, match exports
 area: web
 kind: feature
-summary: The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and completed-match JSON exports via the File System Access API with replay verification.
-sources: [apps/web/src/components/match/match-analysis.tsx, apps/web/src/storage/matches.ts, apps/web/src/storage/exports.ts, apps/web/src/components/match/match-export-button.tsx, apps/web/src/components/game-provider.tsx]
+summary: The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and compact gzipped completed-match JSON exports via the File System Access API with replay verification.
+sources: [apps/web/src/components/match/match-analysis.tsx, apps/web/src/storage/matches.ts, apps/web/src/storage/exports.ts, apps/web/src/components/match/match-export-button.tsx, apps/web/src/game/match-export.ts, apps/web/src/game/match-export.test.ts, apps/web/src/components/game-provider.tsx]
 related: [api.saves, web.architecture, web.ball-tracking, engine.records-commentary]
-updated: 2026-10-22
+updated: 2026-10-24
 ---
 
 # Scorecards and analysis, browser saves, match exports
@@ -59,8 +59,25 @@ worm/Manhattan over charts.
 - After the match, the export button writes JSON containing the engine's
   `SavedMatch` (config, commands and final hash), the result, teams, venue,
   toss, scorecards and **all presented engine events**, including every
-  delivery's record, tracking and timeline.
-- File name: `match-<match-id>-<local-timestamp>.json`, written into the
+  delivery's record, tracking summary and commentary.
+- **Schema v2 (2026-10-24), built in `game/match-export.ts`:**
+  - Leaves out `delivery.timeline` and `delivery.tracking.{actual,intended}.path`,
+    which are animation data. The export lists them in `omitted`.
+    Replaying `config` + `commands` under the same `model_fingerprint`
+    regenerates them exactly.
+  - Writes compact JSON (no indentation). Non-integer numbers are rounded to
+    `number_decimals` = 4 places (0.1 mm for metres). Integers (ids, runs,
+    seq) are untouched.
+  - Gzips with the native `CompressionStream` and writes `.json.gz`. Browsers
+    without it get plain `.json`.
+  - Measured on a 224-delivery match: v1 was 14.56 MB, v2 is 0.97 MB of JSON
+    and 0.12 MB gzipped. The scorecards still reconcile with the deliveries.
+  - `build: { app, wasm }` records the web build and the engine wasm hash
+    (see [architecture](architecture.md)). With `engine.model_fingerprint`,
+    this ties every export to the exact code that produced it.
+  - v1 exports (`export_schema_version: 1`) were pretty-printed and kept
+    everything.
+- File name: `match-<match-id>-<local-timestamp>.json.gz` (or `.json`), written into the
   workspace `exports/` folder chosen through `showDirectoryPicker` (File
   System Access API, read-write permission). The directory handle is
   remembered in IndexedDB (database `cricket-sim-export-settings`, store
@@ -70,7 +87,7 @@ worm/Manhattan over charts.
   **replays the saved commands** in a fresh session and checks that the
   final state hash matches before writing ("The saved match replay did not
   reproduce its final hash" otherwise).
-- Browsers without the API **download** the same JSON instead. The return
+- Browsers without the API **download** the same file instead. The return
   value of `writeMatchExport` is `"exports" | "download"`.
 
 The untracked `match-analysis-*.json/.md`, `match-commentary-*.txt` and

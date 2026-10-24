@@ -30,7 +30,7 @@ it.each(["human", "ai"] as const)(
       const match = MatchClient.create(
         catalogConfig({
           seed: 7,
-          teams: ["MAR", "DEC"],
+          teams: ["RCB", "MI"],
           controllers: [control, "ai"],
         }),
       );
@@ -81,7 +81,7 @@ it.each(["human", "ai"] as const)(
       if (typeof speed === "number") expect(presentations).toBe(count);
       await controller.dispose();
     }
-    expect(new Set(hashes)).toEqual(new Set(["857d4bdc59183a15"]));
+    expect(new Set(hashes)).toEqual(new Set(["cd4b2db75fc53358"]));
     expect(new Set(counts).size).toBe(1);
   },
 );

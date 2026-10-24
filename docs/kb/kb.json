@@ -12,7 +12,9 @@
         "engine/src/session/mod.rs",
         "engine/src/session/types.rs",
         "engine/src/lib.rs",
-        "engine/src/sim/mod.rs"
+        "engine/src/sim/mod.rs",
+        "engine/src/session/tests.rs",
+        "engine/tests/fixtures/model-guard.json"
       ],
       "related": [
         "engine.determinism",
@@ -20,7 +22,7 @@
         "web.analysis-saves-exports",
         "engine.shot-knowledge"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "api.session",
@@ -77,15 +79,14 @@
       "title": "Data files — teams, grounds, shot knowledge",
       "area": "data",
       "kind": "reference",
-      "summary": "What lives in data/ (5 team JSONs incl. IPL 2026 RCB/MI/CSK squads, 2 ground JSONs, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
+      "summary": "What lives in data/ (3 IPL 2026 team JSONs RCB/MI/CSK, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
       "sources": [
-        "data/teams/mariners.json",
-        "data/teams/thunder.json",
         "data/teams/rcb.json",
         "data/teams/mi.json",
         "data/teams/csk.json",
-        "data/grounds/harbour_oval.json",
-        "data/grounds/garden_park.json",
+        "data/grounds/chinnaswamy.json",
+        "data/grounds/wankhede.json",
+        "data/grounds/chepauk.json",
         "data/knowledge/shots.json",
         "engine/src/content.rs"
       ],
@@ -95,7 +96,7 @@
         "engine.shot-knowledge",
         "web.match-setup"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.ball-weather-ground",
@@ -103,13 +104,14 @@
       "title": "Ball condition, weather and grounds",
       "area": "engine",
       "kind": "feature",
-      "summary": "Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the two bundled grounds.",
+      "summary": "Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the three bundled IPL grounds.",
       "sources": [
         "engine/src/ball.rs",
         "engine/src/environment.rs",
         "engine/src/ground.rs",
-        "data/grounds/harbour_oval.json",
-        "data/grounds/garden_park.json"
+        "data/grounds/chinnaswamy.json",
+        "data/grounds/wankhede.json",
+        "data/grounds/chepauk.json"
       ],
       "related": [
         "engine.physics",
@@ -117,7 +119,7 @@
         "engine.conditions-read",
         "data.content-files"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.batting",
@@ -327,7 +329,8 @@
         "engine/src/players.rs",
         "engine/src/content.rs",
         "data/teams/rcb.json",
-        "data/teams/mariners.json"
+        "data/teams/mi.json",
+        "data/teams/csk.json"
       ],
       "related": [
         "data.content-files",
@@ -336,7 +339,7 @@
         "web.match-setup",
         "engine.tactics-ai"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.records-commentary",
@@ -400,7 +403,7 @@
         "api.saves",
         "overview.workflows"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.tactics-ai",
@@ -442,6 +445,29 @@
         "web.live-match",
         "engine.bowling",
         "api.session"
+      ],
+      "updated": "2026-10-23"
+    },
+    {
+      "id": "ml.opportunities",
+      "path": "docs/kb/ml/opportunities.md",
+      "title": "AI and ML opportunities (research backlog)",
+      "area": "ml",
+      "kind": "concept",
+      "summary": "Unbuilt ideas for machine-learning and deep-learning models in the simulator (win probability, a learned shot policy, a search- or RL-based captain, opponent modelling), ranked, with the constraints any model must respect; research notes, not implemented features.",
+      "sources": [
+        "data/knowledge/shots.json",
+        "engine/src/batting/knowledge.rs",
+        "tools/sim-runner/src/main.rs",
+        "MASTER_SPEC.md"
+      ],
+      "related": [
+        "engine.shot-knowledge",
+        "engine.tactics-ai",
+        "engine.determinism",
+        "api.saves",
+        "tools.sim-runner",
+        "overview.status"
       ],
       "updated": "2026-10-23"
     },
@@ -513,7 +539,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.glossary",
@@ -578,7 +604,7 @@
         "overview.status",
         "overview.repository-map"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.repository-map",
@@ -619,7 +645,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.testing",
@@ -639,14 +665,16 @@
         "apps/web/e2e/match.spec.ts",
         "apps/web/e2e/live-match.spec.ts",
         "apps/web/e2e/bowling-plan.spec.ts",
-        "apps/web/playwright.config.ts"
+        "apps/web/playwright.config.ts",
+        "engine/tests/fixtures/model-guard.json",
+        "apps/web/src/game/match-export.test.ts"
       ],
       "related": [
         "overview.workflows",
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.workflows",
@@ -689,7 +717,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "web.analysis-saves-exports",
@@ -697,12 +725,14 @@
       "title": "Scorecards and analysis, browser saves, match exports",
       "area": "web",
       "kind": "feature",
-      "summary": "The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and completed-match JSON exports via the File System Access API with replay verification.",
+      "summary": "The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and compact gzipped completed-match JSON exports via the File System Access API with replay verification.",
       "sources": [
         "apps/web/src/components/match/match-analysis.tsx",
         "apps/web/src/storage/matches.ts",
         "apps/web/src/storage/exports.ts",
         "apps/web/src/components/match/match-export-button.tsx",
+        "apps/web/src/game/match-export.ts",
+        "apps/web/src/game/match-export.test.ts",
         "apps/web/src/components/game-provider.tsx"
       ],
       "related": [
@@ -711,7 +741,7 @@
         "web.ball-tracking",
         "engine.records-commentary"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "web.architecture",
@@ -727,6 +757,7 @@
         "apps/web/src/components/game-provider.tsx",
         "apps/web/src/engine/controller.ts",
         "apps/web/src/engine/connect.ts",
+        "apps/web/next.config.ts",
         "apps/web/src/engine/engine.worker.ts",
         "apps/web/src/game/playback.ts",
         "apps/web/src/game/timeline.ts"
@@ -738,7 +769,7 @@
         "web.analysis-saves-exports",
         "overview.invariants"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "web.ball-tracking",
@@ -841,6 +872,7 @@
         "apps/web/src/app/globals.css"
       ],
       "related": [
+        "web.visual-design",
         "engine.players-content",
         "engine.pitch",
         "engine.ball-weather-ground",
@@ -848,6 +880,31 @@
         "data.content-files"
       ],
       "updated": "2026-10-22"
+    },
+    {
+      "id": "web.visual-design",
+      "path": "docs/kb/web/visual-design.md",
+      "title": "Visual design — night and day themes, tokens and type",
+      "area": "web",
+      "kind": "feature",
+      "summary": "The navy \"night match\" theme and its light \"day\" counterpart with a light/dark/system switch: light-dark() colour tokens on :root, the system font stacks, primary-button and card treatments, the setup step tracker, and which colours are deliberately left natural (turf, pitch, tracking).",
+      "sources": [
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/theme-toggle.tsx",
+        "apps/web/src/storage/theme.ts",
+        "apps/web/src/app/layout.tsx",
+        "apps/web/src/components/panels/match-setup.tsx",
+        "apps/web/src/components/ground/draw-ground.ts",
+        "apps/web/src/components/match/match-analysis.tsx"
+      ],
+      "related": [
+        "web.architecture",
+        "web.match-setup",
+        "web.live-match",
+        "web.ball-tracking",
+        "overview.decisions"
+      ],
+      "updated": "2026-10-23"
     }
   ]
 }

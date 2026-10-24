@@ -74,6 +74,7 @@ updated: 2026-10-23
 | `components/tracking/*`, `game/tracking.ts` | [web/ball-tracking.md](../web/ball-tracking.md) |
 | `game/*.ts`: pure helpers (timeline, playback, tracking, bowling-plan, dials, field-book, format, ground-geometry, config, delivery-label, highlights, wicket, pitch-material) | the relevant web page |
 | `storage/matches.ts`, `storage/exports.ts`, `components/match/match-analysis.tsx`, `match-export-button.tsx` | [web/analysis-saves-exports.md](../web/analysis-saves-exports.md) |
+| `storage/theme.ts`, `components/theme-toggle.tsx`, `app/globals.css` (tokens) | [web/visual-design.md](../web/visual-design.md) |
 | `apps/web/e2e/*.spec.ts`, `toss.ts` | [overview/testing.md](testing.md) |
 | `apps/web/scripts/copy-wasm.mjs`: copies wasm to `public/cts_engine_bg.wasm` | [overview/workflows.md](workflows.md) |
 

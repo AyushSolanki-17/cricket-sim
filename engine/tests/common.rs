@@ -19,9 +19,9 @@ fn load<T: serde::de::DeserializeOwned>(rel: &str) -> T {
 }
 
 pub fn setup(seed: u64, pitch: &str) -> MatchSetup {
-    let t1: TeamSpec = load("teams/mariners.json");
-    let t2: TeamSpec = load("teams/thunder.json");
-    let g: GroundSpec = load("grounds/harbour_oval.json");
+    let t1: TeamSpec = load("teams/rcb.json");
+    let t2: TeamSpec = load("teams/mi.json");
+    let g: GroundSpec = load("grounds/chinnaswamy.json");
     MatchSetup {
         seed,
         rules: Ruleset::ipl(),

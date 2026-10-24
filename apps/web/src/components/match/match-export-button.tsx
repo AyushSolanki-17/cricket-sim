@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Event, MatchView, SavedMatch } from "@cricket-sim/engine";
 import { connectEngine } from "@/engine/connect";
 import type { MatchController } from "@/engine/controller";
+import { buildMatchExport, encodeMatchExport, serializeMatchExport } from "@/game/match-export";
 import { clearMatchExportDirectory, loadMatchExportDirectory, selectMatchExportDirectory, writeMatchExport, type MatchExportDirectory } from "@/storage/exports";
 
 function timestamp(date: Date): string {
@@ -82,27 +83,11 @@ export function MatchExportButton({
         ? events
         : await replayEvents(saved);
       const now = new Date();
-      const filename = `match-${id}-${timestamp(now)}.json`;
-      const payload = {
-        export_schema_version: 1,
-        exported_at: now.toISOString(),
-        match_id: id,
-        final_state_hash: saved.state_hash,
-        engine: {
-          api_version: saved.api_version,
-          engine_version: saved.engine_version,
-          model_fingerprint: saved.model_fingerprint,
-        },
-        config: saved.config,
-        commands: saved.commands,
-        result: view.result,
-        teams: view.teams,
-        venue: view.venue,
-        toss: view.toss,
-        scorecards: view.innings,
-        events: exportEvents,
-      };
-      const destination = await writeMatchExport(filename, JSON.stringify(payload, null, 2), selectedDirectory);
+      const { blob, extension } = await encodeMatchExport(
+        serializeMatchExport(buildMatchExport({ id, saved, view, events: exportEvents, now })),
+      );
+      const filename = `match-${id}-${timestamp(now)}.${extension}`;
+      const destination = await writeMatchExport(filename, blob, selectedDirectory);
       setDirectory(selectedDirectory);
       setStatus(destination === "exports"
         ? `Saved exports/${filename}`

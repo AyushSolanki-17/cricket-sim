@@ -149,7 +149,7 @@ test("a human can start and accept every decision through to the result", async 
   await expect(page.locator(".scoreboard")).not.toContainText("Ready to play");
   await expect(
     page.getByRole("heading", {
-      name: "Arabian Sea Mariners won 4 runs",
+      name: "Mumbai Indians won 9 wickets (20 balls left)",
       exact: true,
     }),
   ).toBeVisible();
