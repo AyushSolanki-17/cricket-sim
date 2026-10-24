@@ -5,13 +5,17 @@ area: web
 kind: feature
 summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
 sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
-related: [engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
+related: [web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
 updated: 2026-10-22
 ---
 
 # Match setup (`/new`)
 
-## Flow (`MatchSetup`, `setupStep: "match" | "xi" | "preparation"`)
+## Flow (`MatchSetup`, `setupStep: SetupStep`)
+
+A `SetupProgress` step tracker (Match → Playing XI → Pitch → Toss, with
+`aria-current="step"`) sits above the heading. See
+[visual design](visual-design.md).
 
 1. **Match:** your team, the opponent, who you control (`human`/`ai` for
    your side; the opponent is always AI, `controllers: [setup.controller, "ai"]`),

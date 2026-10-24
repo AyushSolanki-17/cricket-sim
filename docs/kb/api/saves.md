@@ -4,9 +4,9 @@ title: Saves, replay and the state hash
 area: api
 kind: concept
 summary: Event-sourced SavedMatch (config + commands + hashes/versions), how load replays and verifies, what the state hash and model fingerprint cover, and why saves get rejected.
-sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/lib.rs, engine/src/sim/mod.rs]
+sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/lib.rs, engine/src/sim/mod.rs, engine/src/session/tests.rs, engine/tests/fixtures/model-guard.json]
 related: [engine.determinism, api.session, web.analysis-saves-exports, engine.shot-knowledge]
-updated: 2026-10-23
+updated: 2026-10-24
 ---
 
 # Saves, replay and the state hash
@@ -31,6 +31,27 @@ of every delivery record's bytes). **Any change to any record changes it.**
 and the suffix hashes the embedded `data/knowledge/shots.json`. It changes
 when the shot knowledge is re-learned or `MODEL_VERSION` is bumped. Bump
 `MODEL_VERSION` whenever simulation behaviour changes.
+
+**Model guard (2026-10-24).** `engine/tests/fixtures/model-guard.json` is a
+finished human-vs-AI save (seed 7, catalog teams 0 and 1, every
+recommendation accepted). The `model_guard_replays_under_the_current_fingerprint`
+test loads it. The test fails, with instructions, when:
+
+- outcomes change but the fingerprint does not ("bump `MODEL_VERSION`"), or
+- the fingerprint changes ("regenerate the guard").
+
+Regenerate with `UPDATE_MODEL_GUARD=1 cargo test --release model_guard`.
+
+The guard exists because user saves and exports are only replayable and
+comparable if every change to outcomes also changes the fingerprint. Before
+the guard, several behaviour changes shipped without a bump, so physics-0.1
+covered more than one model. The guard only catches changes that its one
+match exercises; rare paths still rely on the manual bump.
+
+**What is not in the fingerprint, and why that is safe:** team, ground,
+pitch, weather and rules data. `MatchConfig` embeds the full specs, so a
+save carries its own copy, and catalog edits never change an existing
+replay. Rules also carry their own `version` (`ipl-t20-1`).
 
 ## `MatchSession::load(saved)`
 

@@ -20,7 +20,7 @@ of a long document.
 ---
 id: engine.bowling-execution          # stable, dotted: <area>.<slug>; never reuse or rename casually
 title: Bowling execution               # human title
-area: engine                           # overview | engine | api | web | tools | data
+area: engine                           # overview | engine | api | web | tools | data | ml
 kind: feature                          # overview | concept | feature | reference | workflow | decisions | status
 summary: One sentence an agent can use to decide whether to open the page.
 sources: [engine/src/delivery/execution.rs, engine/src/delivery/mod.rs]   # repo-relative paths that must exist

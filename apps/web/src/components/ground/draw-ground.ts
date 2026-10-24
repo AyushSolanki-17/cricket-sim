@@ -76,7 +76,7 @@ export function drawStaticGround(
 ): void {
   const { width, height, scale, point } = camera;
   context.clearRect(0, 0, width, height);
-  context.fillStyle = "#111d18";
+  context.fillStyle = "#0a1426";
   context.fillRect(0, 0, width, height);
   context.beginPath();
   venue.boundary.forEach((spot, index) => {
@@ -85,7 +85,7 @@ export function drawStaticGround(
     else context.lineTo(p.x, p.y);
   });
   context.closePath();
-  context.fillStyle = "#243f2d";
+  context.fillStyle = "#28503a";
   context.fill();
   context.save();
   context.clip();
@@ -144,7 +144,7 @@ export function drawStaticGround(
   }
   // The bowler's end is at the bottom (see `bowlerAtBottomFlip`).
   context.fillStyle = "#b0bfaa";
-  context.font = "9px monospace";
+  context.font = '9px "SF Mono", Menlo, Consolas, monospace';
   context.textAlign = "center";
   const [top, bottom] = camera.flipped ? ["A", "B"] : ["B", "A"];
   context.fillText(`END ${top} · STRIKER`, width / 2, 16);
@@ -165,7 +165,7 @@ export function drawBoundaryMarks(
   context.lineWidth = 1;
   for (const mark of marks) line(context, from, camera.point(mark.at));
   context.setLineDash([]);
-  context.font = "bold 10px monospace";
+  context.font = 'bold 10px "SF Mono", Menlo, Consolas, monospace';
   context.textAlign = "center";
   context.textBaseline = "middle";
   for (const mark of marks) {
@@ -223,7 +223,7 @@ function marker(
     context.lineWidth = 1;
     context.stroke();
   }
-  context.font = "bold 8px Arial";
+  context.font = 'bold 8px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = "#142017";

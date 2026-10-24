@@ -55,8 +55,13 @@ about to change (`"sources"`), or for a concept in `summary`. Pages answer
 - [Decision panels](web/decision-panels.md): bowling plan, dials, length and line, field book, batting intent
 - [Ball tracking UI](web/ball-tracking.md): views, layers, over replay, LBW review, comparisons
 - [Analysis, saves, exports](web/analysis-saves-exports.md): scorecards, localStorage resume, JSON exports
+- [Visual design](web/visual-design.md): dark and light themes and their switch, light-dark() colour tokens, font stacks, step tracker
 
 ## Tools and data
 
 - [sim-runner CLI](tools/sim-runner.md): play, batch, probe, learn
 - [Data files](data/content-files.md): teams (incl. IPL 2026 squads), grounds, shots.json
+
+## AI and ML research (`ml/`)
+
+- [AI and ML opportunities](ml/opportunities.md): research backlog (win probability, learned shot policy, search/RL captain, opponent modelling) and the constraints any model must respect; nothing built yet

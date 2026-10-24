@@ -1,6 +1,6 @@
 export type WritableMatchFile = {
   createWritable(): Promise<{
-    write(contents: string): Promise<void>;
+    write(contents: Blob): Promise<void>;
     close(): Promise<void>;
   }>;
 };
@@ -65,8 +65,8 @@ export async function clearMatchExportDirectory(): Promise<void> {
   }).finally(() => database.close());
 }
 
-function downloadExport(filename: string, contents: string): void {
-  const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
+function downloadExport(filename: string, contents: Blob): void {
+  const url = URL.createObjectURL(contents);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
@@ -103,7 +103,7 @@ export async function selectMatchExportDirectory(
 
 export async function writeMatchExport(
   filename: string,
-  contents: string,
+  contents: Blob,
   directory: MatchExportDirectory | null,
 ): Promise<"exports" | "download"> {
   if (!directory) {

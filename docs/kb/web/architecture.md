@@ -4,9 +4,9 @@ title: Web app architecture — routes, provider, controller, worker, playback
 area: web
 kind: concept
 summary: How apps/web is wired — Next.js routes, client-only GameProvider (worker lifecycle, start/resume/leave, autosave), the framework-free MatchController state machine and event queue, the presentation clock, and styling.
-sources: [apps/web/package.json, apps/web/src/app/layout.tsx, apps/web/src/components/client-game.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/engine/controller.ts, apps/web/src/engine/connect.ts, apps/web/src/engine/engine.worker.ts, apps/web/src/game/playback.ts, apps/web/src/game/timeline.ts]
+sources: [apps/web/package.json, apps/web/src/app/layout.tsx, apps/web/src/components/client-game.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/engine/controller.ts, apps/web/src/engine/connect.ts, apps/web/next.config.ts, apps/web/src/engine/engine.worker.ts, apps/web/src/game/playback.ts, apps/web/src/game/timeline.ts]
 related: [api.wasm-ts-package, web.live-match, web.match-setup, web.analysis-saves-exports, overview.invariants]
-updated: 2026-10-22
+updated: 2026-10-24
 ---
 
 # Web app architecture
@@ -16,7 +16,7 @@ updated: 2026-10-22
 Next.js 16.3.8 (App Router, **webpack** in dev and build), React 19.3.0,
 strict TypeScript 6.0.3, native CSS (`app/globals.css`, about 4.1k lines),
 Vitest 5.0.3, Playwright 1.63.0 and ESLint 9. There is no UI kit and no 3-D
-library. System fonts only, and no network after load. All versions are
+library. System fonts only, with light, dark and system themes (see [visual design](visual-design.md)), and no network after load. All versions are
 pinned exactly.
 
 ## Routes (`src/app`)
@@ -37,9 +37,19 @@ after the network has disconnected.
 
 - `engine/engine.worker.ts` is one line: `import "@cricket-sim/engine/worker"`.
 - `engine/connect.ts::connectEngine()` creates a module worker and calls
-  `EngineWorker.connect(worker, "/cts_engine_bg.wasm")` with a **20 s
+  `EngineWorker.connect(worker, ENGINE_WASM_URL)` with a **20 s
   timeout**. On failure it terminates the worker and shows a recoverable
   error (e2e: "failed WASM loading shows a recoverable error").
+
+- **Build identity (2026-10-24, `next.config.ts`):**
+  - `ENGINE_WASM_URL` is `/cts_engine_bg.wasm?v=<sha256-12>`, hashed from
+    `public/cts_engine_bg.wasm` at build time. The wasm is served from
+    `public/` at a fixed path while the JS chunks are content-hashed, so
+    without this a deploy could pair new worker code with a cached old
+    engine. If `copy:wasm` has not run, the URL has no `?v`.
+  - `NEXT_PUBLIC_APP_BUILD` is `<package version>+<12-char commit>[-dirty]`.
+    It uses `VERCEL_GIT_COMMIT_SHA` when set, otherwise `git`, otherwise
+    `unknown`. Match exports record it with the wasm hash.
 
 ## `GameProvider` (`components/game-provider.tsx`)
 
