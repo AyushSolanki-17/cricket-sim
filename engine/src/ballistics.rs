@@ -708,6 +708,8 @@ mod tests {
             square_pos: 150.0,
             square_neg: 150.0,
             outfield: Outfield::default(),
+            end_a: None,
+            end_b: None,
         });
         let view = GroundView {
             ground: &g,

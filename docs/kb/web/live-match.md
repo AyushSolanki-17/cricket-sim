@@ -6,7 +6,7 @@ kind: feature
 summary: The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch stage tabs, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.
 sources: [apps/web/src/components/match/match-desk.tsx, apps/web/src/components/match/match-stage.tsx, apps/web/src/components/ground/ground-view.tsx, apps/web/src/components/ground/draw-ground.ts, apps/web/src/components/ground/field-overlay.tsx, apps/web/src/components/match/playback-controls.tsx, apps/web/src/components/match/scoreboard.tsx, apps/web/src/components/match/this-over.tsx, apps/web/src/components/match/commentary-feed.tsx, apps/web/src/components/match/pitch-condition-card.tsx, apps/web/src/components/match/highlight-banner.tsx, apps/web/src/game/highlights.ts, apps/web/src/game/wicket.ts, apps/web/src/game/ground-geometry.ts]
 related: [web.architecture, web.decision-panels, web.ball-tracking, engine.timeline-tracking, overview.coordinates]
-updated: 2026-10-22
+updated: 2026-10-24
 ---
 
 # Live match desk (`/match/[id]`)
@@ -40,7 +40,10 @@ analysis and the export button.
 - **Camera:** the bowler's end is always at the bottom. When the striker is
   at end A, the camera turns 180° (`bowlerAtBottomFlip`). It is a rotation,
   not a mirror, so off and leg stay true and asymmetric grounds keep their
-  shape. Only the end labels swap ("END A · STRIKER", "END B · BOWLER").
+  shape. Only the end labels swap. They use the ground's real end names from
+  `venue.ends`, for example "ANIL KUMBLE END · STRIKER" and "RAHUL DRAVID END ·
+  BOWLER", and the canvas `aria-label` names the bowler's end the same way.
+  The live pitch card heads its strip with the same names.
   `groundCamera` handles the transform and its inverse (tested).
 - **Animation:** fielders, keeper, bowler and both batters follow the
   engine's tracks (`fielderAt`, `batterAt`). The ball height is shown with a

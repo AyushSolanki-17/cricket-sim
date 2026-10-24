@@ -146,9 +146,10 @@ export function drawStaticGround(
   context.fillStyle = "#b0bfaa";
   context.font = '9px "SF Mono", Menlo, Consolas, monospace';
   context.textAlign = "center";
-  const [top, bottom] = camera.flipped ? ["A", "B"] : ["B", "A"];
-  context.fillText(`END ${top} · STRIKER`, width / 2, 16);
-  context.fillText(`END ${bottom} · BOWLER`, width / 2, height - 8);
+  const [nameA, nameB] = venue.ends;
+  const [top, bottom] = camera.flipped ? [nameA, nameB] : [nameB, nameA];
+  context.fillText(`${top.toUpperCase()} · STRIKER`, width / 2, 16);
+  context.fillText(`${bottom.toUpperCase()} · BOWLER`, width / 2, height - 8);
 }
 
 /** Rope distances from the striker's stumps, drawn as spokes with labels at the rope. */

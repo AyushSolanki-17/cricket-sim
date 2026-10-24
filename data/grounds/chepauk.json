@@ -1,2 +1,3 @@
 { "name": "M. A. Chidambaram Stadium, Chennai", "straight_a": 74, "straight_b": 73, "square_pos": 70, "square_neg": 63,
+  "end_a": "Anna Pavilion End", "end_b": "V Pattabhiraman Gate End",
   "outfield": { "rolling_decel": 1.9, "restitution": 0.42, "friction": 0.45 } }

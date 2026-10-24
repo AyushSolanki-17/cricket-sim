@@ -1,4 +1,9 @@
-import type { End, Vec2 } from "@cricket-sim/engine";
+import type { End, GroundSpec, Vec2 } from "@cricket-sim/engine";
+
+/** Display names of end A and end B, as the engine names them when a ground has none. */
+export function groundEnds(ground: Pick<GroundSpec, "end_a" | "end_b"> | undefined): [string, string] {
+  return [ground?.end_a ?? "End A", ground?.end_b ?? "End B"];
+}
 
 /** The end the bowler runs in from: always opposite the striker. */
 export function bowlingEnd(strikerEnd: End): End {

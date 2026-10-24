@@ -595,6 +595,8 @@ pub struct TeamView {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct VenueView {
     pub ground: String,
+    /// Display names of end A and end B.
+    pub ends: [String; 2],
     /// Rope polygon, counter-clockwise.
     pub boundary: Vec<Vec2>,
     pub pitch_length: f64,

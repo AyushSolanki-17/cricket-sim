@@ -6,6 +6,8 @@ import { pitchMaterial } from "@/game/pitch-material";
 
 type Props = {
   profile: PitchProfile;
+  /** Display names of end A and end B of the chosen ground. */
+  ends: readonly [string, string];
   weather: Weather;
   onProfileChange(profile: PitchProfile): void;
   onWeatherChange(weather: Weather): void;
@@ -51,7 +53,7 @@ function patchPoint(event: PointerEvent<SVGSVGElement>, zoom: number, focusMetre
   };
 }
 
-export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChange }: Props) {
+export function PitchWorkshop({ profile, ends, weather, onProfileChange, onWeatherChange }: Props) {
   const material = pitchMaterial(profile);
   const [tool, setTool] = useState<Tool>("rough");
   const [radius, setRadius] = useState(1.5);
@@ -168,8 +170,8 @@ export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChan
             </g>
             </g>
             <g transform={`translate(110 450) scale(${zoom}) translate(-110 ${-(zoom > 1 ? 60 + focusMetres * PITCH.scale : 450)})`}>
-            {showEndA && <text x="110" y="20" textAnchor="middle" className="vertical-end-label">END A · STUMPS</text>}
-            {showEndB && <text x="110" y="890" textAnchor="middle" className="vertical-end-label">END B · STUMPS</text>}
+            {showEndA && <text x="110" y="20" textAnchor="middle" className="vertical-end-label">{ends[0].toUpperCase()} (A) · STUMPS</text>}
+            {showEndB && <text x="110" y="890" textAnchor="middle" className="vertical-end-label">{ends[1].toUpperCase()} (B) · STUMPS</text>}
             {([ ["Pace", [["Yorker", 1.25], ["Full", 3.5], ["Good", 6], ["Back of length", 8], ["Short", 10], ["Bouncer", 12]]], ["Spin", [["Yorker", 1.5], ["Full", 3], ["Good", 4.3], ["Back of length", 5.4], ["Short", 6.8], ["Bouncer", 8.5]]] ] as const).flatMap(([kind, bands], styleIndex) => (["A", "B"] as const).flatMap((end) => bands.map(([name, metres]) => {
               const y = end === "A" ? 60 + metres * PITCH.scale : 840 - metres * PITCH.scale;
               const left = styleIndex === 0;
@@ -181,9 +183,9 @@ export function PitchWorkshop({ profile, weather, onProfileChange, onWeatherChan
           </svg>
           <div className="map-view-controls" aria-label="Pitch map view controls">
             <label>Zoom <output>{zoom.toFixed(1)}×</output><input aria-label="Pitch zoom" type="range" min="1" max="2" step="0.1" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
-            {zoom > 1 && <><label>Pan along pitch <output>{focusMetres.toFixed(1)} m from End A</output><input aria-label="Pan along pitch from End A" type="range" min="0" max="20.12" step="0.1" value={focusMetres} onChange={(event) => setFocusMetres(Number(event.target.value))} /></label><button type="button" onClick={() => setFocusMetres(10.06)}>Center view</button></>}
-            <label><input type="checkbox" checked={showEndA} onChange={(event) => setShowEndA(event.target.checked)} /> End A labels</label>
-            <label><input type="checkbox" checked={showEndB} onChange={(event) => setShowEndB(event.target.checked)} /> End B labels</label>
+            {zoom > 1 && <><label>Pan along pitch <output>{focusMetres.toFixed(1)} m from {ends[0]}</output><input aria-label={`Pan along pitch from ${ends[0]}`} type="range" min="0" max="20.12" step="0.1" value={focusMetres} onChange={(event) => setFocusMetres(Number(event.target.value))} /></label><button type="button" onClick={() => setFocusMetres(10.06)}>Center view</button></>}
+            <label><input type="checkbox" checked={showEndA} onChange={(event) => setShowEndA(event.target.checked)} /> {ends[0]} (A) labels</label>
+            <label><input type="checkbox" checked={showEndB} onChange={(event) => setShowEndB(event.target.checked)} /> {ends[1]} (B) labels</label>
           </div>
           <section className="brush-panel" aria-labelledby="brush-controls-title"><div className="brush-panel-heading"><span className="control-step">2</span><div><h3 id="brush-controls-title">Set your brush</h3><p>Fine-tune the area and strength of each mark.</p></div></div><div className="brush-controls" aria-label="Brush controls">
             <div className="brush-shapes" role="group" aria-label="Brush shape"><button type="button" aria-pressed={brushShape === "round"} onClick={() => setBrushShape("round")}>Round</button><button type="button" aria-pressed={brushShape === "oval"} onClick={() => setBrushShape("oval")}>Oval</button></div>

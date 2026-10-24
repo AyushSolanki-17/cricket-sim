@@ -6,6 +6,7 @@ import { Squad } from "./squad";
 import { createConfig, randomSeed } from "@/game/config";
 import type { Setup } from "@/game/config";
 import { errorText } from "@/game/format";
+import { groundEnds } from "@/game/ground-geometry";
 import { PitchWorkshop } from "./pitch-workshop";
 import { PlayingXi, inheritRole } from "./playing-xi";
 
@@ -224,6 +225,7 @@ export function MatchSetup() {
           />}
           {setupStep === "preparation" && <PitchWorkshop
             profile={setup.pitchProfile}
+            ends={groundEnds(catalog.grounds.find((ground) => ground.name === setup.ground))}
             weather={setup.weather}
             onProfileChange={(pitchProfile) => update("pitchProfile", pitchProfile)}
             onWeatherChange={(weather) => update("weather", weather)}

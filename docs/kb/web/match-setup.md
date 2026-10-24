@@ -6,7 +6,7 @@ kind: feature
 summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
 sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
 related: [web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
-updated: 2026-10-22
+updated: 2026-10-24
 ---
 
 # Match setup (`/new`)
@@ -95,7 +95,9 @@ as plain values in `MatchConfig`, so the match stays reproducible.
   Pace and spin Yorker, Full, Good, Back of Length, Short and Bouncer
   distances (`LengthBand::metres`) are marked from both ends: pace labels on
   one side, spin labels on the other, and labels from opposite ends offset
-  to avoid collisions. End A and End B label groups toggle independently.
+  to avoid collisions. The two end label groups toggle independently and are named after the
+  chosen ground's ends ("Anil Kumble End (A) labels"; `groundEnds()` in
+  `game/ground-geometry.ts` falls back to End A and End B).
   Zoom goes from 1× to 2×, with "Pan along pitch" and "Center view".
 - **Brush:** pick one of four named surface treatments (each with a short
   effect description), then shape (round, or oval with separate width),

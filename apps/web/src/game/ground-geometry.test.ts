@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bowlerAtBottomFlip, bowlingEnd, boundaryMarks, ropeDistance, stumpsAt } from "./ground-geometry";
+import { bowlerAtBottomFlip, bowlingEnd, boundaryMarks, groundEnds, ropeDistance, stumpsAt } from "./ground-geometry";
 
 const square = [
   { x: -80, y: -60 },
@@ -38,4 +38,10 @@ describe("rope distances", () => {
     expect(fromB[0]!.distance).toBeCloseTo(90);
     expect(fromB[0]!.at.x).toBeCloseTo(-80);
   });
+});
+
+it("names ground ends, falling back to End A and End B", () => {
+  expect(groundEnds({ end_a: "Garware Pavilion End", end_b: "Tata End" })).toEqual(["Garware Pavilion End", "Tata End"]);
+  expect(groundEnds({ end_a: null, end_b: null })).toEqual(["End A", "End B"]);
+  expect(groundEnds(undefined)).toEqual(["End A", "End B"]);
 });

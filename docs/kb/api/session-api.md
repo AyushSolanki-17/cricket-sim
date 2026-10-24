@@ -6,7 +6,7 @@ kind: reference
 summary: The complete session contract — MatchConfig, the step/run loop, the five decisions with options/recommended/previous, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/content.rs, docs/api.md]
 related: [overview.architecture, api.saves, api.wasm-ts-package, engine.match-state, engine.tactics-ai, engine.timeline-tracking, web.architecture]
-updated: 2026-10-22
+updated: 2026-10-24
 ---
 
 # Game API (`cts_engine::session`)
@@ -112,7 +112,7 @@ decisions.
 
 `MatchView` contains `api_version`, `perspective`, `teams: [TeamView]` (the
 players with full attributes, controller and captain player id), `venue: VenueView`
-(boundary polygon, `pitch_length`, `popping_crease`, `inner_circle_radius`,
+(ground name, `ends: [end A name, end B name]`, boundary polygon, `pitch_length`, `popping_crease`, `inner_circle_radius`,
 `pitch`, `weather`), `toss: {winner, bat_first?}`, `innings: [Innings]`,
 `live?: LiveView`, `result?` and `waiting`.
 
