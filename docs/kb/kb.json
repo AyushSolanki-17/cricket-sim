@@ -46,7 +46,7 @@
         "engine.timeline-tracking",
         "web.architecture"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "api.wasm-ts-package",
@@ -850,7 +850,7 @@
         "engine.timeline-tracking",
         "overview.coordinates"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "web.match-setup",
@@ -879,7 +879,7 @@
         "web.architecture",
         "data.content-files"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "web.visual-design",

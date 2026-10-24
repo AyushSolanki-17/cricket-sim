@@ -670,6 +670,7 @@ impl MatchSession {
             .collect();
         let venue = VenueView {
             ground: m.setup.ground.name.clone(),
+            ends: m.setup.ground.ends.clone(),
             boundary: m.setup.ground.boundary.clone(),
             pitch_length: PITCH_LENGTH,
             popping_crease: POPPING_CREASE,

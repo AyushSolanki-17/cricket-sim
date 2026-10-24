@@ -8,6 +8,10 @@ import type { Weather } from "./Weather.js";
  */
 export type VenueView = { ground: string,
 /**
+ * Display names of end A and end B.
+ */
+ends: [string, string],
+/**
  * Rope polygon, counter-clockwise.
  */
 boundary: Array<Vec2>, pitch_length: number, popping_crease: number, inner_circle_radius: number, pitch: PitchProfile, weather: Weather, };

@@ -854,6 +854,16 @@ mod tests {
     }
 
     #[test]
+    fn bundled_grounds_name_both_ends() {
+        let ends: Vec<[String; 2]> = catalog().grounds.iter().map(|g| g.end_names()).collect();
+        assert_eq!(
+            ends[1],
+            ["Garware Pavilion End".to_string(), "Tata End".to_string()]
+        );
+        assert!(ends.iter().flatten().all(|name| !name.starts_with("End ")));
+    }
+
+    #[test]
     fn wicketkeeper_bowling_spec_is_rejected() {
         let mut spec = catalog().teams.remove(0);
         let keeper = spec

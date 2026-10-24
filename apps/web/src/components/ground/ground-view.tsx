@@ -185,7 +185,7 @@ export function GroundView({
           ref={canvas}
           className="ground-canvas"
           role="img"
-          aria-label={`Top-down view of ${view.venue.ground}, bowler's end (end ${strikerEnd === "A" ? "B" : "A"}) at the bottom. ${delivery ? `Delivery ${delivery.record.over}.${delivery.record.ball}.` : "No delivery has been bowled yet."}`}
+          aria-label={`Top-down view of ${view.venue.ground}, bowler's end (${view.venue.ends[strikerEnd === "A" ? 1 : 0]}) at the bottom. ${delivery ? `Delivery ${delivery.record.over}.${delivery.record.ball}.` : "No delivery has been bowled yet."}`}
           data-testid="ground"
           data-fielders={fielders.length}
           data-striker-end={strikerEnd}

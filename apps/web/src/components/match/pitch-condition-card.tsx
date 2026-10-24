@@ -44,7 +44,7 @@ export function PitchConditionCard({ view, deliveries }: { view: MatchView; deli
             <span className="live-crease live-crease-top" /><span className="live-crease live-crease-bottom" />
           </div>
           <div className="live-pitch-grass" />
-          <div className="live-pitch-ends"><span>END B</span><span>END A</span></div>
+          <div className="live-pitch-ends"><span>{view.venue.ends[1].toUpperCase()}</span><span>{view.venue.ends[0].toUpperCase()}</span></div>
         </div>
         <div className="pitch-readings">
           <div className="pitch-condition-bars">{readings.map(([label, value]) => <div className="condition-row" key={label}><span>{label}</span><span className="condition-track"><i style={{ width: `${value * 100}%` }} /></span><output>{Math.round(value * 100)}</output></div>)}</div>

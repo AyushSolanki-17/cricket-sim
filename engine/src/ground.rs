@@ -42,6 +42,21 @@ pub struct GroundSpec {
     pub square_neg: f64,
     #[serde(default)]
     pub outfield: Outfield,
+    /// Display names of end A and end B (e.g. "Garware Pavilion End"); "End A" / "End B" when absent.
+    #[serde(default)]
+    pub end_a: Option<String>,
+    #[serde(default)]
+    pub end_b: Option<String>,
+}
+
+impl GroundSpec {
+    /// Display names of end A and end B.
+    pub fn end_names(&self) -> [String; 2] {
+        [
+            self.end_a.clone().unwrap_or_else(|| "End A".into()),
+            self.end_b.clone().unwrap_or_else(|| "End B".into()),
+        ]
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -50,6 +65,8 @@ pub struct Ground {
     /// Rope polygon in the ground frame, counter-clockwise.
     pub boundary: Vec<Vec2>,
     pub outfield: Outfield,
+    /// Display names of end A and end B.
+    pub ends: [String; 2],
 }
 
 impl Ground {
@@ -78,6 +95,7 @@ impl Ground {
             name: spec.name.clone(),
             boundary,
             outfield: spec.outfield.clone(),
+            ends: spec.end_names(),
         }
     }
 
@@ -189,6 +207,8 @@ mod tests {
             square_pos: 64.0,
             square_neg: 60.0,
             outfield: Outfield::default(),
+            end_a: None,
+            end_b: None,
         }
     }
 

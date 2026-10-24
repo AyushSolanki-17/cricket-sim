@@ -57,7 +57,7 @@ The bowling panel shows these values but cannot edit them.
 
 ## Grounds (`ground.rs`)
 
-- `GroundSpec { name, straight_a, straight_b, square_pos, square_neg, outfield }`
+- `GroundSpec { name, straight_a, straight_b, square_pos, square_neg, outfield, end_a?, end_b? }`
   gives four boundary radii in metres from the pitch centre: behind end A,
   behind end B, on the ground +y side and on the −y side.
 - `Ground::from_spec` builds a 96-point counter-clockwise polygon, blending
@@ -92,7 +92,25 @@ match with the strip in use. The radii are rounded from press pitch reports:
 The four-radius model cannot represent the short pockets fine of square. The
 `square_neg` side carries the shorter square boundary.
 
+**End names.** `end_a` and `end_b` are optional display names. The engine
+resolves them with `GroundSpec::end_names()` into `Ground.ends`, using
+"End A" and "End B" when a name is missing, which keeps older saves and
+custom grounds working. They are labels only: they do not enter the state
+hash or the model fingerprint, and they never change an outcome. End A is
+each ground's pavilion end:
+
+| Ground | End A | End B |
+|---|---|---|
+| Chinnaswamy | Anil Kumble End (formerly Pavilion End) | Rahul Dravid End (formerly BEML End) |
+| Wankhede | Garware Pavilion End | Tata End |
+| Chepauk | Anna Pavilion End | V Pattabhiraman Gate End |
+
+The KSCA renamed Chinnaswamy's ends before IPL 2026 (Deccan Chronicle).
+CricketArchive and the Mumbai Indians site list the Wankhede ends, and
+CricketArchive and cricket.com list the Chepauk ends.
+
 The `sim-runner` CLI calls these grounds `chinnaswamy`, `wankhede` and
 `chepauk`. The venue
-reaches the UI as `MatchView.venue` (`boundary`, `pitch_length`,
-`popping_crease`, `inner_circle_radius`, `pitch`, `weather`).
+reaches the UI as `MatchView.venue` (`ground`, `ends`, `boundary`,
+`pitch_length`, `popping_crease`, `inner_circle_radius`, `pitch`,
+`weather`).

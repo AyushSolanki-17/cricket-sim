@@ -9,4 +9,8 @@ straight_a: number, straight_b: number,
 /**
  * Square boundary distances from the pitch centre on the ground +y / -y sides.
  */
-square_pos: number, square_neg: number, outfield: Outfield, };
+square_pos: number, square_neg: number, outfield: Outfield,
+/**
+ * Display names of end A and end B (e.g. "Garware Pavilion End"); "End A" / "End B" when absent.
+ */
+end_a: string | null, end_b: string | null, };
