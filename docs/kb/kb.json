@@ -862,6 +862,7 @@
       "sources": [
         "apps/web/src/components/panels/match-setup.tsx",
         "apps/web/src/components/panels/playing-xi.tsx",
+        "apps/web/src/components/panels/setup-toast.tsx",
         "apps/web/src/components/panels/squad.tsx",
         "apps/web/src/components/panels/pitch-workshop.tsx",
         "apps/web/src/components/panels/toss-panel.tsx",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { MatchConfig } from "@cricket-sim/engine";
 import { useGame } from "@/components/game-provider";
 import { Squad } from "./squad";
 import { createConfig, randomSeed } from "@/game/config";
@@ -9,6 +10,7 @@ import { errorText } from "@/game/format";
 import { groundEnds } from "@/game/ground-geometry";
 import { PitchWorkshop } from "./pitch-workshop";
 import { PlayingXi, inheritRole } from "./playing-xi";
+import { SetupToast } from "./setup-toast";
 
 type SetupStep = "match" | "xi" | "preparation";
 
@@ -53,7 +55,9 @@ export function MatchSetup() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [setupStep, setSetupStep] = useState<SetupStep>("match");
+  const [xiIssue, setXiIssue] = useState<{ message: string; shown: boolean } | null>(null);
   const catalog = runtime.catalog;
+  const engine = runtime.engine;
   const squad = runtime.squads.find((team) => team.short === setup.team);
   const opposition = runtime.squads.find(
     (team) => team.short === setup.opponent,
@@ -66,6 +70,52 @@ export function MatchSetup() {
     setSetupStep(step);
     setError(null);
     window.scrollTo({ top: 0 });
+  }
+
+  /** Asks the engine whether a config is playable; returns its reason when not. */
+  const validate = useCallback(async (build: () => MatchConfig): Promise<string | null> => {
+    try {
+      const preview = await engine.create(build());
+      await preview.dispose();
+      return null;
+    } catch (cause) {
+      return errorText(cause);
+    }
+  }, [engine]);
+  // Each step is checked on its own: the match step with the catalog XIs, the XI step with a
+  // fixed seed and the preset pitch, so every problem is reported on the step that can fix it.
+  const checkMatch = useCallback((current: Setup) => validate(() => {
+    const config = createConfig(catalog, { ...current, lineups: {} });
+    delete config.weather;
+    return { ...config, pitch: catalog.pitches[0]!.profile };
+  }), [catalog, validate]);
+  const checkXi = useCallback((current: Setup) => validate(() => {
+    const config = createConfig(catalog, { ...current, seed: "0" });
+    delete config.weather;
+    return { ...config, pitch: catalog.pitches[0]!.profile };
+  }), [catalog, validate]);
+
+  // Team-sheet problems show as soon as both XIs are complete; incomplete XIs wait for Continue.
+  useEffect(() => {
+    if (setupStep !== "xi") return;
+    let alive = true;
+    const complete = [setup.team, setup.opponent].every((short) => setup.lineups[short]?.length === 11);
+    void checkXi(setup).then((message) => {
+      if (alive) setXiIssue(message ? { message, shown: complete } : null);
+    });
+    return () => { alive = false; };
+  }, [setupStep, setup, checkXi]);
+
+  async function continueFrom(step: "match" | "xi") {
+    setBusy(true);
+    try {
+      const message = step === "match" ? await checkMatch(setup) : await checkXi(setup);
+      if (!message) goTo(step === "match" ? "xi" : "preparation");
+      else if (step === "match") setError(message);
+      else setXiIssue({ message, shown: true });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -92,6 +142,12 @@ export function MatchSetup() {
           setBusy(true);
           setError(null);
           try {
+            const xiProblem = await checkXi(setup);
+            if (xiProblem) {
+              goTo("xi");
+              setXiIssue({ message: xiProblem, shown: true });
+              return;
+            }
             const id = await start(createConfig(catalog, setup));
             window.history.pushState(null, "", `/match/${id}`);
           } catch (cause) {
@@ -109,7 +165,12 @@ export function MatchSetup() {
               <select
                 aria-label="Your team"
                 value={setup.team}
-                onChange={(event) => update("team", event.target.value)}
+                onChange={(event) => {
+                  const team = event.target.value;
+                  // A side cannot play itself: picking the current opponent swaps the sides.
+                  setSetup((current) => ({ ...current, team, opponent: current.opponent === team ? current.team : current.opponent }));
+                  setError(null);
+                }}
               >
                 {catalog.teams.map((team) => (
                   <option key={team.short} value={team.short}>
@@ -128,7 +189,7 @@ export function MatchSetup() {
                 value={setup.opponent}
                 onChange={(event) => update("opponent", event.target.value)}
               >
-                {catalog.teams.map((team) => (
+                {catalog.teams.filter((team) => team.short !== setup.team).map((team) => (
                   <option key={team.short} value={team.short}>
                     {team.name}
                   </option>
@@ -233,10 +294,10 @@ export function MatchSetup() {
           {/* Keyed so a step's button is never reused as the next step's submit button mid-click. */}
           {setupStep === "match" ? <div key="match" className="setup-bottom setup-next-step">
             <p><span className="status-dot" /> Match setup · T20<br /><small>Your chosen pitch preset is the starting surface.</small></p>
-            <button className="primary" type="button" onClick={() => goTo("xi")}>Select playing XIs <span aria-hidden="true">→</span></button>
+            <button className="primary" type="button" onClick={() => void continueFrom("match")}>Select playing XIs <span aria-hidden="true">→</span></button>
           </div> : setupStep === "xi" ? <div key="xi" className="setup-bottom">
             <p><span className="status-dot" /> {setup.lineups[setup.team]?.length ?? 0} and {setup.lineups[setup.opponent]?.length ?? 0} selected<br /><small>Batting order follows the order of each XI.</small></p>
-            <div className="setup-step-actions"><button type="button" onClick={() => goTo("match")}>← Match setup</button><button className="primary" type="button" disabled={setup.lineups[setup.team]?.length !== 11 || setup.lineups[setup.opponent]?.length !== 11} onClick={() => goTo("preparation")}>Continue to preparation <span aria-hidden="true">→</span></button></div>
+            <div className="setup-step-actions"><button type="button" onClick={() => goTo("match")}>← Match setup</button><button className="primary" type="button" onClick={() => void continueFrom("xi")}>Continue to preparation <span aria-hidden="true">→</span></button></div>
           </div> : <div key="preparation" className="setup-bottom">
             <p>
               <span className="status-dot" /> Played entirely on your device.
@@ -257,6 +318,7 @@ export function MatchSetup() {
           </p>
         )}
       </form>
+      {setupStep === "xi" && xiIssue?.shown && <SetupToast message={xiIssue.message} onDismiss={() => setXiIssue({ ...xiIssue, shown: false })} />}
       {setupStep === "match" && savedMatch && <section className="resume-card" aria-label="Saved match">
         <div><p className="eyebrow">MATCH SAVED ON THIS DEVICE</p><strong>{savedMatch.saved.config.teams[0].name} vs {savedMatch.saved.config.teams[1].name}</strong><span>Saved {new Date(savedMatch.savedAt).toLocaleString()}</span></div>
         <button className="primary" onClick={async () => { setBusy(true); setError(null); try { await resume(); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); } }}>Resume match ↗</button>
