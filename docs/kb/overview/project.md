@@ -6,7 +6,7 @@ kind: overview
 summary: What Cricket Tactics Simulator is, who it is for, its scope today and its guiding principles.
 sources: [MASTER_SPEC.md, README.md, AGENTS.md]
 related: [overview.architecture, overview.decisions, overview.status, overview.repository-map]
-updated: 2026-10-21
+updated: 2026-10-24
 ---
 
 # Project overview
@@ -28,10 +28,9 @@ The product specification is `MASTER_SPEC.md` (2,354 lines). Sections 17
 ## Scope today
 
 - **Format:** IPL-style T20 only (`Ruleset::ipl()`). ODI and Test are later.
-- **Content:** five teams. Two are fictional (`MAR` Arabian Sea Mariners and
-  `DEC` Deccan Thunder). Three are real IPL 2026 squads (`RCB`, `MI`, `CSK`),
-  with 25 players each. There are two grounds (Harbour Oval and Garden Park)
-  and four pitch presets (`flat`, `turner`, `green` and `bouncy`).
+- **Content:** three real IPL 2026 squads (`RCB`, `MI`, `CSK`) with 25
+  players each, and their three home grounds (M. Chinnaswamy Stadium, Wankhede
+  Stadium, M. A. Chidambaram Stadium). There are also four pitch presets (`flat`, `turner`, `green` and `bouncy`).
 - **Play modes:** human vs AI and AI vs AI. The engine also supports
   human vs human (hot-seat), but no UI exists for it.
 - **Runtime:** a Rust engine compiled to WebAssembly runs in a Web Worker

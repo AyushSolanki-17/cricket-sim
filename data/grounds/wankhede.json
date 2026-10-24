@@ -1,0 +1,2 @@
+{ "name": "Wankhede Stadium, Mumbai", "straight_a": 70, "straight_b": 68, "square_pos": 66, "square_neg": 64,
+  "outfield": { "rolling_decel": 1.6, "restitution": 0.45, "friction": 0.4 } }

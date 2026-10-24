@@ -77,15 +77,14 @@
       "title": "Data files — teams, grounds, shot knowledge",
       "area": "data",
       "kind": "reference",
-      "summary": "What lives in data/ (5 team JSONs incl. IPL 2026 RCB/MI/CSK squads, 2 ground JSONs, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
+      "summary": "What lives in data/ (3 IPL 2026 team JSONs RCB/MI/CSK, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
       "sources": [
-        "data/teams/mariners.json",
-        "data/teams/thunder.json",
         "data/teams/rcb.json",
         "data/teams/mi.json",
         "data/teams/csk.json",
-        "data/grounds/harbour_oval.json",
-        "data/grounds/garden_park.json",
+        "data/grounds/chinnaswamy.json",
+        "data/grounds/wankhede.json",
+        "data/grounds/chepauk.json",
         "data/knowledge/shots.json",
         "engine/src/content.rs"
       ],
@@ -95,7 +94,7 @@
         "engine.shot-knowledge",
         "web.match-setup"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.ball-weather-ground",
@@ -103,13 +102,14 @@
       "title": "Ball condition, weather and grounds",
       "area": "engine",
       "kind": "feature",
-      "summary": "Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the two bundled grounds.",
+      "summary": "Ball ageing (shine, rough, seam, hardness, wetness), Weather fields and defaults with air density and wind, and GroundSpec → boundary polygon with outfield properties and the three bundled IPL grounds.",
       "sources": [
         "engine/src/ball.rs",
         "engine/src/environment.rs",
         "engine/src/ground.rs",
-        "data/grounds/harbour_oval.json",
-        "data/grounds/garden_park.json"
+        "data/grounds/chinnaswamy.json",
+        "data/grounds/wankhede.json",
+        "data/grounds/chepauk.json"
       ],
       "related": [
         "engine.physics",
@@ -117,7 +117,7 @@
         "engine.conditions-read",
         "data.content-files"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.batting",
@@ -327,7 +327,8 @@
         "engine/src/players.rs",
         "engine/src/content.rs",
         "data/teams/rcb.json",
-        "data/teams/mariners.json"
+        "data/teams/mi.json",
+        "data/teams/csk.json"
       ],
       "related": [
         "data.content-files",
@@ -336,7 +337,7 @@
         "web.match-setup",
         "engine.tactics-ai"
       ],
-      "updated": "2026-10-22"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.records-commentary",
@@ -400,7 +401,7 @@
         "api.saves",
         "overview.workflows"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "engine.tactics-ai",
@@ -513,7 +514,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.glossary",
@@ -578,7 +579,7 @@
         "overview.status",
         "overview.repository-map"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.repository-map",
@@ -619,7 +620,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.testing",
@@ -646,7 +647,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "overview.workflows",
@@ -689,7 +690,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-24"
     },
     {
       "id": "web.analysis-saves-exports",

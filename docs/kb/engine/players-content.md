@@ -4,9 +4,9 @@ title: Players, archetypes and squad content
 area: engine
 kind: feature
 summary: Player attribute model (0–100 skills, technique tendencies, physical, bowling profile), how content.rs generates players from archetype + tier specs, heights and release height, part-time bowlers, roles, XI validation and the catalog.
-sources: [engine/src/players.rs, engine/src/content.rs, data/teams/rcb.json, data/teams/mariners.json]
+sources: [engine/src/players.rs, engine/src/content.rs, data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json]
 related: [data.content-files, engine.bowling, engine.batting, web.match-setup, engine.tactics-ai]
-updated: 2026-10-22
+updated: 2026-10-24
 ---
 
 # Players, archetypes and squad content
@@ -121,9 +121,8 @@ assembles them from `players ∪ reserves` (`game/config.ts::createConfig`).
 
 ## Catalog (`content::catalog()`)
 
-Embedded at compile time with `include_str!`. Teams are mariners (MAR),
-thunder (DEC), rcb (RCB), mi (MI) and csk (CSK). Grounds are Harbour Oval and
-Garden Park. Pitches are the four presets. See
+Embedded at compile time with `include_str!`. Teams are rcb (RCB), mi (MI) and csk (CSK).
+Grounds are Chinnaswamy, Wankhede and Chepauk. Pitches are the four presets. See
 [data/content-files.md](../data/content-files.md).
 
 ## Invariants and gotchas

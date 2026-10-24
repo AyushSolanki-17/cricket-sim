@@ -733,16 +733,16 @@ pub fn catalog() -> Catalog {
     let parse = |s: &str| serde_json::from_str(s).expect("bundled content is valid");
     Catalog {
         teams: vec![
-            parse(include_str!("../../data/teams/mariners.json")),
-            parse(include_str!("../../data/teams/thunder.json")),
             parse(include_str!("../../data/teams/rcb.json")),
             parse(include_str!("../../data/teams/mi.json")),
             parse(include_str!("../../data/teams/csk.json")),
         ],
         grounds: vec![
-            serde_json::from_str(include_str!("../../data/grounds/harbour_oval.json"))
+            serde_json::from_str(include_str!("../../data/grounds/chinnaswamy.json"))
                 .expect("bundled ground"),
-            serde_json::from_str(include_str!("../../data/grounds/garden_park.json"))
+            serde_json::from_str(include_str!("../../data/grounds/wankhede.json"))
+                .expect("bundled ground"),
+            serde_json::from_str(include_str!("../../data/grounds/chepauk.json"))
                 .expect("bundled ground"),
         ],
         pitches: ["flat", "turner", "green", "bouncy"]

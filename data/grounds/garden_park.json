@@ -1,2 +1,0 @@
-{ "name": "Garden Park", "straight_a": 67, "straight_b": 65, "square_pos": 60, "square_neg": 58,
-  "outfield": { "rolling_decel": 1.6, "restitution": 0.45, "friction": 0.4 } }

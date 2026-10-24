@@ -6,7 +6,7 @@ kind: decisions
 summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
 sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
 related: [overview.project, overview.architecture, overview.invariants, overview.status]
-updated: 2026-10-23
+updated: 2026-10-24
 ---
 
 # Decision log
@@ -24,6 +24,7 @@ of deleting it.
 | 2026-10-18 | Physics-first: arm, over/around, crease, release geometry, line/length, swing/seam/spin and bounce produce outcomes | Strategy must matter causally; outcome tables (the alternative) cannot explain wickets |
 | 2026-10-18 | Personal project: ignore the licensing, provenance and real-IP sections of the spec | Owner's call; real IPL 2026 squads were later added with authored estimate ratings |
 | 2026-10-18 | Humans set batting intent; the batter AI chooses the shot | Spec design, not a gap. Shot choice is a skill of the simulated player |
+| 2026-10-24 | Remove the fictional teams (MAR, DEC) and grounds (Harbour Oval, Garden Park). Ship RCB, MI and CSK with their home grounds Chinnaswamy, Wankhede and Chepauk, using radii taken from press pitch reports | Owner's request. Real venues give each ground its own character: small and fast Chinnaswamy, the largest ground Chepauk. No official dimensions exist, so the radii are rounded from reports, and the four-radius model cannot show short pockets. Keeping the fictional content as a fallback was rejected. `shots.json` was not re-learned |
 | 2026-10-19 | Calibrate with mechanisms, not run-rate targets | Owner's philosophy: e.g. "batter realises the deck is flat → plays more shots". Gaps are reported as missing mechanisms |
 
 ## Architecture

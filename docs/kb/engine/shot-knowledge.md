@@ -6,7 +6,7 @@ kind: feature
 summary: The learned table of expected runs and dismissal rate per shot × ball type × conditions that batters choose from; its dimensions, shrinkage, how `sim-runner learn` produces it, and its coupling to the model fingerprint.
 sources: [engine/src/batting/knowledge.rs, data/knowledge/shots.json, tools/sim-runner/src/main.rs, engine/src/lib.rs]
 related: [engine.batting, engine.conditions-read, tools.sim-runner, api.saves, overview.workflows]
-updated: 2026-10-21
+updated: 2026-10-24
 ---
 
 # Learned shot knowledge
@@ -55,9 +55,14 @@ cargo build --release                                  # re-embed (include_str!)
 ```
 
 `learn` cycles the pitches (flat, turner, green, bouncy) and the grounds
-(harbour, garden), plays with `BattingPolicy::Explore`, and records each
+(chinnaswamy, wankhede, chepauk) with RCB vs MI, plays with `BattingPolicy::Explore`, and records each
 delivery's (pace/spin, conditions read, pitched length, line, shot) → runs
 and dismissal.
+
+The bundled table was learned before 2026-10-24 on the old fictional teams
+(MAR vs DEC) and grounds (Harbour Oval, Garden Park). It has not been
+re-learned since the switch to IPL teams and grounds, so `model_fingerprint()`
+is unchanged. Re-learning would give a slightly different table.
 
 ## Invariants and gotchas
 

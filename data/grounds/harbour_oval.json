@@ -1,2 +1,0 @@
-{ "name": "Harbour Oval", "straight_a": 73, "straight_b": 70, "square_pos": 66, "square_neg": 63,
-  "outfield": { "rolling_decel": 1.9, "restitution": 0.42, "friction": 0.45 } }
