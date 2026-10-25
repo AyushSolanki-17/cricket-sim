@@ -11,6 +11,7 @@ import { deliveryKind, deliveryLabel } from "@/game/delivery-label";
 import { PlaybackControls } from "./playback-controls";
 import { PitchConditionCard } from "./pitch-condition-card";
 import { HighlightBanner } from "./highlight-banner";
+import { CommentaryFeed } from "./commentary-feed";
 
 const BOUNDARY_KEY = "cricket-sim.show-boundary";
 
@@ -78,8 +79,9 @@ export function MatchStage({
   onFieldSlot(element: HTMLDivElement | null): void;
 }) {
   const [showBoundary, setShowBoundary] = useState(readBoundaryPreference);
-  const [stageView, setStageView] = useState<"ground" | "pitch">("ground");
+  const [stageView, setStageView] = useState<"ground" | "pitch" | "commentary">("ground");
   // Planning happens on the ground: switch back to it when planning starts.
+  // Commentary is a stage view so the plan panel can hold every control.
   const [wasPlanning, setWasPlanning] = useState(planning);
   if (planning !== wasPlanning) {
     setWasPlanning(planning);
@@ -115,6 +117,7 @@ export function MatchStage({
         <nav className="stage-tabs" aria-label="Match view">
           <button type="button" aria-current={stageView === "ground" ? "page" : undefined} onClick={() => setStageView("ground")}>Ground view</button>
           <button type="button" aria-current={stageView === "pitch" ? "page" : undefined} onClick={() => setStageView("pitch")}>Pitch view</button>
+          <button type="button" aria-current={stageView === "commentary" ? "page" : undefined} onClick={() => setStageView("commentary")}>Commentary</button>
         </nav>
         <p className="last-ball" aria-live="polite" title={lastBall?.commentary}>
           {lastBall ? (
@@ -132,18 +135,20 @@ export function MatchStage({
           )}
         </p>
         <LastBallTracking lastBall={lastBall} deliveries={deliveries} view={view} />
-        {stageView === "ground" && <label className="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={showBoundary}
-            onChange={(event) => toggleBoundary(event.target.checked)}
-          />
-          Boundary sizes
-        </label>}
       </div>
       <div className="stage-body" hidden={stageView !== "ground"}>
         {stageView === "ground" && highlight}
+        {/* On the ground itself, so the stage bar stays one line on a small laptop. */}
+        <label className="switch boundary-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Boundary sizes"
+            checked={showBoundary}
+            onChange={(event) => toggleBoundary(event.target.checked)}
+          />
+          <span aria-hidden="true" title="Rope distances from the striker's stumps">Boundaries</span>
+        </label>
         <GroundView
           controller={controller}
           state={state}
@@ -162,6 +167,10 @@ export function MatchStage({
           <TrackDrawing hand={striker?.bats ?? "Right"} layers={pitchLayers} view="pitch" animate={false} label="Latest delivery, pitch map view" />
           <p className="pitch-stage-caption">Dashed line: intended · Solid line: bowled</p>
         </section> : <p className="pitch-stage-empty">The pitch map will appear after the first delivery.</p>}
+      </div>}
+      {stageView === "commentary" && <div className="stage-commentary">
+        {highlight}
+        <CommentaryFeed events={state.events} />
       </div>}
       <PlaybackControls controller={controller} state={state} />
     </section>

@@ -6,7 +6,7 @@ kind: reference
 summary: Every test suite (Rust unit/integration/session, engine package, web unit, Playwright e2e), what each covers, pinned values, and how to run them.
 sources: [engine/tests/delivery_physics.rs, engine/tests/match_invariants.rs, engine/tests/technique.rs, engine/src/session/tests.rs, packages/engine/test/session.test.mjs, packages/engine/test/worker.test.mjs, apps/web/src/engine/determinism.test.ts, apps/web/e2e/match.spec.ts, apps/web/e2e/live-match.spec.ts, apps/web/e2e/bowling-plan.spec.ts, apps/web/playwright.config.ts, engine/tests/fixtures/model-guard.json, apps/web/src/game/match-export.test.ts]
 related: [overview.workflows, overview.status, overview.invariants]
-updated: 2026-10-24
+updated: 2026-10-25
 ---
 
 # Tests and verification
@@ -55,7 +55,7 @@ seed 7.
 |---|---|
 | `match.spec.ts` | A real worker completes a deterministic AI match (`/debug`, repeated hash; the wasm is matched by path because its URL carries `?v=<hash>`); squads show rating bars, the opponent list excludes your team (picking it swaps the sides) and an invalid seed shows inline on the match step; XI problems show as a toast on the XI page (MI + de Kock = 5 overseas, Continue stays; dropping Will Jacks fixes it); an XI of 10 toasts on Continue; the playing XI screen sets the XI and order by drag and drop; captain and keeper are set from the right-click and ⋯ menu and pass to a reserve swapped in; a human can accept every decision through to the result (network disconnected); setup fits a tablet; pitch preparation changes the engine profile and conditions are visible; a human toss winner can choose bat or bowl; failed WASM loading shows a recoverable error |
 | `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins the first ball "Lofted drive" with 2 at 2/0, "Mumbai Indians won 9 wickets (20 balls left)" and hash `cd4b2db75fc53358`); reduced motion renders static trajectories (45 s wait, since highlights hold play); a wicket raises the highlight banner and Esc dismisses it; a tablet fit with an accessible fielder list (**currently failing**: the "Player positions" label was removed) |
-| `bowling-plan.spec.ts` | A human bowls from named targets with a live path and tracking (full window, focus a ball, nudge, compare, over replay, keeper's view); a field the captain moves is saved and returns for the same bowler and batter |
+| `bowling-plan.spec.ts` | A human bowls from named targets with a live path and tracking (no tabs; quick-plan menu; full window, focus a ball, nudge, compare, over replay, keeper's view); a field the captain moves is saved and returns for the same bowler and batter; **a whole ball is planned on one screen at 1366×657** (XI Continue and the brush panel in view, every bowling control fully in the viewport, no page or board overflow) |
 | `e2e/toss.ts` | `callToss(page, call)` helper for the toss ceremony that opens every human match |
 
 Run against dev (:3000) and production (`pnpm web:build`, `start --port 3001`,

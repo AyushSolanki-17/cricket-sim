@@ -3,20 +3,35 @@ id: web.live-match
 title: Live match desk — ground, playback, scoreboard, commentary
 area: web
 kind: feature
-summary: The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch stage tabs, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.
+summary: The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch/Commentary stage views, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.
 sources: [apps/web/src/components/match/match-desk.tsx, apps/web/src/components/match/match-stage.tsx, apps/web/src/components/ground/ground-view.tsx, apps/web/src/components/ground/draw-ground.ts, apps/web/src/components/ground/field-overlay.tsx, apps/web/src/components/match/playback-controls.tsx, apps/web/src/components/match/scoreboard.tsx, apps/web/src/components/match/this-over.tsx, apps/web/src/components/match/commentary-feed.tsx, apps/web/src/components/match/pitch-condition-card.tsx, apps/web/src/components/match/highlight-banner.tsx, apps/web/src/game/highlights.ts, apps/web/src/game/wicket.ts, apps/web/src/game/ground-geometry.ts]
 related: [web.architecture, web.decision-panels, web.ball-tracking, engine.timeline-tracking, overview.coordinates]
-updated: 2026-10-24
+updated: 2026-10-25
 ---
 
 # Live match desk (`/match/[id]`)
 
 ## Layout (`MatchDesk`)
 
-On desktop it is a full-screen, fitted desk. The ground stage takes about
-60% of the width and never moves. The plan panel beside it holds every
-decision. **Nothing scrolls except the commentary log.** This was audited at
-1024×700 through 2560×1300 with no page scroll or overflow. Portrait tablets
+On desktop it is a full-screen, fitted desk. **A whole ball, batting or
+bowling, is decided on one screen: no tabs, no page scroll, nothing cut
+off.** Only the commentary log scrolls.
+
+- **The stage is sized to the ground, not to a share of the width.** The
+  canvas height is fixed by the viewport, and the oval needs about as much
+  width as height. So the stage column is
+  `clamp(380px, (100dvh − 200px) × 0.92, 58%)`, and the decision panel takes
+  the rest. At 1366×657 this gives the panel about 880 px instead of 520,
+  with a larger oval than before.
+- On a narrow stage (container `stage` below 620 px), the last-ball caption
+  takes its own line, playback stays on one row (the speed legend is visually
+  hidden), and the Space hint is dropped.
+- **Audit (2026-10-25)** at 1280×680, 1366×657, 1440×790, 1536×730 and
+  1920×960 (laptop screens less the browser's bars). The bowling (pace and
+  spin), batting, bowler choice, toss and complete screens all show no page
+  scroll and no clipped control. Before this audit the desk did not scroll,
+  but at 1366×657 it clipped content: Effort's last preset, the batting
+  footwork plans and the Defend/Rotate/Attack/Go big presets. Portrait tablets
 and phones use a stacked, scrolling layout. The desk also has a full-screen
 button (`fullscreen-button.tsx`). The toss ceremony dialog opens here for
 human matches ([match-setup.md](match-setup.md)). When the match is complete,
@@ -25,12 +40,16 @@ analysis and the export button.
 
 ## Ground stage (`match-stage.tsx`, `components/ground/*`)
 
-- **Tabs:** *Ground view* (the canvas, field editor, boundary switch and
-  playback) and *Pitch view* (the `PitchConditionCard` with the live profile,
+- **Views:** *Ground view* (the canvas, field editor, boundary switch and
+  playback), *Commentary* (the full feed; the plan panel no longer has a
+  commentary tab) and *Pitch view* (the `PitchConditionCard` with the live profile,
   weather, recent landing marks and average measured off-pitch movement from
   the records, plus a pitch map of the latest intended vs actual track).
-  Choosing a bowling plan switches back to Ground view so the field editor
-  is available. The tabs have not been validated in a browser yet.
+  On the fitted desk the Pitch and Commentary views fill the stage and
+  scroll inside it, so the playback bar stays on screen (the surface report
+  is taller in the narrower stage column and pushed playback 4 px below a
+  1366×657 window before this was added). When a bowling plan starts, the stage switches back to Ground view so the
+  field editor is available.
 - **Renderer** (`draw-ground.ts`): Canvas 2D. It projects the engine's
   fixed ground frame (end B at the top, +y to the left) and draws the
   boundary polygon, the two-semicircle inner circle, the pitch strip,
@@ -61,10 +80,14 @@ analysis and the export button.
   Markers show player initials only; the position name is in the tooltip
   and accessible label, because positions move. During playback the engine's
   fielder tracks animate.
-- **Boundary sizes switch:** draws rope distances from the striker's stumps
-  every 45°, straight first (`boundaryMarks`). It is remembered per viewer.
-- **Bar:** a one-line caption for the last ball, the *Ball tracking* dialog
-  (the whole over, see [ball-tracking.md](ball-tracking.md)) and the switch.
+- **Boundary sizes switch:** a chip at the ground's bottom-left. It is
+  labelled "Boundaries" visually, and its accessible name is "Boundary
+  sizes". It draws rope distances from the striker's stumps every 45°,
+  straight first (`boundaryMarks`), and is remembered per viewer.
+- **Key:** the symbol legend is a collapsed *Key* (`<details>`) at the
+  bottom-right, so it never covers the oval on a narrow stage.
+- **Bar:** the view switch, a one-line caption for the last ball and the
+  *Ball tracking* dialog (the whole over, see [ball-tracking.md](ball-tracking.md)).
 - The old *Player positions* text list was removed from `ground-view.tsx`.
   The e2e test that expects it currently fails.
 
@@ -127,9 +150,10 @@ only (`game/format.ts`).
   flight.
 - The feed shows the newest first, grouped by innings and over, with engine
   `over_completed` summaries. Wickets, boundaries and extras get shape and
-  text cues, not colour alone. While the user is bowling, commentary has its
-  own plan tab. Commentary fills the space left over and hides itself when
-  less than 96 px remains.
+  text cues, not colour alone. When no bowling plan is open, the feed fills
+  the sidebar space left under the decision, and hides itself when less than
+  96 px remains. While bowling, the plan takes the whole sidebar and the feed
+  is the stage's *Commentary* view.
 
 ## Decision UI
 

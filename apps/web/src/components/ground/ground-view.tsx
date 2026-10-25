@@ -206,16 +206,19 @@ export function GroundView({
         )}
       </div>
       <div className="ground-footer">
-        <div className="ground-legend">
-          <span>● Fielder</span>
-          <span>■ Keeper</span>
-          <span>▲ Bowler</span>
-          <span className="umpire-key"><b>U</b> Umpire</span>
-          <span className="batter-key">◎ Striker</span>
-          <span>○ Bounce</span>
-          <span>× Contact</span>
-          <span>┄ Return throw</span>
-        </div>
+        <details className="ground-key">
+          <summary>Key</summary>
+          <div className="ground-legend">
+            <span>● Fielder</span>
+            <span>■ Keeper</span>
+            <span>▲ Bowler</span>
+            <span className="umpire-key"><b>U</b> Umpire</span>
+            <span className="batter-key">◎ Striker</span>
+            <span>○ Bounce</span>
+            <span>× Contact</span>
+            <span>┄ Return throw</span>
+          </div>
+        </details>
       </div>
     </section>
   );

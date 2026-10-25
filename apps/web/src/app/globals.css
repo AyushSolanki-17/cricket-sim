@@ -2907,55 +2907,6 @@ body:has(.live-match) .site-footer {
   flex-direction: column;
   gap: 8px;
 }
-.plan-tabs {
-  display: flex;
-  flex: none;
-  margin: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.plan-tabs button {
-  flex: 1 0 auto;
-  min-width: 0;
-  padding: 7px 8px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.plan-commentary { flex: 1; overflow: hidden; }
-.plan-commentary .commentary-panel {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--raised);
-}
-.plan-commentary .commentary-scroll { flex: 1; min-height: 0; max-height: none; }
-.plan-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-}
-.quick-plan-details {
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--raised);
-}
-.quick-plan-details > summary {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 9px;
-  font-size: 11px;
-  font-weight: 700;
-}
-.quick-plan-details > summary span { color: var(--muted); font-weight: 400; }
-.quick-plan-details[open] > summary { border-bottom: 1px solid var(--border); }
-.quick-plan-details .quick-plans { margin: 0; padding: 7px; }
 .delivery-family-control {
   min-width: 0;
   margin: 0;
@@ -2974,48 +2925,6 @@ body:has(.live-match) .site-footer {
 .family-options button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent-solid); border-color: var(--accent-solid); }
 .family-options button[aria-pressed="true"] small { color: #dbe7ff; }
 .family-options button small { color: var(--muted); font-size: 10px; }
-.plan-field-tab {
-  gap: 8px;
-}
-.plan-field-tab .field-select {
-  flex: none;
-}
-.plan-field-tab .field-status {
-  flex: none;
-  margin: 0;
-  white-space: normal;
-}
-.decision-panel .plan-field-tab .keeper-toggle {
-  flex-direction: row;
-  justify-content: flex-start;
-  margin: 0;
-}
-.plan-field-tab .plan-caption {
-  margin: 0;
-}
-/* Length is tall and narrow: it stands at the left, beside the line at the
-   stumps and the predicted path. */
-.plan-aim-tab {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "length line"
-    "length path"
-    "note note";
-  gap: 8px;
-}
-.plan-aim-tab > .plan-length {
-  grid-area: length;
-}
-.plan-aim-tab > .plan-line {
-  grid-area: line;
-}
-.plan-aim-tab > .plan-preview {
-  grid-area: path;
-}
-.plan-aim-tab > .history-note {
-  grid-area: note;
-}
 .plan-heading {
   display: flex;
   flex-wrap: wrap;
@@ -3360,16 +3269,6 @@ body:has(.live-match) .site-footer {
     flex: 1 1 auto;
     min-height: 0;
   }
-  .live-match.planning .plan-tab {
-    flex: 1 1 0;
-    overflow: hidden;
-  }
-  .plan-aim-tab {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1.2fr) auto;
-  }
-  .plan-aim-tab > .plan-card {
-    min-height: 0;
-  }
   .plan-card {
     min-height: 0;
   }
@@ -3420,26 +3319,6 @@ body:has(.live-match) .site-footer {
 @container plan (max-height: 600px) {
   .bowling-panel .history-note,
   .plan-heading p {
-    display: none;
-  }
-}
-/* Short panels keep every quick plan on two rows; the full name is in the tooltip. */
-@container plan (max-height: 560px) {
-  .bowling-panel .quick-plans {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .bowling-panel .quick-plans button {
-    justify-content: flex-start;
-    min-width: 0;
-    gap: 4px;
-  }
-  .bowling-panel .quick-plans button span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .plan-actions .plan-summary span {
     display: none;
   }
 }
@@ -3533,9 +3412,6 @@ body:has(.live-match) .site-footer {
   height: 140px;
   overflow: hidden;
 }
-.flight-card .dial-surface {
-  height: 96px;
-}
 .dial-surface > svg {
   position: absolute;
   top: 50%;
@@ -3551,8 +3427,7 @@ body:has(.live-match) .site-footer {
   border-radius: 4px;
 }
 .release-picker[aria-disabled="true"],
-.effort-gauge[aria-disabled="true"],
-.flight-picker[aria-disabled="true"] .flight-arc {
+.effort-gauge[aria-disabled="true"] {
   cursor: wait;
 }
 .release-picker:focus-visible,
@@ -3654,40 +3529,84 @@ body:has(.live-match) .site-footer {
   fill: var(--muted);
   text-anchor: middle;
 }
-.flight-arc {
+.flight-choices {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 6px;
+}
+.flight-choice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--text);
+  font-weight: 400;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
   cursor: pointer;
 }
-.flight-hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 14;
+.flight-choice:has(input:checked) {
+  border-color: var(--track-plan);
+  box-shadow: inset 0 0 0 1px var(--track-plan);
 }
-.flight-line {
+.flight-choice:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.flight-choice:has(input:disabled) {
+  cursor: wait;
+}
+.flight-loop {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 20px;
+}
+.flight-loop-ground {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.flight-loop-stump {
+  fill: var(--muted);
+}
+.flight-loop-path {
   fill: none;
-  stroke: #9aa892;
+  stroke: var(--muted);
   stroke-width: 2;
-  stroke-dasharray: 4 3;
+  stroke-dasharray: 3 2;
 }
-.flight-arc.selected .flight-line {
+.flight-choice:has(input:checked) .flight-loop-path {
   stroke: var(--track-plan);
-  stroke-width: 3;
+  stroke-width: 2.5;
   stroke-dasharray: none;
 }
-.flight-arc text {
-  font-size: 9px;
-  fill: var(--muted);
-  text-anchor: middle;
-  pointer-events: none;
+.flight-choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
 }
-.flight-arc.selected text {
-  fill: var(--track-plan);
-  font-weight: 700;
+.flight-choice-text strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.flight-arc:focus-visible {
-  outline: none;
+.flight-choice-text small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.flight-arc:focus-visible .flight-line {
-  stroke: var(--text);
+.flight-choice:has(input:checked) .flight-choice-text strong {
+  color: var(--track-plan);
 }
 .compare-switch {
   font-size: 11px;
@@ -3744,25 +3663,6 @@ body:has(.live-match) .site-footer {
 }
 .ball-strip-age {
   margin-left: auto;
-}
-.plan-delivery > .plan-warnings {
-  margin: 0;
-}
-@media (min-width: 1024px) and (min-height: 600px) {
-  /* The dials take the height the tab has to spare. */
-  .plan-delivery .delivery-dials {
-    flex: 1 1 0;
-    min-height: 0;
-    grid-auto-rows: minmax(0, 1fr);
-  }
-  .plan-delivery .dial-card {
-    min-height: 0;
-  }
-  .plan-delivery .dial-surface {
-    flex: 1 1 0;
-    min-height: 60px;
-    height: auto;
-  }
 }
 
 /* ── Over tracking: many balls in one drawing, full window ──── */
@@ -4288,8 +4188,8 @@ body:has(.pitch-prep-workspace) .site-footer { display: none; }
 .pitch-prep-workspace fieldset { display: flex; height: 100%; min-height: 0; flex-direction: column; }
 .pitch-prep-workspace .pitch-workshop { display: flex; flex: 1; min-height: 0; flex-direction: column; margin: 0; padding: 10px 12px; overflow: hidden; }
 .pitch-prep-workspace .workshop-heading { display: none; }
-.pitch-prep-workspace .workshop-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 16px; }
-.pitch-prep-workspace .pitch-map-column { display: grid; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.pitch-prep-workspace .workshop-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); grid-template-rows: minmax(0, 1fr); gap: 16px; }
+.pitch-prep-workspace .pitch-map-column { display: grid; height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; }
 .pitch-prep-workspace .paint-controls { margin: 0 0 5px; padding: 7px; }
 .pitch-prep-workspace .paint-controls-heading { margin-bottom: 5px; }
 .pitch-prep-workspace .map-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0; }
@@ -4301,7 +4201,8 @@ body:has(.pitch-prep-workspace) .site-footer { display: none; }
 .pitch-prep-workspace .paint-tool-copy strong { font-size: 10px; }
 .pitch-prep-workspace .paint-tool-copy small { font-size: 10px; }
 .pitch-prep-workspace .paint-tool span.paint-selected-mark { width: 14px; height: 14px; }
-.pitch-prep-workspace .pitch-workshop-map { width: auto; height: min(50vh, 430px); min-height: 0; max-width: 100%; }
+/* The map takes the height the column has left, so the brush panel below it stays in view. */
+.pitch-prep-workspace .pitch-workshop-map { justify-self: center; width: auto; height: 100%; max-height: 430px; min-height: 0; max-width: 100%; }
 .pitch-prep-workspace .map-actions { margin-top: 4px; }
 .map-view-controls { display: flex; align-items: center; gap: 12px; min-height: 28px; }
 .map-view-controls label { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; }
@@ -4845,4 +4746,605 @@ input[type="checkbox"]:not(.switch input):focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .setup-toast { animation: none; }
+}
+
+/* ── One-screen ball cycle ───────────────────────────────────────
+   A whole ball is planned without switching tabs or scrolling. The
+   ground's column is only as wide as the oval needs at this height; the
+   decision panel takes the rest. Bowling is one board (aim, delivery,
+   field state, readout, actions); commentary is a stage view. */
+.match-stage {
+  container: stage / inline-size;
+}
+.stage-commentary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  padding: 10px 12px;
+}
+.stage-commentary .commentary-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.stage-commentary .commentary-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+/* The ground's key opens over the corner of the stage instead of covering it. */
+.ground-key {
+  margin-left: auto;
+  padding: 6px 10px;
+  color: #c0cab9;
+  font: 10px var(--font-mono);
+  text-align: right;
+}
+.ground-key > summary {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid rgba(192, 202, 185, 0.35);
+  border-radius: 4px;
+  background: rgba(10, 20, 38, 0.75);
+  list-style: none;
+}
+.ground-key > summary::-webkit-details-marker {
+  display: none;
+}
+.ground-key[open] > summary {
+  margin-bottom: 4px;
+}
+.ground-key .ground-legend,
+.stage-body .ground-key .ground-legend {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(10, 20, 38, 0.85);
+}
+.stage-body > .boundary-switch {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border: 1px solid rgba(192, 202, 185, 0.35);
+  border-radius: 4px;
+  background: rgba(10, 20, 38, 0.75);
+  color: #c0cab9;
+  font-size: 11px;
+}
+/* A narrow stage puts the last ball on its own line and keeps playback to one row. */
+@container stage (max-width: 620px) {
+  .stage-bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .stage-bar .last-ball {
+    order: 9;
+    flex: 1 1 100%;
+  }
+  .stage-bar .tracking-button {
+    margin-left: auto;
+  }
+  .stage-tabs button {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+  .playback-controls {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .playback-controls legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .playback-controls button {
+    padding: 6px 8px;
+  }
+  .playback-hint {
+    display: none;
+  }
+  .stage-body .ground-heading .eyebrow {
+    display: block;
+    max-width: calc(50% - 95px);
+    font-size: 9px;
+    line-height: 1.3;
+  }
+}
+
+/* Quick plans: a menu over the board, not a row that pushes it down. */
+.quick-plan-menu {
+  position: relative;
+  margin-left: auto;
+  align-self: center;
+}
+.quick-plan-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--raised);
+  font-size: 11px;
+  font-weight: 700;
+  list-style: none;
+}
+.quick-plan-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.quick-plan-menu > summary::after {
+  content: "▾";
+  color: var(--muted);
+}
+.quick-plan-menu kbd {
+  font-size: 10px;
+  color: var(--muted);
+}
+.quick-plan-menu > .quick-plans {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 3px;
+  width: min(340px, 80vw);
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+.quick-plan-menu > .quick-plans button {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 5px 8px;
+  text-align: left;
+}
+.quick-plan-menu > .quick-plans button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The board: length at the left, line and the predicted path in the middle,
+   release, effort, flight and the ball at the right. */
+.plan-board {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1.5fr) minmax(210px, 1.15fr);
+  grid-template-rows: minmax(110px, 0.85fr) minmax(120px, 1fr);
+  grid-template-areas:
+    "length line release"
+    "length path effort";
+  gap: 8px;
+}
+.plan-board.with-flight {
+  grid-template-rows: minmax(100px, 0.85fr) minmax(100px, 1fr) auto;
+  grid-template-areas:
+    "length line release"
+    "length path effort"
+    "length flight flight";
+}
+/* Flight is one strip under the path and effort: its title, then a choice per setting. */
+.plan-board .flight-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.plan-board .flight-card .dial-head {
+  flex: 0 0 auto;
+}
+.plan-board > .plan-length { grid-area: length; }
+.plan-board > .plan-line { grid-area: line; }
+.plan-board > .plan-preview { grid-area: path; }
+.plan-board > .release-card { grid-area: release; }
+.plan-board > .effort-card { grid-area: effort; }
+.plan-board > .flight-card { grid-area: flight; }
+.plan-board > * {
+  min-width: 0;
+  min-height: 0;
+}
+.plan-board .dial-card {
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.plan-board .dial-surface {
+  flex: 1 1 0;
+  min-height: 48px;
+  height: auto;
+}
+/* One heading line: who is bowling to whom shortens before anything wraps. */
+.bowling-panel .plan-heading {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.bowling-panel .plan-heading > * {
+  flex: none;
+}
+.bowling-panel .plan-heading p {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The ball's condition reads along the heading. */
+.plan-heading .ball-strip {
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-left: auto;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.plan-heading .ball-strip meter {
+  width: 30px;
+}
+.plan-heading .ball-strip + .quick-plan-menu {
+  margin-left: 0;
+}
+@container plan (max-width: 900px) {
+  .plan-heading .ball-strip-age {
+    display: none;
+  }
+}
+@container plan (max-height: 560px) {
+  .plan-board .control-hint,
+  .plan-board .fatigue-hint {
+    display: none;
+  }
+}
+.plan-board .plan-preview {
+  container: path / size;
+  overflow: hidden;
+}
+.plan-board .plan-preview .history-note {
+  flex: none;
+}
+@container path (max-height: 230px) {
+  .plan-preview .history-note,
+  .plan-preview .track-legend {
+    display: none;
+  }
+}
+@container path (max-height: 170px) {
+  .plan-preview .compare-switch,
+  .plan-preview .compare-readout {
+    display: none;
+  }
+}
+.plan-outcome {
+  flex: none;
+  min-width: 0;
+}
+.plan-outcome .plan-readout {
+  margin: 0;
+  font-size: 11.5px;
+}
+.plan-outcome .plan-warnings {
+  margin: 4px 0 0;
+}
+.plan-actions .plan-summary span.illegal {
+  color: var(--warning);
+  font-weight: 700;
+}
+.decision-panel .plan-actions .keeper-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Delivery type: one line of chips, variations tagged inline. */
+.bowling-panel .delivery-family-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+.bowling-panel .delivery-family-control > legend {
+  float: left;
+  padding: 0;
+}
+.bowling-panel .family-options button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 9px;
+}
+.bowling-panel .family-options button small {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Batting: risk at the left, what the batter looks for at the right. */
+.batting-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 20px;
+  align-items: start;
+}
+.batting-risk,
+.batting-plans {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.batting-plans .plan-field {
+  margin: 0;
+}
+.batting-plans .plan-field legend {
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+.batting-plans .segmented button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.batting-risk .batting-presets {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 0;
+}
+.batting-risk .batting-presets button {
+  min-width: 0;
+  padding: 7px 6px;
+  font-size: 12px;
+}
+.batting-presets button[aria-pressed="true"] {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--on-accent);
+}
+.batting-panel .plan-heading {
+  margin-bottom: 6px;
+}
+.captain-panel .batting-panel .plan-heading p {
+  margin: 0;
+  font-size: 12px;
+}
+.choice-list {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+@media (min-width: 1024px) and (min-height: 600px) {
+  .live-grid {
+    grid-template-columns: clamp(380px, calc((100dvh - 200px) * 0.92), 58%) minmax(0, 1fr);
+  }
+  .live-match.planning .bowling-panel {
+    gap: 6px;
+  }
+  .live-match.planning .plan-board {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .stage-commentary {
+    flex: 1;
+    min-height: 0;
+  }
+  /* The surface report is taller in the narrower stage column; it scrolls
+     inside the stage so playback stays on screen. */
+  .pitch-stage-view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  /* The line's nudges sit beside its title, so the stumps view keeps the height. */
+  .plan-board > .plan-line {
+    position: relative;
+  }
+  .plan-board > .plan-line .picker-title {
+    align-self: flex-start;
+    line-height: 24px;
+  }
+  .plan-board > .plan-line .nudges {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+  .bowling-panel .plan-heading h2,
+  .batting-panel .plan-heading h2 {
+    font-size: 19px;
+  }
+}
+/* A narrow plan panel (small laptops) stacks the delivery under the aim. */
+@container plan (max-width: 700px) {
+  .plan-board,
+  .plan-board.with-flight {
+    grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1.6fr);
+    grid-template-rows: minmax(140px, 1fr) minmax(150px, 1fr) auto auto;
+    grid-template-areas:
+      "length line"
+      "length path"
+      "release effort"
+      "flight flight";
+  }
+  .plan-board .dial-surface {
+    min-height: 70px;
+  }
+}
+@media (max-width: 1023px), (max-height: 599px) {
+  .plan-board,
+  .plan-board.with-flight {
+    grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.6fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "length line"
+      "length path"
+      "release effort"
+      "flight flight";
+  }
+  .plan-board .plan-length,
+  .plan-board .plan-line {
+    min-height: 220px;
+  }
+  .plan-board .plan-preview {
+    min-height: 240px;
+  }
+  .plan-board .dial-surface {
+    min-height: 120px;
+  }
+}
+
+/* ── Setup on a laptop screen ────────────────────────────────────
+   The match and XI steps lead with their controls: the heading shares a
+   line with the step tracker, XI rows are one line each, and the XI step's
+   actions stay pinned to the bottom of the window. */
+@media (min-width: 1024px) and (max-height: 1000px) {
+  body:has(.setup-match) .site-header,
+  body:has(.setup-xi) .site-header {
+    position: static;
+  }
+  .setup-match,
+  .setup-xi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    column-gap: 16px;
+    padding-top: 16px;
+    padding-bottom: 32px;
+  }
+  .setup-match > *,
+  .setup-xi > * {
+    grid-column: 1 / -1;
+  }
+  .setup-match > .page-heading,
+  .setup-xi > .page-heading {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0 0 12px;
+  }
+  .setup-match > .setup-steps,
+  .setup-xi > .setup-steps {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 0 0 12px;
+  }
+  .setup-match .page-heading .eyebrow,
+  .setup-xi .page-heading .eyebrow,
+  .setup-match .format-badge,
+  .setup-xi .format-badge {
+    display: none;
+  }
+  .setup-match .page-heading h1,
+  .setup-xi .page-heading h1 {
+    margin: 0 0 2px;
+    font-size: clamp(24px, 3.6vh, 34px);
+  }
+  .setup-match .page-heading p:last-child,
+  .setup-xi .page-heading p:last-child {
+    font-size: 12px;
+  }
+  .setup-match .setup-panel,
+  .setup-xi .setup-panel {
+    padding: 16px 20px;
+  }
+  .setup-match .setup-bottom {
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+  .setup-xi .lineup-selectors {
+    margin-top: 0;
+  }
+  /* The XI step's actions stay in reach while the lists scroll. */
+  .setup-xi .setup-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 12px -20px -16px;
+    padding: 10px 20px;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--surface);
+    box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.25);
+  }
+  .setup-xi .setup-step-actions > button {
+    min-height: 40px;
+  }
+  /* One line per player: name and role, the three ratings side by side, then the controls. */
+  .setup-xi .xi-player-list {
+    gap: 3px;
+  }
+  .setup-xi .xi-player-list li {
+    grid-template-columns: 22px minmax(110px, 1fr) minmax(180px, 1.1fr) 50px 26px 26px;
+    gap: 6px;
+    padding: 3px 6px;
+  }
+  .setup-xi .xi-reserve-list li {
+    grid-template-columns: 22px minmax(110px, 1fr) minmax(180px, 1.1fr) 26px;
+  }
+  .setup-xi .xi-player-main {
+    gap: 0;
+  }
+  .setup-xi .xi-ratings {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .setup-xi .xi-rating {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .setup-xi .xi-order-controls {
+    grid-template-rows: none;
+    grid-template-columns: 1fr 1fr;
+  }
+  .setup-xi .xi-order-controls button,
+  .setup-xi .xi-more,
+  .setup-xi .xi-remove,
+  .setup-xi .xi-add {
+    min-height: 24px;
+  }
+  .setup-xi .xi-reserve-list {
+    max-height: 200px;
+  }
+  .setup-xi .lineup-caption {
+    margin: 2px 0 6px;
+  }
+}
+/* Below laptop width the plan sits full width under the ground: a 270 px
+   column is too narrow for the board. The sidebar's children stretch, since
+   the bowling panel is a size container with no width of its own. */
+@media (max-width: 1023px) {
+  .live-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-match.planning .match-sidebar {
+    display: flex;
+    flex-direction: column;
+  }
+  .match-sidebar {
+    align-items: stretch;
+  }
+  .bowling-panel .plan-heading,
+  .plan-heading .ball-strip {
+    flex-wrap: wrap;
+  }
+  .plan-heading .ball-strip {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+    white-space: normal;
+  }
+  .plan-heading .ball-strip-age {
+    display: none;
+  }
+  .effort-card .dial-presets {
+    flex-wrap: wrap;
+  }
 }

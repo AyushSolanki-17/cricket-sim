@@ -6,7 +6,7 @@ kind: feature
 summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
 sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/setup-toast.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
 related: [web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
-updated: 2026-10-24
+updated: 2026-10-25
 ---
 
 # Match setup (`/new`)
@@ -56,6 +56,20 @@ button is never reused as the next step's submit button mid-click. Before
 this, a click could start the match from the XI screen and skip preparation.
 During preparation the main navigation, setup recap and squad cards are
 hidden, and the workshop fills the viewport.
+
+**Laptop heights (`min-width: 1024px` and `max-height: 1000px`; `<main>`
+carries `setup-<step>`).** The match and XI steps lead with their controls:
+
+- The heading shrinks to one line beside the step tracker, without the
+  eyebrow or the T20 badge.
+- On the match step, the whole form and *Select playing XIs* sit above the
+  fold. Squad previews follow below as optional reading.
+- On the XI step, each player is one line: name and role, then BAT, BWL and
+  FLD side by side, then the controls, with ↑ and ↓ beside each other.
+  Reserves are capped at 200 px. The footer (*← Match setup* and *Continue
+  to preparation*) is sticky at the bottom of the window.
+- At 1366×657, 9 of 11 players per side are visible (it was about 3), and
+  the page height dropped from 1772 px to 1095 px.
 
 ## Playing XI (`components/panels/playing-xi.tsx`)
 
@@ -113,8 +127,11 @@ composites.
 It edits the engine-owned `PitchProfile` and `Weather`. Everything ends up
 as plain values in `MatchConfig`, so the match stays reproducible.
 
-- **Strip editor:** the full 20.12 m strip, drawn vertically at near
-  viewport height, in true proportion. It has metre rulers from both ends.
+- **Strip editor:** the full 20.12 m strip, drawn vertically in true
+  proportion. It takes the height left in its column (`minmax(0, 1fr)`,
+  at most 430 px), so step 2 (*Set your brush*) is never cut off on a
+  laptop. Before 2026-10-25 it was fixed at `min(50vh, 430px)`, which hid
+  the brush panel at 1366×657. It has metre rulers from both ends.
   Pace and spin Yorker, Full, Good, Back of Length, Short and Bouncer
   distances (`LengthBand::metres`) are marked from both ends: pace labels on
   one side, spin labels on the other, and labels from opposite ends offset
