@@ -8,7 +8,6 @@ import { useGame } from "@/components/game-provider";
 import type { MatchController } from "@/engine/controller";
 import { TossPanel } from "@/components/panels/toss-panel";
 import { LiveDecisionPanel } from "@/components/panels/live-decisions";
-import type { PlanTab } from "@/components/panels/bowling-panel";
 import { Scoreboard } from "./scoreboard";
 import { CommentaryFeed } from "./commentary-feed";
 import { MatchAnalysis } from "./match-analysis";
@@ -50,8 +49,6 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
   const [fieldSlot, setFieldSlot] = useState<HTMLDivElement | null>(null);
   const [camera, setCamera] = useState<GroundCamera | null>(null);
   const [fieldBook, setFieldBook] = useState(() => readFieldBook(id));
-  // The plan tab stays where the captain left it from ball to ball.
-  const [planTab, setPlanTab] = useState<PlanTab>("delivery");
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const motion = () => controller.setReducedMotion(media.matches);
@@ -244,12 +241,9 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
                 controller={controller}
                 view={view}
                 events={deliveries}
-                commentaryEvents={state.events}
                 submit={(command) => void controller.advance(command)}
                 auto={auto}
                 fieldDesk={fieldDesk}
-                planTab={planTab}
-                onPlanTab={setPlanTab}
               />
             ) : (
               <div className="decision-panel watching">

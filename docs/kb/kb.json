@@ -539,7 +539,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-25"
     },
     {
       "id": "overview.glossary",
@@ -645,7 +645,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-25"
     },
     {
       "id": "overview.testing",
@@ -674,7 +674,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-25"
     },
     {
       "id": "overview.workflows",
@@ -799,7 +799,7 @@
       "title": "Decision panels — bowling plan, field, batting, bowler/batter choice",
       "area": "web",
       "kind": "feature",
-      "summary": "The human decision UI — BowlingPanel tabs (Delivery, Field, Length & line, Commentary), quick plans, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.",
+      "summary": "The human decision UI — the one-screen BowlingPanel board (no tabs), quick-plan menu, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.",
       "sources": [
         "apps/web/src/components/panels/bowling-panel.tsx",
         "apps/web/src/components/panels/delivery-controls.tsx",
@@ -818,7 +818,7 @@
         "web.ball-tracking",
         "web.live-match"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-25"
     },
     {
       "id": "web.live-match",
@@ -826,7 +826,7 @@
       "title": "Live match desk — ground, playback, scoreboard, commentary",
       "area": "web",
       "kind": "feature",
-      "summary": "The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch stage tabs, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.",
+      "summary": "The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch/Commentary stage views, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.",
       "sources": [
         "apps/web/src/components/match/match-desk.tsx",
         "apps/web/src/components/match/match-stage.tsx",
@@ -850,7 +850,7 @@
         "engine.timeline-tracking",
         "overview.coordinates"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-25"
     },
     {
       "id": "web.match-setup",
@@ -880,7 +880,7 @@
         "web.architecture",
         "data.content-files"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-25"
     },
     {
       "id": "web.visual-design",

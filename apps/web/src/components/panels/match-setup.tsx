@@ -119,7 +119,7 @@ export function MatchSetup() {
   }
 
   return (
-    <main id="main" className={`page-shell${setupStep === "preparation" ? " pitch-prep-workspace" : ""}`}>
+    <main id="main" className={`page-shell setup-${setupStep}${setupStep === "preparation" ? " pitch-prep-workspace" : ""}`}>
       <SetupProgress current={setupStep} />
       <div className="page-heading">
         <div>

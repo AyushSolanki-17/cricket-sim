@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { DeliveryPreview, Handedness, SettingChoice, SideOfWicket } from "@cricket-sim/engine";
 import { useElementSize } from "@/components/use-element-size";
 import { gaugeAngle, gaugeValue, laneValue, polar, snap } from "@/game/dials";
@@ -232,56 +232,52 @@ export function EffortGauge({ effort, efforts, preview, onEffort, disabled }: {
   );
 }
 
-/** Flight for spinners: three side-on loops, from flat and quick to tossed up. */
+/** What each engine flight choice does to the ball (speed falls and revs rise with flight). */
+const FLIGHT_HINTS: Record<string, string> = {
+  "flat and quick": "quicker, skids on",
+  stock: "natural loop",
+  "tossed up": "slower, dips, more revs",
+};
+
+/**
+ * Flight for spinners: one choice per engine setting, each with its own
+ * side-on loop (higher for more flight) and what it does to the ball.
+ */
 export function FlightPicker({ flight, flights, onFlight, disabled }: {
   flight: number;
   flights: readonly SettingChoice[];
   onFlight(value: number): void;
   disabled: boolean;
 }) {
-  const [surface, size] = useElementSize<HTMLDivElement>();
-  const width = Math.max(120, size?.width ?? 240);
-  const height = Math.max(56, Math.min(size?.height ?? 100, 130));
-  const ground = height - 16;
-  const [from, to] = [14, width * 0.8];
+  const name = useId();
   const ordered = [...flights].sort((a, b) => a.value - b.value);
-  const select = (index: number) => {
-    const choice = ordered[index];
-    if (choice && !disabled) onFlight(choice.value);
-  };
-  const current = ordered.findIndex((choice) => Math.abs(choice.value - flight) < 0.006);
   return (
-    <div className="dial-surface" ref={surface}>
-      <svg className="flight-picker" viewBox={`0 0 ${width} ${height}`} style={{ width, height }} role="radiogroup" aria-label="Flight" aria-disabled={disabled}>
-        <line className="dial-marking ground" x1={0} y1={ground} x2={width} y2={ground} />
-        <rect className="dial-stump" x={width - 16} y={ground - 22} width={3} height={22} />
-        {ordered.map((choice, index) => {
-          const apex = ground - 22 - choice.value * (height - 44);
-          const selected = index === current;
-          const d = `M ${from} ${ground - 22} Q ${(from + to) / 2} ${apex} ${to} ${ground}`;
-          return (
-            <g
-              key={choice.label}
-              className={`flight-arc${selected ? " selected" : ""}`}
-              role="radio"
-              aria-checked={selected}
-              aria-label={choice.label}
-              tabIndex={selected || (current < 0 && index === 0) ? 0 : -1}
-              onClick={() => select(index)}
-              onKeyDown={(event) => {
-                const next = event.key === "ArrowRight" || event.key === "ArrowUp" ? index + 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? index - 1 : -1;
-                if (next < 0 || next >= ordered.length || next === index) return;
-                event.preventDefault();
-                select(next);
-              }}
-            >
-              <path className="flight-hit" d={d} />
-              <path className="flight-line" d={d} />
-              <text x={(from + to) / 2} y={(ground - 22 + apex) / 2 + 2}>{choice.label}</text>
-            </g>
-          );
-        })}
-      </svg>
+    <div className="flight-choices" role="radiogroup" aria-label="Flight">
+      {ordered.map((choice) => {
+        const apex = 19 - choice.value * 17;
+        const hint = FLIGHT_HINTS[choice.label];
+        return (
+          <label key={choice.label} className="flight-choice" title={hint ? `${choice.label}: ${hint}` : undefined}>
+            <input
+              type="radio"
+              className="sr-only"
+              name={name}
+              checked={Math.abs(choice.value - flight) < 0.006}
+              disabled={disabled}
+              onChange={() => onFlight(choice.value)}
+            />
+            <svg className="flight-loop" viewBox="0 0 60 26" aria-hidden="true">
+              <line className="flight-loop-ground" x1={0} y1={24} x2={60} y2={24} />
+              <rect className="flight-loop-stump" x={55} y={14} width={2} height={10} />
+              <path className="flight-loop-path" d={`M 3 15 Q 26 ${2 * apex - 15} 46 24`} />
+            </svg>
+            <span className="flight-choice-text">
+              <strong>{choice.label}</strong>
+              {hint && <small>{hint}</small>}
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }

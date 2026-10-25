@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-24
+updated: 2026-10-25
 ---
 
 # Status, calibration and known gaps
@@ -23,7 +23,7 @@ Keep this page current. It is the first place to answer "is X done?".
 | M3 human decisions | Mostly done: bowler and batter pick, bowling panel with menu and preview, batting intent plus plans, field set on the ground with engine legality. **Open:** named custom field storage (the field book is automatic, not named), direct fielder-to-position assignment |
 | M4 scorecards and analysis | Partly done: batting and bowling cards, extras, FoW, pitch and hit maps, ball inspector, tracking replays. **Open:** per-player filters, worm/Manhattan over charts |
 | M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match export (compact gzipped JSON, schema v2). **Open:** restoring event history and tracks after reload, importing a save |
-| M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. **Open:** glossary, colour-blind review of the track palette |
+| M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. One-screen laptop layout (2026-10-25): no tabs or scrolling to play a ball at 1280×680 to 1920×960; the match and XI setup steps lead with their controls. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
 
 ## Calibration (300 matches, flat pitch, Harbour Oval, MAR vs DEC, 2026-10-19)

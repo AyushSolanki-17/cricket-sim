@@ -27,19 +27,21 @@ test("a human bowls from named targets with a live planned path and ball trackin
   }
   await expect(panel).toBeVisible();
 
-  // The field is set on the ground and nowhere else; the Field tab only has the keeper.
+  // One board, no tabs: every control for the ball is on screen together.
+  await expect(panel.getByRole("tab")).toHaveCount(0);
+  for (const control of [panel.getByRole("radiogroup", { name: /^Length/ }), panel.getByRole("radiogroup", { name: /^Line/ }), panel.getByRole("slider", { name: "Effort" }), panel.getByRole("slider", { name: /^Crease position/ }), panel.getByRole("checkbox", { name: "Keeper up" }), panel.getByRole("button", { name: "Bowl this plan" })])
+    await expect(control).toBeInViewport();
+
+  // The field is set on the ground and nowhere else; the panel only has the keeper.
   await expect(page.getByRole("group", { name: /^Your field for this ball/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(9);
-  await panel.getByRole("tab", { name: "Field" }).click();
-  await expect(panel.getByRole("checkbox", { name: "Keeper up" })).toBeVisible();
   await expect(panel.getByRole("combobox")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: /^Move / })).toHaveCount(0);
-  await panel.getByRole("tab", { name: "Delivery" }).click();
 
-  // Named targets, not a free marker: a quick plan fills the controls in.
-  await panel.locator(".quick-plan-details > summary").click();
+  // Named targets, not a free marker: a quick plan from the menu fills the controls in.
+  await panel.locator(".quick-plan-menu > summary").click();
   await panel.getByRole("button", { name: /Wide yorker/ }).click();
-  await panel.getByRole("tab", { name: "Length & line" }).click();
+  await expect(panel.getByRole("button", { name: /Wide yorker/ })).toBeHidden();
   await expect(panel.getByRole("radiogroup", { name: /^Length/ }).getByRole("radio", { name: /^yorker/ })).toHaveAttribute("aria-checked", "true");
   await expect(panel.getByRole("radiogroup", { name: /^Line/ }).getByRole("radio", { name: /^wide outside off/ })).toHaveAttribute("aria-checked", "true");
   await expect(panel.locator(".plan-readout")).toContainText("(yorker)");
@@ -57,7 +59,6 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await expect(warnings).toContainText("bouncers");
   await panel.getByRole("radio", { name: "Side-on" }).click();
   await expect(panel.getByRole("img", { name: /Planned path, side view/ })).toBeVisible();
-  await panel.getByRole("tab", { name: "Delivery" }).click();
   // Effort and crease are dials, operable from the keyboard.
   const effort = panel.getByRole("slider", { name: "Effort" });
   await effort.focus();
@@ -75,16 +76,11 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await panel.getByRole("button", { name: "Bowl this plan" }).click();
   // The next plan can be compared with the last ball, aimed and bowled.
-  await panel.getByRole("tab", { name: "Length & line" }).click();
   await expect(panel.getByRole("switch", { name: /^Compare last ball/ })).toBeChecked();
   await expect(panel.getByRole("img", { name: /with the last ball aimed and bowled/ })).toBeVisible();
   await expect(panel.locator(".compare-readout")).toContainText("Last ball:");
-  await panel.getByRole("tab", { name: "Delivery" }).click();
-  // The tab the captain was on is kept for the next ball.
-  await expect(panel.getByRole("tab", { name: "Delivery" })).toHaveAttribute("aria-selected", "true");
 
   // The predicted path opens in a full window, against every ball of the over so far.
-  await panel.getByRole("tab", { name: "Length & line" }).click();
   await panel.getByRole("button", { name: /Full window/ }).click();
   const full = page.getByRole("dialog", { name: "Predicted path" });
   await expect(full.getByRole("radio", { name: /^This over \(1\)/ })).toHaveAttribute("aria-checked", "true");
@@ -112,7 +108,6 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await expect(full.locator(".plan-readout")).not.toHaveText(before ?? "");
   await full.getByRole("button", { name: /^Close/ }).click();
   await expect(full).toBeHidden();
-  await panel.getByRole("tab", { name: "Delivery" }).click();
 
   // After the ball, the whole over is tracked together, with each ball a click away.
   await page.getByRole("button", { name: "Ball tracking", exact: true }).click();
@@ -138,7 +133,6 @@ test("a field the captain moves is saved and comes back for the same bowler and 
   const panel = page.getByRole("region", { name: "Bowling plan" });
   await page.getByRole("button", { name: /^Auto/ }).first().click();
   await expect(panel).toBeVisible();
-  await panel.getByRole("tab", { name: "Field" }).click();
 
   // Move a fielder with the keyboard, then bowl with that field.
   const fielder = page.getByRole("button", { name: /^Move / }).first();
@@ -150,11 +144,45 @@ test("a field the captain moves is saved and comes back for the same bowler and 
 
   // Next ball: whether the strike rotated or not, this bowler's saved field is back.
   await expect(panel.getByRole("button", { name: "Bowl this plan" })).toBeEnabled();
-  await expect(panel.getByRole("tab", { name: "Field" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("group", { name: /^Your field for this ball/ })).toBeVisible();
   await expect(panel.locator(".plan-summary")).toContainText("custom");
   // Saved for this bowler, batter and end, so it survives a reload too.
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem("cricket-sim.field-book.v1") ?? "{}"));
   expect(book.book.entries).toHaveLength(1);
   expect(book.book.entries[0].field.name).toContain("custom");
+});
+
+test("a whole ball is planned on one screen of a small laptop", async ({ page }) => {
+  // 1366 × 768, the most common laptop screen, less the browser's own bars.
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await page.goto("/new");
+  await page.getByLabel("Match seed", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "Select playing XIs" }).click();
+  await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeInViewport();
+  await page.getByRole("button", { name: "Continue to preparation" }).click();
+  await expect(page.getByRole("slider", { name: "Brush impact" })).toBeInViewport();
+  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await bowlFirst(page);
+  const panel = page.getByRole("region", { name: "Bowling plan" });
+  await page.getByRole("button", { name: /^Auto/ }).first().click();
+  await expect(panel).toBeVisible();
+  for (const control of [
+    panel.getByRole("button", { name: "seam-up" }),
+    panel.getByRole("radiogroup", { name: /^Length/ }),
+    panel.getByRole("radiogroup", { name: /^Line/ }),
+    panel.getByRole("img", { name: /^Planned path/ }),
+    panel.getByRole("slider", { name: /^Crease position/ }),
+    panel.getByRole("slider", { name: "Effort" }),
+    panel.getByRole("checkbox", { name: "Keeper up" }),
+    panel.getByRole("button", { name: "Bowl this plan" }),
+    page.getByRole("group", { name: /^Your field for this ball/ }),
+  ])
+    await expect(control).toBeInViewport({ ratio: 0.99 });
+  // Nothing on the desk scrolls or is cut off.
+  const overflow = await page.evaluate(() => {
+    const board = document.querySelector(".plan-board");
+    const doc = document.scrollingElement;
+    return { page: doc!.scrollHeight - doc!.clientHeight, board: board ? board.scrollHeight - board.clientHeight : -1 };
+  });
+  expect(overflow).toEqual({ page: 0, board: 0 });
 });

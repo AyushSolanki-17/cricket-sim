@@ -3,10 +3,10 @@ id: web.decision-panels
 title: Decision panels — bowling plan, field, batting, bowler/batter choice
 area: web
 kind: feature
-summary: The human decision UI — BowlingPanel tabs (Delivery, Field, Length & line, Commentary), quick plans, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.
+summary: The human decision UI — the one-screen BowlingPanel board (no tabs), quick-plan menu, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.
 sources: [apps/web/src/components/panels/bowling-panel.tsx, apps/web/src/components/panels/delivery-controls.tsx, apps/web/src/components/panels/live-decisions.tsx, apps/web/src/components/panels/plan-tracking.tsx, apps/web/src/game/bowling-plan.ts, apps/web/src/game/dials.ts, apps/web/src/game/field-book.ts, apps/web/src/storage/matches.ts]
 related: [engine.bowling, engine.batting, engine.fielding-running, api.session, web.ball-tracking, web.live-match]
-updated: 2026-10-21
+updated: 2026-10-25
 ---
 
 # Decision panels
@@ -21,8 +21,10 @@ typed command errors. **No metre value is hard-coded in the UI.**
 - **Same again** (Enter) resubmits `previous`.
 - For `bowl`, both use the field shown on the ground. What is shown is
   always what is set.
-- The header and the *Auto / Same again / Bowl this plan* bar never move,
-  and the chosen tab persists from ball to ball.
+- The header and the *Auto / Same again / Bowl this plan* bar never move.
+- **No tabs.** Every control for one ball is on screen at once, on laptop
+  screens from 1280×680 up (see the layout audit in
+  [live-match.md](live-match.md)).
 
 ## Bowler and batter choice (`live-decisions.tsx`)
 
@@ -30,14 +32,47 @@ typed command errors. **No metre value is hard-coded in the UI.**
 recommendation highlighted. `choose_batter` defaults to `incoming`; any of
 `candidates` may go in instead. Both use compact cards.
 
-## Bowling panel (`bowling-panel.tsx`), tabs `PlanTab`
+## Bowling panel (`bowling-panel.tsx`): one board
 
-| Tab | Contents |
-|---|---|
-| **Delivery** | Quick plans (number keys select them; collapsed list) · delivery-type chips from `menu.families` (variations marked as disguised) · three dials (`delivery-controls.tsx`, geometry in `game/dials.ts`) · preview warnings · ball condition meters (shine, rough, moisture, from `live.ball`) · deliveries in the current spell as workload context |
-| **Field** | *Keeper up*, field legality from `previewField` (with the engine's `problem` text), and the saved-field note. **There is no field picker; the field is set on the ground** |
-| **Length & line** | Length picker beside the line picker and the predicted path |
-| **Commentary** | The feed, while bowling |
+Until 2026-10-25 the panel had four tabs: Delivery, Field, Length & line and
+Commentary. Planning one ball took two or three tab switches. It is now a
+single board:
+
+```
+Plan the ball · bowler to batter (RHB) · bouncers left · [Ball: shine, rough, moisture] [Quick plans ▾ 1–8]
+Delivery type: [seam-up] [outswinger] … [off-cutter VARIATION]
+┌ Length ──┐┌ Line at the stumps ──┐┌ Release (over/around, crease) ┐
+│ zones    ││ corridors · nudges   │└───────────────────────────────┘
+│ + path   │├ Predicted path ──────┤┌ Effort (presets, gauge) ──────┐
+│ nudges   ││ view · ⤢ · compare   │└───────────────────────────────┘
+│          │├ Flight (spinners): [⌒ flat and quick] [⌒ stock] [⌒ tossed up] ┤
+└──────────┘└──────────────────────────────────────────────────────┘
+Readout: km/h · release · pitches · line · verdict · swing/seam (+ warnings)
+Plan label / field name · legality · "drag fielders on the ground"  [Keeper up] [Auto] [Same again] [Bowl this plan]
+```
+
+- **Quick plans** are a `<details>` menu (`QuickPlanMenu`) that opens over
+  the board, so it never pushes the controls down. Number keys 1–n still
+  pick them, and choosing one closes the menu.
+- **Delivery type**: one line of chips from `menu.families`. Variations
+  carry an inline *VARIATION* tag.
+- **Board grid** (`.plan-board`): length | line above the predicted path |
+  release above effort; for spinners a flight strip spans the path and
+  effort columns underneath. Dial surfaces take the
+  height that is free. When the panel is under 700 px wide (container
+  `plan`), the delivery dials move under the aim. Below 1024×600 the board
+  stacks and the page scrolls.
+- **Ball condition** meters sit in the heading. The ball's age is in the
+  tooltip when the panel is under 900 px wide.
+- **Field:** *Keeper up* sits in the action bar. The summary line under the
+  plan label shows the field's name, *(saved)* when the field book supplied
+  it, and the legality from `previewField`: "legal, n of max outside the
+  circle", or the engine's `problem` in the warning colour. **There is no
+  field picker; the field is set on the ground.**
+- **Readout and warnings** sit under the board, once, for every view.
+- On short panels (container `plan` under 560 px tall), the release and
+  fatigue hints are hidden first. The history note and the track legend are
+  hidden when the predicted-path card is short (container `path`).
 
 ### Dials (`ReleasePicker`, `EffortGauge`, `FlightPicker`)
 
@@ -48,7 +83,15 @@ recommendation highlighted. `choose_batter` defaults to `incoming`; any of
   not derived in the UI.
 - **Effort:** a gauge from 50% to full. The preview's speed is in the
   centre, and the named efforts are ticks and quick buttons.
-- **Flight** (spinners): three side-on loops (a radiogroup).
+- **Flight** (spinners): one choice per engine setting (`menu.flights`,
+  ordered by value), in a native radio group. Each choice has its own small
+  side-on loop, higher for more flight, plus the label and a one-line note
+  on what it does: *flat and quick* "quicker, skids on", *stock* "natural
+  loop", *tossed up* "slower, dips, more revs". The notes describe the
+  engine's effect (speed × (1 − 0.08·flight), revs × (1 + 0.1·flight)); the
+  preview readout shows the actual speed. Before 2026-10-25 the three loops
+  were drawn on top of each other in one short SVG, so at laptop heights
+  they looked the same and their labels overlapped.
 - Release and effort are `role="slider"` (arrow keys, Home/End).
 
 ### Length & line
@@ -109,6 +152,12 @@ and yorker, bouncer and similar plans where the bowler has them.
   mirror for left-handers.
 
 ## Batting panel (`LiveDecisionPanel` for `bat`)
+
+One heading line, then two columns (`.batting-board`, `auto-fit`, 260 px
+minimum): risk at the left (sliders and the presets, which show
+`aria-pressed` when the sliders match them) and plans at the right. The
+full explanation is in the heading's tooltip. The batting decision and the
+commentary below it fit together at 1280×680 and up.
 
 - **Aggression** slider (Defend → Attack) and **running** slider (Safe →
   Aggressive). Both default to recommended or previous. Unset means "AI

@@ -558,3 +558,75 @@ instead.
 this workspace's `exports/` folder and granting write access. Browser support,
 permission persistence and export contents still need a manual check in the
 target browser.
+
+## One screen per ball on laptop screens (25 October 2026)
+
+**Objective:** a player on an ordinary laptop plays a whole ball, batting or
+bowling, without switching tabs or scrolling, and keeps every in-depth
+control.
+
+**Audit before the change** (Playwright, viewports equal to laptop screens
+less the browser's bars: 1280×680, 1366×657, 1440×790, 1536×730, 1920×960).
+The desk never page-scrolled, but:
+
+- Bowling took 2–3 tab switches: type, release and effort were on
+  *Delivery*, length and line on *Length & line*, keeper-up alone on
+  *Field*, and commentary on a fourth tab.
+- At 1366×657 the panel clipped content: Effort's last preset was cut off
+  and the gauge overlapped the ball strip. The batting panel hid its footwork
+  plans and the Defend/Rotate/Attack/Go big presets under the action bar.
+- The stage took 60% of the width while the oval's width is set by the
+  height, which left about 450 px empty beside it at 1366.
+- Setup: *Match* was 2.7 screens tall. *Playing XI* was 2.7 screens and
+  showed about 3 players per side. *Pitch* cut off step 2 (*Set your brush*).
+- At ≤500 px the bowling panel collapsed to 0 px wide (an inline-size
+  container in a shrink-to-fit flex column), and a portrait tablet got a
+  270 px plan column.
+
+**Scope:**
+
+- **Live desk:** the stage column is sized to the ground's height.
+- **Bowling:** one board with no tabs (see
+  [kb/web/decision-panels.md](kb/web/decision-panels.md)). Quick plans are a
+  menu. Keeper-up and field legality are in the action bar.
+- **Commentary** is a stage view.
+- **Batting** uses two columns.
+- **Stage:** the boundary switch and the symbol key are chips on the ground.
+  Playback stays on one row on a narrow stage.
+- **Setup at laptop heights:** a one-line heading beside the step tracker,
+  one-line XI rows and a sticky XI footer. The pitch map flexes to the height
+  available.
+- **Below 1024 px:** the plan sits full width under the ground.
+
+Presentation only: no engine call, command or state hash changes.
+
+**Interfaces:** `PlanTab` and the `planTab`, `onPlanTab` and
+`commentaryEvents` props were removed. `BowlingPanel` no longer renders the
+commentary. `MatchStage`'s view is `"ground" | "pitch" | "commentary"`.
+`<main>` on `/new` carries `setup-<step>`.
+
+**Validation:**
+
+- After the change, every live screen at all five sizes shows no page
+  scroll and no overflow in the board: bowling pace and spin, quick-plan
+  menu, commentary view, batting, bowler choice, toss and complete.
+- XI at 1366×657: 9 of 11 per side are in view, with Continue pinned. The
+  page dropped from 1772 px to 1095 px.
+- Pitch: the brush panel is in view at all sizes.
+- 820×1100 and 390×844: no horizontal scroll.
+- `pnpm web:check` passes (one pre-existing lint warning in
+  `match-export-button.tsx`).
+- e2e: `bowling-plan.spec.ts` was updated for the board. It has a new test,
+  *a whole ball is planned on one screen of a small laptop* (1366×657), and
+  all 3 pass.
+- The full suite has 18 passing tests and 1 failure. The failure is the
+  known *fits a tablet … accessible fielder list* test, which expects the
+  removed "Player positions" list.
+
+**Remaining:**
+
+- No check on a physical laptop, and no check at browser zoom levels above
+  100%.
+- The line view stays short (about 50–60 px drawn) at 1366×657. The full
+  window (⤢) is the large view.
+- The setup *Match* step still scrolls to show the optional squad previews.

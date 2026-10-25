@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { BowlingMenu, BowlingOrders, Command, Decision, DeliveryEvent, DeliveryPreview, Event, FieldPreview, FieldSetting, Handedness, LengthBand, LineBand, MatchView, PlanWarning, TrackPoint, Vec2 } from "@cricket-sim/engine";
+import type { BowlingMenu, BowlingOrders, Command, Decision, DeliveryEvent, DeliveryPreview, FieldPreview, FieldSetting, Handedness, LengthBand, LineBand, MatchView, PlanWarning, TrackPoint, Vec2 } from "@cricket-sim/engine";
 import type { MatchController } from "@/engine/controller";
 import { LENGTH_NUDGE, LINE_NUDGE, defaultPlan, intentFromPlan, lengthMetres, lineMetres, planFromIntent, quickPlans, type BowlingPlan } from "@/game/bowling-plan";
 import { deliveryKind } from "@/game/delivery-label";
@@ -11,7 +11,6 @@ import { PitchSurface, TrackDrawing, TrackLegend, TrackOverlay, ViewSwitch, type
 import { createPortal } from "react-dom";
 import type { GroundCamera } from "@/components/ground/draw-ground";
 import { FieldOverlay, fieldPeople } from "@/components/ground/field-overlay";
-import { CommentaryFeed } from "@/components/match/commentary-feed";
 import { useElementSize } from "@/components/use-element-size";
 import { EffortGauge, FlightPicker, ReleasePicker } from "./delivery-controls";
 import { PlanTrackingDialog } from "./plan-tracking";
@@ -203,6 +202,32 @@ function LinePicker({ menu, hand, plan, preview, history, batterHeight, onPick, 
   );
 }
 
+/** Quick plans in a menu that opens over the board, so it never pushes the controls down. Number keys pick them too. */
+function QuickPlanMenu({ quick, disabled, onPick }: { quick: ReturnType<typeof quickPlans>; disabled: boolean; onPick(plan: BowlingPlan): void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="quick-plan-menu" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Quick plans <kbd>1–{quick.length}</kbd></summary>
+      <div className="quick-plans" aria-label="Quick plans">
+        {quick.map((item, index) => (
+          <button
+            key={item.key}
+            type="button"
+            title={item.label}
+            disabled={disabled}
+            onClick={() => {
+              onPick(item.plan);
+              setOpen(false);
+            }}
+          >
+            <kbd>{index + 1}</kbd> <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function initialPlan(menu: BowlingMenu, decision: BowlDecision): BowlingPlan {
   const previous = decision.previous?.delivery;
   if (previous?.type === "plan") return planFromIntent(menu, previous.intent);
@@ -229,14 +254,6 @@ export type FieldDesk = {
   save(field: FieldSetting): void;
 };
 
-export type PlanTab = "delivery" | "field" | "aim" | "commentary";
-const PLAN_TABS: Array<[PlanTab, string]> = [
-  ["delivery", "Delivery"],
-  ["field", "Field"],
-  ["aim", "Length & line"],
-  ["commentary", "Commentary"],
-];
-
 type FieldSource = "saved" | "ai" | "preset" | "custom";
 type FieldChoice = { field: FieldSetting; source: FieldSource };
 
@@ -244,7 +261,7 @@ function customName(name: string): string {
   return `${name.split(" · custom")[0]} · custom`;
 }
 
-export function BowlingPanel({ decision, disabled, submit, controller, view, events, commentaryEvents, fieldDesk, tab, onTab }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; commentaryEvents: readonly Event[]; fieldDesk: FieldDesk; tab: PlanTab; onTab(tab: PlanTab): void }) {
+export function BowlingPanel({ decision, disabled, submit, controller, view, events, fieldDesk }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; fieldDesk: FieldDesk }) {
   const { options } = decision;
   const menu = options.menu;
   const spin = menu.flights.length > 0;
@@ -407,6 +424,11 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
       {fine("Towards leg", { lineNudge: plan.lineNudge - LINE_NUDGE })}
     </>
   );
+  const fieldText = fieldResolved
+    ? fieldResolved.legal
+      ? `legal, ${fieldResolved.outside_circle} of ${options.max_outside_circle} outside the circle`
+      : fieldResolved.problem ?? "illegal field"
+    : "checking the field…";
   return (
     <section className="decision-panel bowling-panel" aria-label="Bowling plan" onKeyDown={quickKeys}>
       <div className="plan-heading">
@@ -416,174 +438,132 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
         </p>
         <span className="badge">{options.bouncers_left} bouncer{options.bouncers_left === 1 ? "" : "s"} left</span>
         {options.free_hit && <span className="badge badge-alert">Free hit</span>}
-      </div>
-
-      <div className="tabs plan-tabs" role="tablist" aria-label="Plan">
-        {PLAN_TABS.map(([key, name]) => (
-          <button key={key} type="button" role="tab" id={`plan-tab-${key}`} aria-controls={`plan-${key}`} aria-selected={tab === key} onClick={() => onTab(key)}>
-            {name}
-          </button>
-        ))}
-      </div>
-
-      {tab === "delivery" && (
-        <div role="tabpanel" id="plan-delivery" aria-labelledby="plan-tab-delivery" className="plan-tab plan-delivery">
-          <details className="quick-plan-details">
-            <summary>Quick plans <span>{quick.length} available · number keys 1–{quick.length}</span></summary>
-            <div className="quick-plans" aria-label="Quick plans">
-              {quick.map((item, index) => (
-                <button key={item.key} type="button" title={item.label} disabled={disabled} onClick={() => setPlan(item.plan)}>
-                  <kbd>{index + 1}</kbd> <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </details>
-          <fieldset className="delivery-family-control">
-            <legend>Delivery type</legend>
-            <div className="family-options">
-              {menu.families.map((choice) => (
-                <button key={choice.family} type="button" disabled={disabled} aria-pressed={plan.family === choice.family} onClick={() => update({ family: choice.family })}>
-                  {choice.label}{choice.variation && <small>variation</small>}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <div className={`delivery-dials${spin ? " with-flight" : ""}`}>
-            <section className="dial-card release-card" aria-label="Release">
-              <div className="dial-head">
-                <strong>Release</strong>
-                <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
-              </div>
-              <ReleasePicker hand={hand} preview={preview} side={plan.side} crease={plan.crease} creases={menu.creases} natural={menu.natural_crease} onSide={(side) => update({ side })} onCrease={(crease) => update({ crease })} disabled={disabled} />
-              <p className="control-hint" title="Delivering away from the natural spot costs accuracy; wide of the crease risks a back-foot no-ball.">{creaseName} · off natural costs accuracy</p>
-            </section>
-            <section className="dial-card effort-card" aria-label="Effort">
-              <div className="dial-head">
-                <strong>Effort</strong>
-                <div className="dial-presets">
-                  {menu.efforts.map((choice) => (
-                    <button key={choice.label} type="button" disabled={disabled} aria-pressed={Math.abs(plan.effort - choice.value) < 0.006} onClick={() => update({ effort: choice.value })}>{choice.label}</button>
-                  ))}
-                </div>
-              </div>
-              <EffortGauge effort={plan.effort} efforts={menu.efforts} preview={preview} onEffort={(effort) => update({ effort })} disabled={disabled} />
-              <p className="fatigue-hint" title="Fatigue affects execution automatically.">Spell {Math.floor(spellDeliveries / 6)}.{spellDeliveries % 6} ov · fatigue applies</p>
-            </section>
-            {spin && (
-              <section className="dial-card flight-card" aria-label="Flight">
-                <div className="dial-head"><strong>Flight</strong></div>
-                <FlightPicker flight={plan.flight} flights={menu.flights} onFlight={(flight) => update({ flight })} disabled={disabled} />
-              </section>
-            )}
-          </div>
-          {preview && preview.warnings.length > 0 && (
-            <ul className="plan-warnings">{preview.warnings.map((warning) => <li key={warning}>{WARNINGS[warning]}</li>)}</ul>
-          )}
-          {ballCondition && (
-            <div className="ball-strip" aria-label="Ball condition" title="Shine and roughness affect swing; moisture affects grip.">
-              <strong>Ball</strong>
-              {ballMetrics.map((metric) => (
-                <label key={metric.label}>
-                  {metric.label}
-                  <meter min={0} max={1} value={metric.value} />
-                  <span>{Math.round(metric.value * 100)}%</span>
-                </label>
-              ))}
-              <span className="ball-strip-age">{ballCondition.legal_deliveries} balls old</span>
-            </div>
-          )}
+      {ballCondition && (
+        <div className="ball-strip" aria-label="Ball condition" title={`Shine and roughness affect swing; moisture affects grip. ${ballCondition.legal_deliveries} balls old.`}>
+          <strong>Ball</strong>
+          {ballMetrics.map((metric) => (
+            <label key={metric.label}>
+              {metric.label}
+              <meter min={0} max={1} value={metric.value} />
+              <span>{Math.round(metric.value * 100)}%</span>
+            </label>
+          ))}
+          <span className="ball-strip-age">{ballCondition.legal_deliveries} balls old</span>
         </div>
       )}
+        <QuickPlanMenu quick={quick} disabled={disabled} onPick={setPlan} />
+      </div>
 
-      {tab === "field" && (
-        <div role="tabpanel" id="plan-field" aria-labelledby="plan-tab-field" className="plan-tab plan-field-tab">
-          {choice && (
-            <label className="keeper-toggle">
-              <input type="checkbox" disabled={disabled} checked={choice.field.keeper_up} onChange={(event) => setChoice({ source: "custom", field: { ...choice.field, keeper_up: event.target.checked, name: customName(choice.field.name) } })} /> Keeper up
+      <fieldset className="delivery-family-control">
+        <legend>Delivery type</legend>
+        <div className="family-options">
+          {menu.families.map((choice) => (
+            <button key={choice.family} type="button" disabled={disabled} aria-pressed={plan.family === choice.family} onClick={() => update({ family: choice.family })}>
+              {choice.label}{choice.variation && <small>variation</small>}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Every control for one ball on one board: aim at the left, how it is delivered at the right. */}
+      <div className={`plan-board${spin ? " with-flight" : ""}`}>
+        <div className="plan-card plan-length">
+          <LengthPicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.pitched} disabled={disabled} onPick={(length) => update({ length, lengthNudge: 0 })} />
+          <div className="nudges" aria-label="Fine-tune length">
+            {fine("Fuller", { lengthNudge: plan.lengthNudge - LENGTH_NUDGE })}
+            {fine("Shorter", { lengthNudge: plan.lengthNudge + LENGTH_NUDGE })}
+          </div>
+        </div>
+        <div className="plan-card plan-line">
+          <LinePicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.stumps} batterHeight={striker?.physical.height_m} disabled={disabled} onPick={(line) => update({ line, lineNudge: 0 })} />
+          <div className="nudges" aria-label="Fine-tune line">
+            {fine("Wider", { lineNudge: plan.lineNudge + LINE_NUDGE })}
+            {fine("Towards leg", { lineNudge: plan.lineNudge - LINE_NUDGE })}
+          </div>
+        </div>
+        <div className="plan-card plan-preview" aria-live="polite">
+          <div className="plan-preview-head">
+            <strong>Predicted path</strong>
+            <ViewSwitch value={previewView} onChange={setPreviewView} views={["behind", "keeper", "side"]} compact />
+            <button type="button" className="expand-button" aria-haspopup="dialog" aria-label="Full window: the predicted path against every ball of the over" title="Full window: the predicted path against every ball of the over" onClick={() => setFullPath(true)}>
+              <span aria-hidden="true">⤢</span>
+            </button>
+          </div>
+          {lastBall && (
+            <label className="switch compare-switch">
+              <input type="checkbox" role="switch" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
+              Compare last ball ({lastBall.record.over}.{lastBall.record.ball}{lastBall.record.striker !== decision.striker ? ", to the other batter" : ""})
             </label>
           )}
-          <p className={`field-status${fieldLegal === false ? " illegal" : ""}`} role="status">
-            {fieldResolved ? (fieldResolved.legal ? `Legal · ${fieldResolved.outside_circle} outside the circle (at most ${options.max_outside_circle}).` : fieldResolved.problem ?? "Illegal field") : "Checking the field…"}
-          </p>
-          <p className="plan-caption">Set the field on the ground: drag a fielder, or focus one and use the arrow keys. Fielders stay inside the boundary.</p>
-          <p className="plan-caption">
-            {savedInUse
-              ? `Your saved field for ${bowler?.name ?? "this bowler"} is back in place.`
-              : "Fields you change are saved for this bowler, batter and end, and come back when they meet again."}
-          </p>
-        </div>
-      )}
-
-      {tab === "aim" && (
-        <div role="tabpanel" id="plan-aim" aria-labelledby="plan-tab-aim" className="plan-tab plan-aim-tab">
-          <div className="plan-card plan-length">
-            <LengthPicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.pitched} disabled={disabled} onPick={(length) => update({ length, lengthNudge: 0 })} />
-            <div className="nudges" aria-label="Fine-tune length">
-              {fine("Fuller", { lengthNudge: plan.lengthNudge - LENGTH_NUDGE })}
-              {fine("Shorter", { lengthNudge: plan.lengthNudge + LENGTH_NUDGE })}
-            </div>
-          </div>
-          <div className="plan-card plan-line">
-            <LinePicker menu={menu} hand={hand} plan={plan} preview={preview} history={history.stumps} batterHeight={striker?.physical.height_m} disabled={disabled} onPick={(line) => update({ line, lineNudge: 0 })} />
-            <div className="nudges" aria-label="Fine-tune line">
-              {fine("Wider", { lineNudge: plan.lineNudge + LINE_NUDGE })}
-              {fine("Towards leg", { lineNudge: plan.lineNudge - LINE_NUDGE })}
-            </div>
-          </div>
-          <div className="plan-card plan-preview" aria-live="polite">
-            <div className="plan-preview-head">
-              <strong>Predicted path</strong>
-              <ViewSwitch value={previewView} onChange={setPreviewView} views={["behind", "keeper", "side"]} compact />
-              <button type="button" className="expand-button" aria-haspopup="dialog" aria-label="Full window: the predicted path against every ball of the over" title="Full window: the predicted path against every ball of the over" onClick={() => setFullPath(true)}>
-                <span aria-hidden="true">⤢</span>
-              </button>
-            </div>
-            {lastBall && (
-              <label className="switch compare-switch">
-                <input type="checkbox" role="switch" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
-                Compare last ball ({lastBall.record.over}.{lastBall.record.ball}{lastBall.record.striker !== decision.striker ? ", to the other batter" : ""})
-              </label>
-            )}
-            {preview ? (
-              <>
-                <TrackDrawing
-                  key={previewView}
-                  hand={hand}
-                  batterHeight={striker?.physical.height_m}
-                  view={previewView}
-                  animate={false}
-                  layers={comparing ? [{ track: lastBall.tracking.intended, kind: "intended" }, { track: lastBall.tracking.actual, kind: "actual" }, { track: preview.track, kind: "plan" }] : [{ track: preview.track, kind: "plan" }]}
-                  label={`Planned path, ${previewView} view${comparing ? ", with the last ball aimed and bowled" : ""}`}
-                />
-                {comparing && (
-                  <>
-                    <TrackLegend kinds={["plan", "intended", "actual"]} />
-                    <p className="compare-readout">Last ball: {lastVerdict ?? "no comparison"}</p>
-                  </>
-                )}
-                {readout}
-              </>
-            ) : (
-              <p className="plan-caption">{previewError ?? "Working out the path…"}</p>
-            )}
-          </div>
+          {preview ? (
+            <>
+              <TrackDrawing
+                key={previewView}
+                hand={hand}
+                batterHeight={striker?.physical.height_m}
+                view={previewView}
+                animate={false}
+                layers={comparing ? [{ track: lastBall.tracking.intended, kind: "intended" }, { track: lastBall.tracking.actual, kind: "actual" }, { track: preview.track, kind: "plan" }] : [{ track: preview.track, kind: "plan" }]}
+                label={`Planned path, ${previewView} view${comparing ? ", with the last ball aimed and bowled" : ""}`}
+              />
+              {comparing && (
+                <>
+                  <TrackLegend kinds={["plan", "intended", "actual"]} />
+                  <p className="compare-readout">Last ball: {lastVerdict ?? "no comparison"}</p>
+                </>
+              )}
+            </>
+          ) : (
+            <p className="plan-caption">{previewError ?? "Working out the path…"}</p>
+          )}
           <p className="history-note">
             {history.count ? `Marks: this bowler's ${history.count} earlier ball${history.count === 1 ? "" : "s"} to this batter (bold), to others (faint). ✕ wicket, ■ boundary.` : "Planned, not promised: the actual ball depends on the bowler's control, the pitch and the ball."}
           </p>
         </div>
-      )}
+        <section className="dial-card release-card" aria-label="Release">
+          <div className="dial-head">
+            <strong>Release</strong>
+            <Segmented label="Side of the wicket" short="Side" disabled={disabled} value={plan.side} onChange={(side) => update({ side })} options={[{ value: "Over", label: "Over" }, { value: "Around", label: "Around" }]} />
+          </div>
+          <ReleasePicker hand={hand} preview={preview} side={plan.side} crease={plan.crease} creases={menu.creases} natural={menu.natural_crease} onSide={(side) => update({ side })} onCrease={(crease) => update({ crease })} disabled={disabled} />
+          <p className="control-hint" title="Delivering away from the natural spot costs accuracy; wide of the crease risks a back-foot no-ball.">{creaseName} · off natural costs accuracy</p>
+        </section>
+        <section className="dial-card effort-card" aria-label="Effort">
+          <div className="dial-head">
+            <strong>Effort</strong>
+            <div className="dial-presets">
+              {menu.efforts.map((choice) => (
+                <button key={choice.label} type="button" disabled={disabled} aria-pressed={Math.abs(plan.effort - choice.value) < 0.006} onClick={() => update({ effort: choice.value })}>{choice.label}</button>
+              ))}
+            </div>
+          </div>
+          <EffortGauge effort={plan.effort} efforts={menu.efforts} preview={preview} onEffort={(effort) => update({ effort })} disabled={disabled} />
+          <p className="fatigue-hint" title="Fatigue affects execution automatically.">Spell {Math.floor(spellDeliveries / 6)}.{spellDeliveries % 6} ov · fatigue applies</p>
+        </section>
+        {spin && (
+          <section className="dial-card flight-card" aria-label="Flight">
+            <div className="dial-head"><strong>Flight</strong></div>
+            <FlightPicker flight={plan.flight} flights={menu.flights} onFlight={(flight) => update({ flight })} disabled={disabled} />
+          </section>
+        )}
+      </div>
 
-      {tab === "commentary" && (
-        <div role="tabpanel" id="plan-commentary" aria-labelledby="plan-tab-commentary" className="plan-tab plan-commentary">
-          <CommentaryFeed events={commentaryEvents} />
-        </div>
-      )}
+      <div className="plan-outcome">
+        {readout ?? <p className="plan-readout">{previewError ?? "Working out the path…"}</p>}
+      </div>
 
       <div className="decision-actions plan-actions">
         <p className="plan-summary" title={intent.label}>
           <strong>{intent.label}</strong>
-          <span>{field ? field.name : "AI field"}{fieldLegal === false ? " · illegal" : ""}</span>
+          <span className={fieldLegal === false ? "illegal" : undefined} role="status" title="Set the field on the ground: drag a fielder, or focus one and use the arrow keys. Fields you change are saved for this bowler, batter and end.">
+            {field ? field.name : "AI field"}{savedInUse ? " (saved)" : ""} · {fieldText} · drag fielders on the ground
+          </span>
         </p>
+        {choice && (
+          <label className="keeper-toggle">
+            <input type="checkbox" disabled={disabled} checked={choice.field.keeper_up} onChange={(event) => setChoice({ source: "custom", field: { ...choice.field, keeper_up: event.target.checked, name: customName(choice.field.name) } })} /> Keeper up
+          </label>
+        )}
         <button className="auto-button" disabled={disabled || fieldLegal === false} onClick={() => bowl(decision.recommended.delivery)}>
           Auto <span aria-hidden="true">→</span>
         </button>
