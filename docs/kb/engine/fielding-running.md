@@ -6,7 +6,7 @@ kind: feature
 summary: Field placements (27 named positions, batter-polar), field legality checks, the interception race, catch/pickup/throw/direct-hit formulas, keeper and bowler specifics, and the run-decision race model.
 sources: [engine/src/fielding/mod.rs, engine/src/running.rs, engine/src/sim/delivery.rs, engine/src/rules/mod.rs]
 related: [engine.tactics-ai, engine.rules, overview.coordinates, web.decision-panels, engine.delivery-pipeline]
-updated: 2026-10-21
+updated: 2026-10-26
 ---
 
 # Fields, fielding and running
@@ -66,7 +66,7 @@ ball's path. The first one who can get there in time, standing or diving
 |---|---|
 | Reaction time | `0.30 − 0.12·reaction − 0.05·anticipation + delay` s |
 | Time to cover d | constant acceleration up to `vmax` (`time_to_cover`), using `physical.accel_ms2` and `sprint_ms` |
-| Catch probability | `(0.975 − 0.05(1−skill))·(1 − difficulty·(1.05 − 0.55·skill))`, clamped 0.02–0.99. Difficulty = `0.25·speed + 0.2·run + height (0.25 if the ball is below 0.35 m or above 2.1 m) + tight (0.45 for a dive, else up to 0.2 from the margin) + rope (0.15) + reflex (chances inside the reaction time) + follow-through (bowler: 0.1 + 0.4·speed)`. The keeper uses `keeping`, others use `catching` |
+| Catch probability | `(0.975 − 0.05(1−skill))·(1 − difficulty·(1.05 − 0.55·skill))`, clamped 0.02–0.99. Difficulty = `0.25·speed + 0.2·run + height (0.25 if the ball is below 0.35 m or above 2.1 m) + tight (0.45 for a dive, else up to 0.2 from the margin) + rope (0.15) + reflex (chances inside the reaction time) + follow-through (bowler: 0.1 + 0.4·speed)`. The keeper uses `keeping`, others use `catching`. **Keeper (2026-10-26):** a low chance adds 0.1 (not 0.25), a dive 0.1 (not 0.45), and reflex is ×0.3, since the keeper is crouched, gloved and watching the edge |
 | Clean pickup | `0.995 − (0.02 + 0.15·speed + 0.3 if diving)·(1.1 − 0.7·skill)`, clamped 0.2–0.998 |
 | Throw time | release `0.42 − 0.18·power − 0.05·anticipation` + distance / speed, where speed = `(22 + 12·power)` m/s, reduced by up to 35% for long throws |
 | Direct hit | `(0.12 + 0.35·throw_accuracy)·exp(−dist/22)` |
@@ -81,6 +81,27 @@ ball's path. The first one who can get there in time, standing or diving
   are chase, catch, drop, field, dive, misfield and gather.
 - The keeper is slot 9 and the bowler slot 10 in fielding arrays.
   `keeper_up` matters for stumpings.
+
+### Wicketkeeping (`sim/delivery.rs`)
+
+- **Reading the line (2026-10-26).** From their reaction time after
+  release, the keeper shuffles across towards where the delivery will reach
+  them, at `KEEPER_SHUFFLE_MS = 3.0` m/s and at most `KEEPER_SHUFFLE_MAX =
+  1.5` m. Takes and edges both start from that spot, and the timeline shows
+  the shuffle as a `gather` move.
+- **Takes** (the ball passes the bat untouched): reachable when the ball is
+  within 1.6 m of the keeper sideways and below 2.3 m. Difficulty =
+  `0.01 + 0.25·(more than 0.6 m away) + 0.12·surprise (seam kick, +0.4 when
+  standing up to spin) + 0.1·(below 0.15 m)`, and `p_clean = 1 −
+  difficulty·(1.2 − keeping)`, clamped 0.1–0.998. A miss is a `KeeperMiss`
+  and can run for byes.
+- Before 2026-10-26 the keeper stood still until the ball arrived and
+  `p_clean` was `(0.985 − penalties)·(0.75 + 0.25·keeping)`: 41% of balls
+  arrived more than 0.6 m away, so keepers missed 27% of takes (2.4 byes
+  per innings) and held only 47% of edges. Now: about 2% of takes missed,
+  78% of edges held, caught behind 12.7% of wickets (flat, 150 matches).
+  Rejected: simply raising the clean-take constants (it would not explain
+  why wide takes fail, and edges would still need a dive).
 
 ## Running (`running.rs::resolve`)
 

@@ -73,11 +73,11 @@ test("AI playback pauses, resumes and skips a resolved ball before batch simulat
     .click();
   await expect(
     page.getByRole("heading", {
-      name: "Mumbai Indians won 9 wickets (20 balls left)",
+      name: "Mumbai Indians won 5 wickets (5 balls left)",
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByTestId("match-hash")).toHaveText("cd4b2db75fc53358");
+  await expect(page.getByTestId("match-hash")).toHaveText("d390c3d565ccc9b4");
   await expect(
     page.getByRole("status").filter({ hasText: /^↗ Simulated/ }),
   ).toContainText("Match complete");
@@ -92,7 +92,7 @@ test("reduced motion renders a full match as static trajectories", async ({
   // Wickets and milestones still hold play briefly, so a full match takes some seconds.
   await expect(
     page.getByRole("heading", {
-      name: "Mumbai Indians won 9 wickets (20 balls left)",
+      name: "Mumbai Indians won 5 wickets (5 balls left)",
       exact: true,
     }),
   ).toBeVisible({ timeout: 45_000 });
@@ -103,7 +103,7 @@ test("reduced motion renders a full match as static trajectories", async ({
   await expect(
     page.getByRole("region", { name: "Match playback" }),
   ).toContainText("Reduced motion");
-  await expect(page.getByTestId("match-hash")).toHaveText("cd4b2db75fc53358");
+  await expect(page.getByTestId("match-hash")).toHaveText("d390c3d565ccc9b4");
 });
 
 test("animated live match fits a tablet and provides an accessible fielder list", async ({

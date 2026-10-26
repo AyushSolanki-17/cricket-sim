@@ -298,6 +298,89 @@ fn views_hide_the_other_sides_decisions_and_timelines_are_sane() {
 }
 
 #[test]
+fn the_bowler_can_be_changed_until_the_first_ball_of_the_over() {
+    // Seed 4 with the human fielding first: drive to their first bowling decision.
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 4)).unwrap();
+    let mut guard = 0;
+    let (team, first, others) = loop {
+        let step = s.step();
+        if let Some(Decision::Bowl {
+            team,
+            bowler,
+            change_bowler,
+            ..
+        }) = step.waiting.iter().find(|d| matches!(d, Decision::Bowl { .. }))
+        {
+            break (*team, *bowler, change_bowler.clone());
+        }
+        for d in &step.waiting {
+            s.submit(auto_answer(d)).unwrap();
+        }
+        guard += 1;
+        assert!(guard < 400, "no human bowling decision");
+    };
+    assert!(!others.is_empty());
+    assert!(others.iter().all(|o| o.player != first));
+    let had_bowled = s.m.records.iter().any(|r| r.bowler == first);
+    let replacement = others[0].player;
+    s.submit(Command::ChooseBowler {
+        team,
+        bowler: replacement,
+    })
+    .unwrap();
+    let step = s.step();
+    assert!(step.events.iter().any(|e| matches!(
+        e,
+        Event::OverStarted { bowler, .. } if *bowler == replacement
+    )));
+    let inn = s.m.current().unwrap();
+    assert_eq!(inn.bowler, Some(replacement));
+    // A bowler who had not bowled yet leaves no empty figures behind.
+    assert_eq!(inn.bowler_card(first).is_some(), had_bowled);
+    // The original bowler is offered back, and someone outside the options is refused.
+    let Some(Decision::Bowl { change_bowler, .. }) =
+        s.pending().into_iter().find(|d| matches!(d, Decision::Bowl { .. }))
+    else {
+        panic!("still planning the first ball");
+    };
+    assert!(change_bowler.iter().any(|o| o.player == first));
+    assert!(matches!(
+        s.submit(Command::ChooseBowler {
+            team,
+            bowler: replacement
+        }),
+        Err(CommandError::IneligibleBowler { .. })
+    ));
+    // Once a ball has been bowled the over must be finished.
+    let balls = s.m.records.len();
+    for _ in 0..20 {
+        let pending = s.pending();
+        if let Some(Decision::Bowl { change_bowler, .. }) =
+            pending.iter().find(|d| matches!(d, Decision::Bowl { .. }))
+        {
+            if s.m.current().unwrap().bowler == Some(replacement) && s.m.records.len() > balls {
+                assert!(change_bowler.is_empty());
+                assert!(matches!(
+                    s.submit(Command::ChooseBowler { team, bowler: first }),
+                    Err(CommandError::NotExpected { .. })
+                ));
+                break;
+            }
+        }
+        for d in &pending {
+            s.submit(auto_answer(d)).unwrap();
+        }
+        s.step();
+    }
+    assert!(s.m.records.len() > balls);
+    // The change is part of the command log, so saves replay it.
+    let saved = s.save();
+    let loaded = MatchSession::load(saved).unwrap();
+    assert_eq!(loaded.m.digest, s.m.digest);
+    assert_eq!(loaded.m.current().unwrap().bowler, s.m.current().unwrap().bowler);
+}
+
+#[test]
 fn humans_can_change_the_batting_order_and_set_custom_fields() {
     let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 2)).unwrap();
     let mut swapped = false;

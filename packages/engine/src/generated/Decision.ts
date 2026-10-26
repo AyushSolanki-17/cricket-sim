@@ -10,4 +10,8 @@ import type { Handedness } from "./Handedness.js";
  * A decision the match is waiting for from a human-controlled side. Each
  * carries the legal options and the AI's recommendation.
  */
-export type Decision = { "type": "toss", team: number, recommended_bat_first: boolean, } | { "type": "choose_bowler", team: number, eligible: Array<BowlerOption>, recommended: number, } | { "type": "choose_batter", team: number, incoming: number, candidates: Array<number>, } | { "type": "bowl", team: number, bowler: number, striker: number, striker_hand: Handedness, options: BowlingOptions, recommended: BowlingOrders, previous: BowlingOrders | null, } | { "type": "bat", team: number, striker: number, options: BattingOptions, recommended: BattingOrders, previous: BattingOrders | null, };
+export type Decision = { "type": "toss", team: number, recommended_bat_first: boolean, } | { "type": "choose_bowler", team: number, eligible: Array<BowlerOption>, recommended: number, } | { "type": "choose_batter", team: number, incoming: number, candidates: Array<number>, } | { "type": "bowl", team: number, bowler: number, striker: number, striker_hand: Handedness, options: BowlingOptions, recommended: BowlingOrders, previous: BowlingOrders | null,
+/**
+ * Who could take this over instead; empty once a ball has been bowled in it.
+ */
+change_bowler: Array<BowlerOption>, } | { "type": "bat", team: number, striker: number, options: BattingOptions, recommended: BattingOrders, previous: BattingOrders | null, };
