@@ -180,6 +180,8 @@ struct Agg {
     std_swing: (f64, f64),
     yorker_hits: (f64, f64),
     caught_chances: (f64, f64),
+    /// Wicketkeeper: (clean takes, missed takes, catches, drops, byes, stumpings).
+    keeper: [f64; 6],
     shots: BTreeMap<String, [f64; 6]>,
     /// Footwork → (balls, wickets).
     feet: BTreeMap<String, (f64, f64)>,
@@ -385,14 +387,31 @@ fn batch(a: &Args) -> Result<(), String> {
             }
             for f in &r.fielding {
                 use cts_engine::events::FieldingEventKind::*;
+                let keeper = f.position == "wicketkeeper";
                 match f.kind {
                     Caught => {
                         g.caught_chances.0 += 1.0;
-                        g.caught_chances.1 += 1.0
+                        g.caught_chances.1 += 1.0;
+                        if keeper {
+                            g.keeper[2] += 1.0;
+                        }
                     }
-                    Dropped => g.caught_chances.1 += 1.0,
+                    Dropped => {
+                        g.caught_chances.1 += 1.0;
+                        if keeper {
+                            g.keeper[3] += 1.0;
+                        }
+                    }
+                    KeeperTake => g.keeper[0] += 1.0,
+                    KeeperMiss => g.keeper[1] += 1.0,
                     _ => {}
                 }
+            }
+            g.keeper[4] += r.adjudication.extras.byes as f64;
+            if r.adjudication.wicket.as_ref().is_some_and(|w| {
+                w.kind == cts_engine::rules::DismissalKind::Stumped
+            }) {
+                g.keeper[5] += 1.0;
             }
         }
     }
@@ -558,6 +577,16 @@ fn batch(a: &Args) -> Result<(), String> {
     println!(
         "  catches held {:.0}% of chances",
         100.0 * g.caught_chances.0 / g.caught_chances.1.max(1.0)
+    );
+    let k = &g.keeper;
+    println!(
+        "  keeper: takes missed {:.2}% of {:.0} per innings, byes {:.2} per innings, catches held {:.0}% ({:.2} per innings), stumpings {:.2} per innings",
+        100.0 * k[1] / (k[0] + k[1]).max(1.0),
+        (k[0] + k[1]) / inns,
+        k[4] / inns,
+        100.0 * k[2] / (k[2] + k[3]).max(1.0),
+        k[2] / inns,
+        k[5] / inns
     );
     Ok(())
 }

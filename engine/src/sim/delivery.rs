@@ -107,6 +107,9 @@ struct FieldPlay {
 
 const KEEPER: usize = 9;
 const BOWLER: usize = 10;
+/// How fast (m/s) and how far (m) the keeper shuffles across to the line.
+const KEEPER_SHUFFLE_MS: f64 = 3.0;
+const KEEPER_SHUFFLE_MAX: f64 = 1.5;
 
 fn build_fielders<'a>(
     field: &FieldSetting,
@@ -783,6 +786,21 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     for f in &fielders {
         trace.fielder(f.id, &f.label, f.pos);
     }
+    // The keeper reads the line from the bowler's hand and shuffles across to
+    // it while the ball is in the air, so takes and edges start from there.
+    let in_line = {
+        let at = path.at_x(keeper_pos.x).unwrap_or_else(|| path.last());
+        let start = fielders[KEEPER].reaction();
+        let reach = clamp((at.t - start) * KEEPER_SHUFFLE_MS, 0.0, KEEPER_SHUFFLE_MAX);
+        let dy = clamp(at.pos.y - keeper_pos.y, -reach, reach);
+        let to = Vec2::new(keeper_pos.x, keeper_pos.y + dy);
+        let end = start + dy.abs() / KEEPER_SHUFFLE_MS;
+        if dy.abs() > 0.05 {
+            trace.fielder_move(KEEPER, start, end, to, MoveAction::Gather);
+        }
+        fielders[KEEPER].pos = to;
+        end
+    };
     for b in path.bounces.iter().filter(|b| b.pos.x > -2.0) {
         trace.bounce(b.t, b.pos.xy());
     }
@@ -966,7 +984,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
             delivery_keys(&mut trace, s.t);
             trace.fielder_move(
                 KEEPER,
-                (s.t - 0.3).max(0.0),
+                (s.t - 0.3).max(in_line).min(s.t),
                 s.t,
                 Vec2::new(keeper.pos.x, s.pos.y),
                 MoveAction::Gather,
@@ -980,16 +998,14 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
                 } else {
                     0.0
                 };
+            // Glovework scales how hard the take is: a good keeper rarely
+            // misses one in line, but a stretch, seam or a low one still tests them.
+            let difficulty = 0.01
+                + 0.25 * (lateral > 0.6) as i32 as f64
+                + 0.12 * surprise
+                + 0.1 * (s.pos.z < 0.15) as i32 as f64;
             let p_clean = if reachable {
-                clamp(
-                    (0.985
-                        - 0.25 * (lateral > 0.6) as i32 as f64
-                        - 0.12 * surprise
-                        - 0.1 * (s.pos.z < 0.15) as i32 as f64)
-                        * (0.75 + 0.25 * skill),
-                    0.1,
-                    0.995,
-                )
+                clamp(1.0 - difficulty * (1.2 - skill), 0.1, 0.998)
             } else {
                 0.0
             };

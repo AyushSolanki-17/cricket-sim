@@ -6,7 +6,7 @@ kind: feature
 summary: The human decision UI — the one-screen BowlingPanel board (no tabs), quick-plan menu, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.
 sources: [apps/web/src/components/panels/bowling-panel.tsx, apps/web/src/components/panels/delivery-controls.tsx, apps/web/src/components/panels/live-decisions.tsx, apps/web/src/components/panels/plan-tracking.tsx, apps/web/src/game/bowling-plan.ts, apps/web/src/game/dials.ts, apps/web/src/game/field-book.ts, apps/web/src/storage/matches.ts]
 related: [engine.bowling, engine.batting, engine.fielding-running, api.session, web.ball-tracking, web.live-match]
-updated: 2026-10-25
+updated: 2026-10-26
 ---
 
 # Decision panels
@@ -51,6 +51,12 @@ Readout: km/h · release · pitches · line · verdict · swing/seam (+ warnings
 Plan label / field name · legality · "drag fielders on the ground"  [Keeper up] [Auto] [Same again] [Bowl this plan]
 ```
 
+- **Change bowler** (`ChangeBowlerMenu`): until the first ball of the
+  over, the bowler's name in the heading is a menu (dashed outline, ▾) of
+  `decision.change_bowler`, with style, overs left and figures. Picking one
+  sends `choose_bowler`; the panel remounts for the new bowler (it is keyed
+  by bowler and striker). Once a ball has been bowled the list is empty and
+  the name is plain text again.
 - **Quick plans** are a `<details>` menu (`QuickPlanMenu`) that opens over
   the board, so it never pushes the controls down. Number keys 1–n still
   pick them, and choosing one closes the menu.

@@ -6,7 +6,7 @@ kind: reference
 summary: The complete session contract — MatchConfig, the step/run loop, the five decisions with options/recommended/previous, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/content.rs, docs/api.md]
 related: [overview.architecture, api.saves, api.wasm-ts-package, engine.match-state, engine.tactics-ai, engine.timeline-tracking, web.architecture]
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # Game API (`cts_engine::session`)
@@ -58,7 +58,7 @@ for (;;) {
 | `toss` | Toss winner, at the start | `recommended_bat_first` | `{type:"toss", team, bat_first}` |
 | `choose_bowler` | Fielding side, start of each over | `eligible: [BowlerOption]` (quota, not the previous over's bowler, rest of the innings coverable; name, style, figures, overs left), `recommended` | `{type:"choose_bowler", team, bowler}` |
 | `choose_batter` | Batting side, after a wicket | `incoming` (next in order), `candidates` | `{type:"choose_batter", team, batter}` |
-| `bowl` | Fielding side, every ball | `bowler`, `striker`, `striker_hand`, `options: BowlingOptions` (legal `presets` for now, `max_outside_circle`, `max_behind_square_leg`, `repertoire`, `bouncers_left`, `free_hit`, `menu` — see [bowling](../engine/bowling.md)), `recommended`, `previous` | `{type:"bowl", team, orders:{field, delivery}}` |
+| `bowl` | Fielding side, every ball | `bowler`, `striker`, `striker_hand`, `options: BowlingOptions` (legal `presets` for now, `max_outside_circle`, `max_behind_square_leg`, `repertoire`, `bouncers_left`, `free_hit`, `menu` — see [bowling](../engine/bowling.md)), `recommended`, `previous`, `change_bowler: [BowlerOption]` (who could take this over instead; empty once a ball of the over has been bowled) | `{type:"bowl", team, orders:{field, delivery}}`, or `{type:"choose_bowler", team, bowler}` with one of `change_bowler` |
 | `bat` | Batting side, every ball | `striker`, `options: BattingOptions` (`bowler`, `vs_spin`, `areas` with `from_deg`/`to_deg`, `elevations`, `feet` plans that fit this bowler), `recommended`, `previous` | `{type:"bat", team, orders:{aggression?, running?, area?, elevation?, feet?}}` |
 
 - `field` is `{type:"auto"}` or `{type:"set", field: FieldSetting}`.
@@ -70,6 +70,16 @@ for (;;) {
 - **Bowl and bat orders are held until both sides have answered**, then the
   ball is bowled. Neither side ever sees the other's plan. Toss, bowler and
   batter commands apply immediately.
+- **Changing the bowler (2026-10-26).** Until the first delivery of an
+  over (a wide or no-ball counts), the fielding side may answer `bowl` with
+  `choose_bowler` instead. `Match::change_bowler` undoes the over start
+  (spell, an empty bowler card it created, the drawn rhythm) and starts the
+  over with the new bowler; held bowl orders are dropped, and a new
+  `over_started` event names the new bowler. Eligibility is the same as at
+  the start of the over (quota, not last over's bowler, remaining overs
+  coverable), minus the current bowler. After the first delivery the
+  command is `not_expected`, as the Laws require the over to be finished.
+  The command is logged, so saves replay the change.
 - Submitting `recommended` reproduces the AI's choice exactly. TS
   `recommended(decision)` builds that command. `previous` enables "Same
   again".

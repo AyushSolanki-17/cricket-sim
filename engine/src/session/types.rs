@@ -100,6 +100,8 @@ pub enum Decision {
         candidates: Vec<PlayerId>,
     },
     /// Field and delivery for the next ball. Answer with [`Command::Bowl`].
+    /// Before the over's first delivery, [`Command::ChooseBowler`] with one
+    /// of `change_bowler` hands the over to someone else instead.
     Bowl {
         team: TeamIndex,
         bowler: PlayerId,
@@ -108,6 +110,8 @@ pub enum Decision {
         options: BowlingOptions,
         recommended: BowlingOrders,
         previous: Option<BowlingOrders>,
+        /// Who could take this over instead; empty once a ball has been bowled in it.
+        change_bowler: Vec<BowlerOption>,
     },
     /// Batting intent for the next ball. Answer with [`Command::Bat`].
     Bat {
@@ -142,7 +146,15 @@ impl Decision {
 
     /// Does `command` answer this decision?
     pub fn answered_by(&self, command: &Command) -> bool {
-        self.team() == command.team() && self.kind() == command.kind()
+        if self.team() != command.team() {
+            return false;
+        }
+        match (self, command) {
+            (Decision::Bowl { change_bowler, .. }, Command::ChooseBowler { .. }) => {
+                !change_bowler.is_empty()
+            }
+            _ => self.kind() == command.kind(),
+        }
     }
 }
 

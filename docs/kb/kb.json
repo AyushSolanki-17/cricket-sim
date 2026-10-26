@@ -22,7 +22,7 @@
         "web.analysis-saves-exports",
         "engine.shot-knowledge"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-26"
     },
     {
       "id": "api.session",
@@ -46,7 +46,7 @@
         "engine.timeline-tracking",
         "web.architecture"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-26"
     },
     {
       "id": "api.wasm-ts-package",
@@ -255,7 +255,7 @@
         "web.decision-panels",
         "engine.delivery-pipeline"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-26"
     },
     {
       "id": "engine.match-state",
@@ -645,7 +645,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-25"
+      "updated": "2026-10-26"
     },
     {
       "id": "overview.testing",
@@ -674,7 +674,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-25"
+      "updated": "2026-10-26"
     },
     {
       "id": "overview.workflows",
@@ -717,7 +717,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-26"
     },
     {
       "id": "web.analysis-saves-exports",
@@ -818,7 +818,7 @@
         "web.ball-tracking",
         "web.live-match"
       ],
-      "updated": "2026-10-25"
+      "updated": "2026-10-26"
     },
     {
       "id": "web.live-match",

@@ -231,6 +231,15 @@ impl Innings {
         self.bowler_mut(bowler);
     }
 
+    /// Take back [`Innings::start_over`] before the over's first delivery,
+    /// dropping the bowler's card if starting the over created it.
+    pub fn undo_start_over(&mut self, bowler: PlayerId, new_card: bool) {
+        self.bowler = None;
+        if new_card {
+            self.bowlers.retain(|b| b.id != bowler);
+        }
+    }
+
     /// Apply an adjudicated delivery. `run_out_end` says at which end a run-out wicket fell.
     pub fn apply(
         &mut self,

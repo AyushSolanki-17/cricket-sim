@@ -180,26 +180,26 @@ impl MatchSession {
         }
     }
 
+    fn bowler_option(&self, inn: &Innings, id: PlayerId) -> BowlerOption {
+        let p = self.m.setup.teams[inn.bowling].player(id);
+        let card = inn.bowler_card(id);
+        BowlerOption {
+            player: id,
+            name: p.name.clone(),
+            style: p.bowling_label(),
+            legal_balls: card.map(|c| c.legal_balls).unwrap_or(0),
+            runs: card.map(|c| c.runs).unwrap_or(0),
+            wickets: card.map(|c| c.wickets).unwrap_or(0),
+            overs_left: self.m.setup.rules.max_overs_per_bowler - inn.overs_bowled_by(id),
+        }
+    }
+
     fn bowler_decision(&self, inn: &Innings) -> Decision {
-        let team = &self.m.setup.teams[inn.bowling];
-        let rules = &self.m.setup.rules;
         let eligible = self
             .m
             .eligible_bowlers()
             .into_iter()
-            .map(|id| {
-                let p = team.player(id);
-                let card = inn.bowler_card(id);
-                BowlerOption {
-                    player: id,
-                    name: p.name.clone(),
-                    style: p.bowling_label(),
-                    legal_balls: card.map(|c| c.legal_balls).unwrap_or(0),
-                    runs: card.map(|c| c.runs).unwrap_or(0),
-                    wickets: card.map(|c| c.wickets).unwrap_or(0),
-                    overs_left: rules.max_overs_per_bowler - inn.overs_bowled_by(id),
-                }
-            })
+            .map(|id| self.bowler_option(inn, id))
             .collect();
         Decision::ChooseBowler {
             team: inn.bowling,
@@ -285,6 +285,12 @@ impl MatchSession {
                 },
             },
             previous: self.last_bowl[inn.bowling].clone(),
+            change_bowler: self
+                .m
+                .replacement_bowlers()
+                .into_iter()
+                .map(|id| self.bowler_option(inn, id))
+                .collect(),
         }
     }
 
@@ -317,12 +323,21 @@ impl MatchSession {
                 self.outbox.extend(events);
             }
             Command::ChooseBowler { bowler, .. } => {
-                self.m
-                    .start_over(*bowler)
-                    .map_err(|reason| CommandError::IneligibleBowler {
-                        bowler: *bowler,
-                        reason,
-                    })?;
+                // Before the first ball of an over the captain may still
+                // change their mind; afterwards the over must be finished.
+                let changing = self.m.next() == Next::Delivery;
+                if changing {
+                    self.m.change_bowler(*bowler)
+                } else {
+                    self.m.start_over(*bowler)
+                }
+                .map_err(|reason| CommandError::IneligibleBowler {
+                    bowler: *bowler,
+                    reason,
+                })?;
+                if changing {
+                    self.bowl_orders = None;
+                }
                 self.announce_over();
             }
             Command::ChooseBatter { batter, .. } => {

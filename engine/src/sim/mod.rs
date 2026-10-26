@@ -121,6 +121,17 @@ pub struct Match {
     zones: BTreeMap<PlayerId, ScoringZones>,
     seq: u32,
     over: Option<OverState>,
+    /// How to take back the over just started, until its first delivery.
+    over_undo: Option<OverUndo>,
+}
+
+/// What [`Match::start_over`] changed, so a captain can still change their
+/// mind before the first delivery of the over.
+#[derive(Clone, Debug)]
+struct OverUndo {
+    bowler: PlayerId,
+    spell: Option<Spell>,
+    new_card: bool,
 }
 
 impl Match {
@@ -144,6 +155,7 @@ impl Match {
             zones: BTreeMap::new(),
             seq: 0,
             over: None,
+            over_undo: None,
         })
     }
 
@@ -448,6 +460,7 @@ impl Match {
         self.zones.clear();
         self.seq = 0;
         self.over = None;
+        self.over_undo = None;
     }
 
     pub fn start_over(&mut self, bowler: PlayerId) -> Result<(), String> {
@@ -459,6 +472,11 @@ impl Match {
         }
         let idx = self.current_index();
         let over = self.innings[idx].over_index();
+        self.over_undo = Some(OverUndo {
+            bowler,
+            spell: self.spells.get(&bowler).cloned(),
+            new_card: self.innings[idx].bowler_card(bowler).is_none(),
+        });
         let spell = self.spells.entry(bowler).or_default();
         spell.current = if spell.last_over.is_some_and(|l| l + 2 == over) {
             spell.current + 1
@@ -495,6 +513,44 @@ impl Match {
         Ok(())
     }
 
+    /// Has an over started without a delivery yet (wides and no-balls count)?
+    /// Until then the captain may still hand the over to someone else.
+    pub fn can_change_bowler(&self) -> bool {
+        self.over.is_some() && self.over_undo.is_some()
+    }
+
+    /// Bowlers who could take the over instead of the one who has the ball,
+    /// while [`Match::can_change_bowler`] holds.
+    pub fn replacement_bowlers(&self) -> Vec<PlayerId> {
+        match (&self.over_undo, self.current()) {
+            (Some(undo), Some(_)) if self.over.is_some() => self
+                .eligible_bowlers()
+                .into_iter()
+                .filter(|&id| id != undo.bowler)
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Give the over that has not yet had a delivery to another bowler.
+    pub fn change_bowler(&mut self, bowler: PlayerId) -> Result<(), String> {
+        if !self.can_change_bowler() {
+            return Err("the over has started".into());
+        }
+        if !self.replacement_bowlers().contains(&bowler) {
+            return Err(format!("player {bowler} cannot take this over"));
+        }
+        let undo = self.over_undo.take().expect("checked above");
+        match undo.spell {
+            Some(spell) => self.spells.insert(undo.bowler, spell),
+            None => self.spells.remove(&undo.bowler),
+        };
+        let idx = self.current_index();
+        self.innings[idx].undo_start_over(undo.bowler, undo.new_card);
+        self.over = None;
+        self.start_over(bowler)
+    }
+
     /// Send in someone other than the next batter in the order, before they face a ball.
     pub fn swap_incoming(&mut self, batter: PlayerId) -> Result<PlayerId, String> {
         let idx = self
@@ -514,6 +570,7 @@ impl Match {
         running: f64,
     ) -> Resolved {
         let over = self.over.expect("deliver() needs an over in progress");
+        self.over_undo = None;
         let idx = self.current_index();
         self.seq += 1;
         let orders = DeliveryOrders {

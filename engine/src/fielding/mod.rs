@@ -354,18 +354,29 @@ pub fn catch_probability(ic: &Interception, f: &Fielder, near_rope: bool, flight
     };
     let speed = clamp((ic.ball_speed - 15.0) / 25.0, 0.0, 1.0);
     let run = clamp(ic.run / 20.0, 0.0, 1.0);
-    let height = if ic.ball.z < 0.35 || ic.ball.z > 2.1 {
+    // A keeper is crouched, gloved and watching the edge come off the bat:
+    // low chances, dives and snatches are their everyday work.
+    let keeper = f.is_keeper;
+    let height = if ic.ball.z > 2.1 || (ic.ball.z < 0.35 && !keeper) {
         0.25
+    } else if ic.ball.z < 0.35 {
+        0.1
     } else {
         0.0
     };
     let tight = if ic.dive {
-        0.45
+        if keeper {
+            0.1
+        } else {
+            0.45
+        }
     } else {
         clamp(0.2 - ic.margin, 0.0, 0.2)
     };
     let rope = if near_rope { 0.15 } else { 0.0 };
-    let reflex = 0.9 * clamp((f.reaction().max(0.08) + 0.15 - flight) / 0.25, 0.0, 1.0);
+    let reflex = if keeper { 0.3 } else { 1.0 }
+        * 0.9
+        * clamp((f.reaction().max(0.08) + 0.15 - flight) / 0.25, 0.0, 1.0);
     let follow_through = if f.is_bowler { 0.1 + 0.4 * speed } else { 0.0 };
     let difficulty = 0.25 * speed + 0.2 * run + height + tight + rope + reflex + follow_through;
     clamp(

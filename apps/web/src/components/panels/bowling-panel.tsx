@@ -228,6 +228,33 @@ function QuickPlanMenu({ quick, disabled, onPick }: { quick: ReturnType<typeof q
   );
 }
 
+/** Before the first ball of the over the captain may still hand it to someone else. */
+function ChangeBowlerMenu({ bowler, options, disabled, onPick }: { bowler: string; options: BowlDecision["change_bowler"]; disabled: boolean; onPick(player: number): void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="change-bowler-menu" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary title="Change the bowler: allowed until the first ball of the over">{bowler}</summary>
+      <div className="change-bowler-list" aria-label="Change bowler">
+        <span className="change-bowler-note">Hand the over to someone else before the first ball</span>
+        {options.map((option) => (
+          <button
+            key={option.player}
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              onPick(option.player);
+              setOpen(false);
+            }}
+          >
+            <strong>{option.name}</strong>
+            <span>{option.style} · {option.overs_left} ov left · {Math.floor(option.legal_balls / 6)}.{option.legal_balls % 6}-{option.runs}-{option.wickets}</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function initialPlan(menu: BowlingMenu, decision: BowlDecision): BowlingPlan {
   const previous = decision.previous?.delivery;
   if (previous?.type === "plan") return planFromIntent(menu, previous.intent);
@@ -433,8 +460,16 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
     <section className="decision-panel bowling-panel" aria-label="Bowling plan" onKeyDown={quickKeys}>
       <div className="plan-heading">
         <h2>Plan the ball</h2>
+        {decision.change_bowler.length > 0 && (
+          <ChangeBowlerMenu
+            bowler={bowler?.name ?? "Bowler"}
+            options={decision.change_bowler}
+            disabled={disabled}
+            onPick={(player) => submit({ type: "choose_bowler", team: decision.team, bowler: player })}
+          />
+        )}
         <p>
-          {bowler?.name ?? "Bowler"} to {striker?.name ?? "the striker"} ({hand === "Right" ? "RHB" : "LHB"})
+          {decision.change_bowler.length > 0 ? "" : `${bowler?.name ?? "Bowler"} `}to {striker?.name ?? "the striker"} ({hand === "Right" ? "RHB" : "LHB"})
         </p>
         <span className="badge">{options.bouncers_left} bouncer{options.bouncers_left === 1 ? "" : "s"} left</span>
         {options.free_hit && <span className="badge badge-alert">Free hit</span>}

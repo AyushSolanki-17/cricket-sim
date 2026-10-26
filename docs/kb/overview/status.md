@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-25
+updated: 2026-10-26
 ---
 
 # Status, calibration and known gaps
@@ -25,6 +25,18 @@ Keep this page current. It is the first place to answer "is X done?".
 | M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match export (compact gzipped JSON, schema v2). **Open:** restoring event history and tracks after reload, importing a save |
 | M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. One-screen laptop layout (2026-10-25): no tabs or scrolling to play a ball at 1280×680 to 1920×960; the match and XI setup steps lead with their controls. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
+
+## Wicketkeeping and current scoring (physics-0.3, 2026-10-26)
+
+`sim-runner batch --n 300 --pitch flat` (RCB vs MI at Chinnaswamy), after
+the keeper change and relearning the shot knowledge: 1st-innings mean 170.7
+(sd 45.7), 7.61 wickets per innings, 40.1% dots, 13.8 / 6.1 / 9.1 rpo by
+phase. Keepers miss 2.1% of takes, concede 0.03 byes per innings, hold 79%
+of edges (1.8 per innings); caught behind is 11.0% of wickets (IPL about
+10–15%), stumpings 0.5%. Before the change (physics-0.2, 150 matches): 27%
+of takes missed, 2.4 byes per innings, 47% of keeper chances held, caught
+behind 6%. **Byes may now be too rare**: IPL innings usually have a few byes,
+mostly from wides down the leg side.
 
 ## Calibration (300 matches, flat pitch, Harbour Oval, MAR vs DEC, 2026-10-19)
 
@@ -79,8 +91,8 @@ changes. The table above is the current reference.
 2. **Powerplay pace is the easiest phase** (12 rpo). Ground shots that beat
    the ring run away when only two fielders are out.
 3. **Dismissal mix.** Too many top edges and mistimed catches; too few
-   caught-behind, stumpings (0.6%) and run outs (the running model is too
-   conservative).
+   stumpings (0.5%) and run outs (the running model is too conservative).
+   Caught behind is now in range (11%, since the 2026-10-26 keeper change).
 4. **Variance.** Collapses are too common, so totals are spread widely.
 5. **No learning across the match** beyond the conditions read. A
    bowler-side knowledge table is the next step.
@@ -94,13 +106,15 @@ the match, rain/DLS, ODI and Test formats, multi-day pitch evolution,
 covers/groundstaff costs, elapsed drying time, rain as a weather input, and
 saveable named pitch templates.
 
-## Known test state (2026-10-24)
+## Known test state (2026-10-26)
 
-- Pinned seed-7 values (since 2026-10-24, RCB vs MI at Chinnaswamy, flat
-  pitch): the web AI-playback hash is `cd4b2db75fc53358`, and
-  `live-match.spec.ts` and `match.spec.ts` expect "Mumbai Indians won 9
-  wickets (20 balls left)". The first ball is "Trent Boult to Rajat Patidar
-  … Lofted drive connects, wide of mid-on. 2 runs. [2/0]". The values before
+- Pinned seed-7 values (since 2026-10-26, physics-0.3, RCB vs MI at
+  Chinnaswamy, flat pitch): the web AI-playback hash is `d390c3d565ccc9b4`,
+  and `live-match.spec.ts` and `match.spec.ts` expect "Mumbai Indians won 5
+  wickets (5 balls left)". The first ball is unchanged: "Trent Boult to Rajat
+  Patidar … Lofted drive connects, wide of mid-on. 2 runs. [2/0]". From
+  2026-10-24 to 2026-10-26 (physics-0.2) they were `cd4b2db75fc53358` and
+  "Mumbai Indians won 9 wickets (20 balls left)". The values before
   that (MAR vs DEC at Harbour Oval) were `857d4bdc59183a15` with "Arabian Sea
   Mariners won 4 runs", and before that `1a11e9be84ef496f` with "Deccan
   Thunder won 6 wickets (3 balls left)".
@@ -111,10 +125,12 @@ saveable named pitch templates.
 - `live-match.spec.ts` › "accessible fielder list" fails because it expects a
   "Player positions" label that was removed from the live UI. The test needs
   updating.
-- Last full e2e run (2026-10-24): 17 of 18 pass; the only failure is the
-  fielder-list test above. The `/debug` wasm test and the failed-wasm test
+- Last full e2e run (2026-10-26, physics-0.3): 18 of 19 pass; the only
+  failure is the fielder-list test above. "A wicket stops play with a
+  highlight banner" failed once under parallel load (it waits up to 45 s for
+  the first wicket at skip speed) and passed on two re-runs. The `/debug` wasm test and the failed-wasm test
   had broken when the wasm URL gained `?v=<hash>`; they now match by path.
-- Last recorded counts (2026-10-24): 89 web unit tests, 61 Rust lib tests,
+- Last recorded counts (2026-10-26): 89 web unit tests, 63 Rust lib tests,
   12 engine-package tests. Counts change, so re-run to confirm.
 - Not verified: the Ground/Pitch tabs on the match stage, and
   completed-match exports (they need a manual browser check of the File
