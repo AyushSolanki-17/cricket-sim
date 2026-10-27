@@ -6,7 +6,7 @@ kind: decisions
 summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
 sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
 related: [overview.project, overview.architecture, overview.invariants, overview.status]
-updated: 2026-10-25
+updated: 2026-10-27
 ---
 
 # Decision log
@@ -41,6 +41,9 @@ of deleting it.
 | 2026-10-18 | Engine runs in a **Web Worker**; the catalog is read through a worker `catalog` message | The main thread never loads wasm; simulation never blocks rendering |
 | 2026-10-18 | Enums are internally tagged with `type`, fields are `snake_case`; errors are typed objects, never strings | One wire format in process, across the worker and over a network |
 | 2026-10-18 | `step()` resolves **at most one ball** | AI-vs-AI can be animated ball by ball; `run(n)` batches |
+| 2026-10-27 | **Match archive:** every completed match's `SavedMatch` is uploaded automatically (localStorage outbox → `POST /api/matches`), with no consent prompt; nothing identifying is sent (no account or install id) | Owner wants to learn from real play, and only engine data is collected. The save alone regenerates the match by replay. Rejected: an opt-in toggle or off-by-default sharing (owner), uploading the v2 export (about 14× larger and regenerable), an install id (unneeded; `match_id/state_hash` deduplicates). Invariant 13 amended: gameplay stays offline |
+| 2026-10-27 | Archive storage is **Turso (libSQL)** behind a `MatchArchiveStore` interface; the adapter is picked from the `MATCH_ARCHIVE_URL` scheme; archive rules (`archiveMatch`) depend only on interfaces | Free tier fits (5 GB ≈ 500k matches), SQLite semantics, reachable from Vercel functions. Owner asked for database-agnostic code with business logic separate from the database. Rejected: Neon Postgres (owner: cost), a SQLite file on Vercel (temporary disks), Cloudflare D1 (Workers-first), an ORM (one table does not need one) |
+| 2026-10-27 | The server **replays each upload in the browser's WASM** before storing it; only completed saves under the server's `model_fingerprint` are accepted | Stores only data the engine reproduces, which rejects corrupt or fabricated saves without duplicating game logic. Rejected: trusting the client, and native replay (native and WASM hashes currently differ in the last float bits) |
 
 ## Engine
 

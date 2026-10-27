@@ -6,7 +6,7 @@ kind: concept
 summary: The non-negotiable rules — engine authority, determinism, hidden information, presentation neutrality, generated files — and how each is enforced.
 sources: [AGENTS.md, docs/ui-handoff.md, engine/src/rng.rs, engine/src/math.rs, engine/src/session/mod.rs, apps/web/src/engine/determinism.test.ts]
 related: [engine.determinism, api.saves, overview.workflows, api.session]
-updated: 2026-10-21
+updated: 2026-10-27
 ---
 
 # Invariants and hard rules
@@ -27,7 +27,7 @@ Breaking any rule on this page is a bug, even if every other test passes.
 | 10 | **Outcomes never come from tables.** No stage picks "runs" or "out" directly. Every wicket is the end of a physical sequence | Core product promise | Code review and design |
 | 11 | **Match control and timeline interpolation stay independent of React** | Unit-testable and deterministic playback | `controller.ts` and `game/timeline.ts` are framework-free and tested |
 | 12 | **Lifecycle:** dispose match sessions when leaving the page; terminate the worker when the app unmounts | Leaks of wasm sessions or workers | `GameProvider`, `MatchController.dispose` |
-| 13 | **Offline:** nothing requires the network after the page has loaded. No remote services, telemetry, credentials or remote fonts | Offline gameplay requirement | e2e full match with the network disconnected |
+| 13 | **Offline:** nothing in gameplay requires the network after the page has loaded. No telemetry, credentials or remote fonts. The one remote call is the automatic upload of completed matches to the match archive, which queues offline and never blocks play (owner decision, 2026-10-27) | Offline gameplay requirement | e2e full match with the network disconnected, which then reconnects and checks the upload |
 | 14 | **Dependencies:** pinned exact versions, released at least two weeks before use, kept small | Supply-chain safety and reproducibility | AGENTS.md, `docs/ui-handoff.md` |
 
 ## When you change engine behaviour

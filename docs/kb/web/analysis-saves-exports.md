@@ -5,8 +5,8 @@ area: web
 kind: feature
 summary: The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and compact gzipped completed-match JSON exports via the File System Access API with replay verification.
 sources: [apps/web/src/components/match/match-analysis.tsx, apps/web/src/storage/matches.ts, apps/web/src/storage/exports.ts, apps/web/src/components/match/match-export-button.tsx, apps/web/src/game/match-export.ts, apps/web/src/game/match-export.test.ts, apps/web/src/components/game-provider.tsx]
-related: [api.saves, web.architecture, web.ball-tracking, engine.records-commentary]
-updated: 2026-10-24
+related: [api.saves, web.architecture, web.ball-tracking, engine.records-commentary, web.match-archive]
+updated: 2026-10-27
 ---
 
 # Scorecards and analysis, browser saves, match exports
@@ -39,6 +39,7 @@ worm/Manhattan over charts.
 |---|---|
 | `cricket-sim.active-match.v1` | `StoredMatch { id, saved: SavedMatch, savedAt }`. Only the single active match is kept |
 | `cricket-sim.field-book.v1` | `{ matchId, book }`. Another match's book reads as empty |
+| `cricket-sim.match-outbox.v1` | Completed matches waiting for the archive upload ([match-archive.md](match-archive.md)) |
 
 - Every access is wrapped in try/catch. Disabled or full storage leaves the
   in-memory match playable.
@@ -73,7 +74,7 @@ worm/Manhattan over charts.
   - Measured on a 224-delivery match: v1 was 14.56 MB, v2 is 0.97 MB of JSON
     and 0.12 MB gzipped. The scorecards still reconcile with the deliveries.
   - `build: { app, wasm }` records the web build and the engine wasm hash
-    (see [architecture](architecture.md)). With `engine.model_fingerprint`,
+    (`game/build-info.ts`, shared with archive uploads; see [architecture](architecture.md)). With `engine.model_fingerprint`,
     this ties every export to the exact code that produced it.
   - v1 exports (`export_schema_version: 1`) were pretty-printed and kept
     everything.

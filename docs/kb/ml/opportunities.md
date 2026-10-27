@@ -5,8 +5,8 @@ area: ml
 kind: concept
 summary: Unbuilt ideas for machine-learning and deep-learning models in the simulator (win probability, a learned shot policy, a search- or RL-based captain, opponent modelling), ranked, with the constraints any model must respect; research notes, not implemented features.
 sources: [data/knowledge/shots.json, engine/src/batting/knowledge.rs, tools/sim-runner/src/main.rs, MASTER_SPEC.md]
-related: [engine.shot-knowledge, engine.tactics-ai, engine.determinism, api.saves, tools.sim-runner, overview.status]
-updated: 2026-10-23
+related: [engine.shot-knowledge, engine.tactics-ai, engine.determinism, api.saves, tools.sim-runner, overview.status, web.match-archive]
+updated: 2026-10-27
 ---
 
 # AI and ML opportunities (research backlog)
@@ -80,7 +80,11 @@ closing gaps with cricket mechanisms.
 
 ## Constraints any model must respect
 
-- **Offline:** no remote services. Embed weights in the build and run
+- **Training data:** real human matches now arrive in the match archive
+  (2026-10-27) as replayable saves; the commands are the player's decisions.
+  Replay them with the WASM engine under their own fingerprint. See
+  [match archive](../web/match-archive.md).
+- **Offline:** no remote services at inference. Embed weights in the build and run
   inference in Rust (native and WASM). A hand-written MLP forward pass is
   enough. `tract` or `candle` add bundle weight.
 - **Determinism:** inference must give bit-identical results on native and
@@ -98,7 +102,7 @@ closing gaps with cricket mechanisms.
 
 - Nothing here has been prototyped or measured.
 - Open questions: training-data volume per idea; native/WASM float parity
-  for an MLP; the WASM bundle-size budget; where Python training code
+  for an MLP (parity is already broken today: see determinism); the WASM bundle-size budget; where Python training code
   should live (the spec's layout lists a `pyproject.toml`).
 
 ## Quick answers

@@ -26,6 +26,9 @@ try {
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@cricket-sim/engine"],
+  serverExternalPackages: ["@libsql/client"],
+  // The archive route replays uploads with the same wasm the browser runs.
+  outputFileTracingIncludes: { "/api/matches": ["./public/cts_engine_bg.wasm"] },
   // The corner badge covers the match playback controls; errors still surface.
   devIndicators: false,
   env: {

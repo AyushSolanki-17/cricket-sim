@@ -17,6 +17,8 @@ import { connectEngine } from "@/engine/connect";
 import { MatchController } from "@/engine/controller";
 import { createConfig } from "@/game/config";
 import { errorText } from "@/game/format";
+import { buildMatchUpload } from "@/game/match-upload";
+import { enqueueMatchUpload, flushMatchOutbox } from "@/storage/match-outbox";
 import { readStoredMatch, writeStoredMatch, type StoredMatch } from "@/storage/matches";
 
 type Runtime = { engine: EngineWorker; catalog: Catalog; squads: TeamView[] };
@@ -102,6 +104,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       connection?.terminate();
     };
   }, [attempt]);
+
+  // Completed matches wait in the outbox until the archive accepts them.
+  useEffect(() => {
+    const flush = () => void flushMatchOutbox();
+    flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, []);
 
   const leave = useCallback(async () => {
     if (active) {
@@ -196,6 +206,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
 function watchAutosave(controller: MatchController, id: string, update: (value: StoredMatch | null) => void): () => void {
   let savedEvents = controller.getSnapshot().events.length;
+  let uploaded = false;
   let queue = Promise.resolve();
   const persist = () => {
     queue = queue.then(async () => {
@@ -203,6 +214,11 @@ function watchAutosave(controller: MatchController, id: string, update: (value: 
         const value: StoredMatch = { id, saved: await controller.save() as SavedMatch, savedAt: new Date().toISOString() };
         writeStoredMatch(value);
         update(value);
+        if (!uploaded && controller.getSnapshot().status === "complete") {
+          uploaded = true;
+          enqueueMatchUpload(buildMatchUpload(id, value.saved));
+          void flushMatchOutbox();
+        }
       } catch {
         // A failed browser storage write must not interrupt the match.
       }

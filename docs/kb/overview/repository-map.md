@@ -6,7 +6,7 @@ kind: reference
 summary: Every directory and notable file in the repository, what it contains and which KB page covers it.
 sources: [engine/src/lib.rs, apps/web/src, packages/engine/src, tools/sim-runner/src/main.rs, data]
 related: [overview.architecture, overview.workflows]
-updated: 2026-10-23
+updated: 2026-10-27
 ---
 
 # Repository map
@@ -66,13 +66,14 @@ updated: 2026-10-23
 | Path | KB page |
 |---|---|
 | `app/`: routes `/`, `/new`, `/match/[id]`, `/debug`; `globals.css` (about 4.1k lines, all styling) | [web/architecture.md](../web/architecture.md) |
+| `app/api/matches/route.ts`, `server/match-archive/*` (archive rules, replay, store port and adapters), `game/match-upload.ts`, `storage/match-outbox.ts` | [web/match-archive.md](../web/match-archive.md) |
 | `engine/`: `connect.ts`, `engine.worker.ts`, `controller.ts` (+ tests) | [web/architecture.md](../web/architecture.md) |
 | `components/game-provider.tsx`, `client-game.tsx`, `engine-lab.tsx` | [web/architecture.md](../web/architecture.md) |
 | `components/panels/match-setup.tsx`, `playing-xi.tsx`, `squad.tsx`, `pitch-workshop.tsx`, `toss-panel.tsx` | [web/match-setup.md](../web/match-setup.md) |
 | `components/match/*`, `components/ground/*` | [web/live-match.md](../web/live-match.md) |
 | `components/panels/bowling-panel.tsx`, `delivery-controls.tsx`, `live-decisions.tsx`, `plan-tracking.tsx` | [web/decision-panels.md](../web/decision-panels.md) |
 | `components/tracking/*`, `game/tracking.ts` | [web/ball-tracking.md](../web/ball-tracking.md) |
-| `game/*.ts`: pure helpers (timeline, playback, tracking, bowling-plan, dials, field-book, format, ground-geometry, config, delivery-label, highlights, wicket, pitch-material) | the relevant web page |
+| `game/*.ts`: pure helpers (timeline, playback, tracking, bowling-plan, dials, field-book, format, ground-geometry, config, delivery-label, highlights, wicket, pitch-material, build-info) | the relevant web page |
 | `storage/matches.ts`, `storage/exports.ts`, `components/match/match-analysis.tsx`, `match-export-button.tsx` | [web/analysis-saves-exports.md](../web/analysis-saves-exports.md) |
 | `storage/theme.ts`, `components/theme-toggle.tsx`, `app/globals.css` (tokens) | [web/visual-design.md](../web/visual-design.md) |
 | `apps/web/e2e/*.spec.ts`, `toss.ts` | [overview/testing.md](testing.md) |

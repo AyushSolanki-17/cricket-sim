@@ -5,8 +5,8 @@ area: api
 kind: concept
 summary: Event-sourced SavedMatch (config + commands + hashes/versions), how load replays and verifies, what the state hash and model fingerprint cover, and why saves get rejected.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/lib.rs, engine/src/sim/mod.rs, engine/src/session/tests.rs, engine/tests/fixtures/model-guard.json]
-related: [engine.determinism, api.session, web.analysis-saves-exports, engine.shot-knowledge]
-updated: 2026-10-26
+related: [engine.determinism, api.session, web.analysis-saves-exports, engine.shot-knowledge, web.match-archive]
+updated: 2026-10-27
 ---
 
 # Saves, replay and the state hash
