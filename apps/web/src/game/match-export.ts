@@ -1,4 +1,5 @@
 import type { BallTrack, DeliveryEvent, Event, MatchView, SavedMatch } from "@cricket-sim/engine";
+import { buildInfo, type BuildInfo } from "@/game/build-info";
 
 export const MATCH_EXPORT_SCHEMA_VERSION = 2;
 /** Decimal places kept for non-integer numbers: 0.1 mm for positions in metres. */
@@ -21,8 +22,7 @@ export type MatchExport = {
   match_id: string;
   final_state_hash: string;
   engine: Pick<SavedMatch, "api_version" | "engine_version" | "model_fingerprint">;
-  /** The web build: `<app version>+<commit>[-dirty]`, and the engine wasm's content hash. */
-  build: { app: string; wasm: string };
+  build: BuildInfo;
   number_decimals: number;
   omitted: readonly string[];
   config: SavedMatch["config"];
@@ -63,10 +63,7 @@ export function buildMatchExport(
       engine_version: saved.engine_version,
       model_fingerprint: saved.model_fingerprint,
     },
-    build: {
-      app: process.env.NEXT_PUBLIC_APP_BUILD || "unknown",
-      wasm: process.env.NEXT_PUBLIC_ENGINE_WASM_HASH || "unknown",
-    },
+    build: buildInfo(),
     number_decimals: MATCH_EXPORT_DECIMALS,
     omitted: MATCH_EXPORT_OMITTED,
     config: saved.config,

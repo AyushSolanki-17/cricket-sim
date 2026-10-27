@@ -20,9 +20,10 @@
         "engine.determinism",
         "api.session",
         "web.analysis-saves-exports",
-        "engine.shot-knowledge"
+        "engine.shot-knowledge",
+        "web.match-archive"
       ],
-      "updated": "2026-10-26"
+      "updated": "2026-10-27"
     },
     {
       "id": "api.session",
@@ -231,9 +232,10 @@
       "related": [
         "api.saves",
         "overview.invariants",
-        "engine.delivery-pipeline"
+        "engine.delivery-pipeline",
+        "web.match-archive"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-27"
     },
     {
       "id": "engine.fielding-running",
@@ -467,9 +469,10 @@
         "engine.determinism",
         "api.saves",
         "tools.sim-runner",
-        "overview.status"
+        "overview.status",
+        "web.match-archive"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-27"
     },
     {
       "id": "overview.architecture",
@@ -539,7 +542,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-25"
+      "updated": "2026-10-27"
     },
     {
       "id": "overview.glossary",
@@ -584,7 +587,7 @@
         "overview.workflows",
         "api.session"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-27"
     },
     {
       "id": "overview.project",
@@ -624,7 +627,7 @@
         "overview.architecture",
         "overview.workflows"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-27"
     },
     {
       "id": "overview.status",
@@ -645,7 +648,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-26"
+      "updated": "2026-10-27"
     },
     {
       "id": "overview.testing",
@@ -674,7 +677,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-26"
+      "updated": "2026-10-27"
     },
     {
       "id": "overview.workflows",
@@ -698,7 +701,7 @@
         "api.wasm-ts-package",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-27"
     },
     {
       "id": "tools.sim-runner",
@@ -739,9 +742,10 @@
         "api.saves",
         "web.architecture",
         "web.ball-tracking",
-        "engine.records-commentary"
+        "engine.records-commentary",
+        "web.match-archive"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-27"
     },
     {
       "id": "web.architecture",
@@ -767,9 +771,10 @@
         "web.live-match",
         "web.match-setup",
         "web.analysis-saves-exports",
-        "overview.invariants"
+        "overview.invariants",
+        "web.match-archive"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-27"
     },
     {
       "id": "web.ball-tracking",
@@ -851,6 +856,39 @@
         "overview.coordinates"
       ],
       "updated": "2026-10-25"
+    },
+    {
+      "id": "web.match-archive",
+      "path": "docs/kb/web/match-archive.md",
+      "title": "Match archive (automatic upload of completed matches)",
+      "area": "web",
+      "kind": "feature",
+      "summary": "Every completed match's SavedMatch is queued in a localStorage outbox and POSTed to /api/matches, which replays it in the browser's WASM engine and stores it through a database-agnostic MatchArchiveStore (libSQL/Turso adapter today); what is stored, the response codes, configuration, and the native/WASM hash caveat.",
+      "sources": [
+        "apps/web/src/server/match-archive/store.ts",
+        "apps/web/src/server/match-archive/archive-match.ts",
+        "apps/web/src/server/match-archive/replay.ts",
+        "apps/web/src/server/match-archive/libsql-store.ts",
+        "apps/web/src/server/match-archive/memory-store.ts",
+        "apps/web/src/server/match-archive/index.ts",
+        "apps/web/src/server/match-archive/archive-match.test.ts",
+        "apps/web/src/app/api/matches/route.ts",
+        "apps/web/src/game/match-upload.ts",
+        "apps/web/src/game/build-info.ts",
+        "apps/web/src/storage/match-outbox.ts",
+        "apps/web/src/storage/match-outbox.test.ts",
+        "apps/web/src/components/game-provider.tsx",
+        "apps/web/next.config.ts"
+      ],
+      "related": [
+        "api.saves",
+        "web.analysis-saves-exports",
+        "web.architecture",
+        "overview.invariants",
+        "engine.determinism",
+        "ml.opportunities"
+      ],
+      "updated": "2026-10-27"
     },
     {
       "id": "web.match-setup",

@@ -55,6 +55,7 @@ about to change (`"sources"`), or for a concept in `summary`. Pages answer
 - [Decision panels](web/decision-panels.md): bowling plan, dials, length and line, field book, batting intent
 - [Ball tracking UI](web/ball-tracking.md): views, layers, over replay, LBW review, comparisons
 - [Analysis, saves, exports](web/analysis-saves-exports.md): scorecards, localStorage resume, JSON exports
+- [Match archive](web/match-archive.md): automatic upload of completed saves, server replay check, database-agnostic store (Turso/libSQL)
 - [Visual design](web/visual-design.md): dark and light themes and their switch, light-dark() colour tokens, font stacks, step tracker
 
 ## Tools and data

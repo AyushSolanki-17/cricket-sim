@@ -5,8 +5,8 @@ area: engine
 kind: concept
 summary: How the engine stays bit-reproducible — keyed xoshiro256++ streams per subsystem, libm maths, float-roundtrip JSON — and the list of streams.
 sources: [engine/src/rng.rs, engine/src/math.rs, Cargo.toml, engine/src/sim/delivery.rs]
-related: [api.saves, overview.invariants, engine.delivery-pipeline]
-updated: 2026-10-21
+related: [api.saves, overview.invariants, engine.delivery-pipeline, web.match-archive]
+updated: 2026-10-27
 ---
 
 # Determinism and keyed randomness
@@ -62,6 +62,18 @@ reproducible bug reports.
   deliberately skip the draws.
 - Do not use `f64::sin` and similar directly in authoritative code. Use
   `crate::math::*`.
+- **Known violation (found 2026-10-27): native and WASM disagree.** The
+  checked-in `model-guard.json` replays natively, but in WASM it ends with
+  `d390c3d565ccc9b4` instead of `c74acc8dd0ffb841`. Over its 237 deliveries,
+  41 floats differ in the last bit; runs, wickets and the result are
+  identical. The first differences are `tracking.intended.swing_deg`
+  (delivery 0.3) and `decision.utility` (delivery 10.3), which match the
+  std `atan2` in `tracking.rs` (lines 216 and 225) and the std `ln` in
+  `batting/decision.rs:439`. The std `powi` calls (batting, pitch, tactics)
+  are also unverified. Fixing them changes outcomes: bump `MODEL_VERSION`,
+  regenerate the model guard and update the pinned seed-7 values. Until
+  then, saves from the browser can only be verified with the WASM engine
+  (the match archive does this). No test compares native with WASM.
 - Proof of neutrality for a refactor: run
   `sim-runner play --seed 7 --json /tmp/a.json` on both commits and byte-diff
   the output.

@@ -183,6 +183,13 @@ test("a human can start and accept every decision through to the result", async 
       exact: true,
     }),
   ).toBeVisible();
+  // Offline, the finished match waits in the outbox; back online, the archive takes it.
+  const outbox = () => page.evaluate(() => JSON.parse(localStorage.getItem("cricket-sim.match-outbox.v1") ?? "[]").length as number);
+  await expect.poll(outbox).toBe(1);
+  const archived = page.waitForResponse((response) => response.url().endsWith("/api/matches"));
+  await page.context().setOffline(false);
+  expect((await archived).status()).toBe(201);
+  await expect.poll(outbox).toBe(0);
 });
 
 test("setup fits a tablet without horizontal overflow", async ({ page }) => {

@@ -5,8 +5,8 @@ area: web
 kind: concept
 summary: How apps/web is wired — Next.js routes, client-only GameProvider (worker lifecycle, start/resume/leave, autosave), the framework-free MatchController state machine and event queue, the presentation clock, and styling.
 sources: [apps/web/package.json, apps/web/src/app/layout.tsx, apps/web/src/components/client-game.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/engine/controller.ts, apps/web/src/engine/connect.ts, apps/web/next.config.ts, apps/web/src/engine/engine.worker.ts, apps/web/src/game/playback.ts, apps/web/src/game/timeline.ts]
-related: [api.wasm-ts-package, web.live-match, web.match-setup, web.analysis-saves-exports, overview.invariants]
-updated: 2026-10-24
+related: [api.wasm-ts-package, web.live-match, web.match-setup, web.analysis-saves-exports, overview.invariants, web.match-archive]
+updated: 2026-10-27
 ---
 
 # Web app architecture
@@ -16,8 +16,9 @@ updated: 2026-10-24
 Next.js 16.3.8 (App Router, **webpack** in dev and build), React 19.3.0,
 strict TypeScript 6.0.3, native CSS (`app/globals.css`, about 4.1k lines),
 Vitest 5.0.3, Playwright 1.63.0 and ESLint 9. There is no UI kit and no 3-D
-library. System fonts only, with light, dark and system themes (see [visual design](visual-design.md)), and no network after load. All versions are
-pinned exactly.
+library. System fonts only, with light, dark and system themes (see [visual design](visual-design.md)), and no network after load except the
+match-archive upload. `@libsql/client` 0.18.0 is the only server dependency.
+All versions are pinned exactly.
 
 ## Routes (`src/app`)
 
@@ -27,6 +28,7 @@ pinned exactly.
 | `/new` | `MatchSetup` | Three-step setup ([match-setup.md](match-setup.md)) |
 | `/match/[id]` | `MatchDesk` | Live match ([live-match.md](live-match.md)) |
 | `/debug` | `EngineLab` | M0 check: AI vs AI with `run(1000)`; shows the result, state hash and the last 10 commentary lines |
+| `POST /api/matches` | route handler (Node runtime) | The only server code: archives a completed match after replaying it ([match-archive.md](match-archive.md)) |
 
 `layout.tsx` wraps the app in `ClientGame`, which loads `GameProvider` with
 `dynamic(..., { ssr: false })`. **The engine never loads during SSR.**
@@ -49,7 +51,8 @@ after the network has disconnected.
     engine. If `copy:wasm` has not run, the URL has no `?v`.
   - `NEXT_PUBLIC_APP_BUILD` is `<package version>+<12-char commit>[-dirty]`.
     It uses `VERCEL_GIT_COMMIT_SHA` when set, otherwise `git`, otherwise
-    `unknown`. Match exports record it with the wasm hash.
+    `unknown`. Match exports and archive uploads record it with the wasm
+    hash (`game/build-info.ts::buildInfo()`).
 
 ## `GameProvider` (`components/game-provider.tsx`)
 
@@ -71,6 +74,9 @@ after the network has disconnected.
 - Autosave (`watchAutosave`): after the controller's presented state
   changes, it writes `{id, saved: controller.save(), savedAt}` to
   localStorage ([analysis-saves-exports.md](analysis-saves-exports.md)).
+  The first save after the match completes is queued for the match archive;
+  the provider also flushes that outbox on mount and on `online`
+  ([match-archive.md](match-archive.md)).
 
 ## `MatchController` (`engine/controller.ts`)
 

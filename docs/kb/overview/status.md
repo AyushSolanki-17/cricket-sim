@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # Status, calibration and known gaps
@@ -122,6 +122,15 @@ saveable named pitch templates.
   "won 5 wickets (12 balls left)" in its dated 18 October verification
   records. They are annotated as superseded there and predate the 2026-10-19
   engine changes.
+- **Native and WASM state hashes differ** (found 2026-10-27): the
+  model-guard save replays natively but diverges in WASM by last-bit float
+  differences (same runs, wickets and result). See
+  [engine/determinism.md](../engine/determinism.md). The match archive
+  therefore verifies uploads with WASM; native replay of browser saves fails.
+- Last full e2e run (2026-10-27, production build with
+  `MATCH_ARCHIVE_URL=file:…`): 18 of 19 pass, including the offline match
+  that now checks the archive upload; the fielder-list test below still
+  fails.
 - `live-match.spec.ts` › "accessible fielder list" fails because it expects a
   "Player positions" label that was removed from the live UI. The test needs
   updating.
@@ -130,8 +139,8 @@ saveable named pitch templates.
   highlight banner" failed once under parallel load (it waits up to 45 s for
   the first wicket at skip speed) and passed on two re-runs. The `/debug` wasm test and the failed-wasm test
   had broken when the wasm URL gained `?v=<hash>`; they now match by path.
-- Last recorded counts (2026-10-26): 89 web unit tests, 63 Rust lib tests,
-  12 engine-package tests. Counts change, so re-run to confirm.
+- Last recorded counts (2026-10-27): 102 web unit tests, 77 Rust tests
+  (all targets), 12 engine-package tests. Counts change, so re-run to confirm.
 - Not verified: the Ground/Pitch tabs on the match stage, and
   completed-match exports (they need a manual browser check of the File
   System Access permission flow).

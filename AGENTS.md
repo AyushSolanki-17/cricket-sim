@@ -52,7 +52,11 @@ matches the code.
   colour-independent cues and reduced-motion support.
 - Keep dependencies small, pin exact versions, and use releases at least two
   weeks old, as required by the UI handoff. Do not introduce remote services,
-  telemetry, credentials, or unlicensed content for offline gameplay.
+  telemetry, credentials, or unlicensed content for offline gameplay. The one
+  exception is the match archive upload (`docs/kb/web/match-archive.md`): it
+  sends engine data only and must never block play.
+- Keep archive rules in `apps/web/src/server/match-archive/archive-match.ts`
+  and database code in store adapters behind `MatchArchiveStore`.
 
 ## Validation and documentation
 
