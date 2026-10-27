@@ -4806,6 +4806,43 @@ input[type="checkbox"]:not(.switch input):focus-visible {
   border-radius: 4px;
   background: rgba(10, 20, 38, 0.85);
 }
+/* Fielder positions sit beside the key, clear of the boundary switch at bottom-left. */
+.stage-body .ground-footer > .field-positions {
+  margin-left: auto;
+  padding: 6px 0 6px 10px;
+  color: #c0cab9;
+  font: 10px var(--font-mono);
+  text-align: right;
+}
+.stage-body .field-positions + .ground-key {
+  margin-left: 0;
+}
+.stage-body .field-positions > summary {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid rgba(192, 202, 185, 0.35);
+  border-radius: 4px;
+  background: rgba(10, 20, 38, 0.75);
+  list-style: none;
+}
+.stage-body .field-positions > summary::-webkit-details-marker {
+  display: none;
+}
+.stage-body .field-positions[open] {
+  max-width: 60%;
+  background: none;
+}
+.stage-body .field-positions[open] > summary {
+  margin-bottom: 4px;
+}
+.stage-body .field-positions ul {
+  grid-template-columns: 1fr;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(10, 20, 38, 0.85);
+  list-style: none;
+  text-align: left;
+}
 .stage-body > .boundary-switch {
   position: absolute;
   left: 10px;

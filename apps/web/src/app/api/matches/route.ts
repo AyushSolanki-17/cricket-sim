@@ -1,5 +1,5 @@
 import { MATCH_UPLOAD_MAX_BYTES, type MatchUploadError, type MatchUploadResponse } from "@/game/match-upload";
-import { archiveMatch, matchArchive } from "@/server/match-archive";
+import { archiveMatch, hasReadToken, matchArchive, readArchive } from "@/server/match-archive";
 
 export const runtime = "nodejs";
 
@@ -40,5 +40,31 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     console.error("match archive failed", error);
     return fail("archive_unavailable", "The match archive is unavailable. The match will be sent again later.");
+  }
+}
+
+/**
+ * Pages of archived matches for `pnpm archive:fetch`. Disabled (404) unless
+ * `MATCH_ARCHIVE_READ_TOKEN` is set; requests must send it as a bearer token.
+ */
+export async function GET(request: Request): Promise<Response> {
+  const token = process.env.MATCH_ARCHIVE_READ_TOKEN;
+  if (!token) return new Response(null, { status: 404 });
+  if (!hasReadToken(request.headers.get("authorization"), token)) {
+    return Response.json({ error: "unauthorized", message: "A valid read token is required." }, { status: 401 });
+  }
+  const params = new URL(request.url).searchParams;
+  try {
+    const outcome = await readArchive(
+      { model: params.get("model"), after: params.get("after"), limit: params.get("limit") },
+      matchArchive().store,
+    );
+    if (outcome.type === "rejected") {
+      return Response.json({ error: outcome.error, message: outcome.message }, { status: outcome.error === "invalid_request" ? 400 : 503 });
+    }
+    return Response.json(outcome.page);
+  } catch (error) {
+    console.error("match archive read failed", error);
+    return Response.json({ error: "archive_unavailable", message: "The match archive is unavailable." }, { status: 503 });
   }
 }

@@ -58,7 +58,7 @@ updated: 2026-10-27
 | `bindings/wasm/src/lib.rs` | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
 | `packages/engine/src/{index,worker,worker-client,protocol}.ts`, `scripts/gen-types.mjs`, `test/*.mjs` | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
 | `packages/engine/src/generated/` (135 files, generated, committed, never hand-edited) | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
-| `tools/sim-runner/src/main.rs` | [tools/sim-runner.md](../tools/sim-runner.md) |
+| `tools/sim-runner/src/main.rs`, `ingest.rs` | [tools/sim-runner.md](../tools/sim-runner.md) |
 | `data/teams/*.json`, `data/grounds/*.json`, `data/knowledge/shots.json` | [data/content-files.md](../data/content-files.md) |
 
 ## `apps/web/src`
@@ -78,6 +78,7 @@ updated: 2026-10-27
 | `storage/theme.ts`, `components/theme-toggle.tsx`, `app/globals.css` (tokens) | [web/visual-design.md](../web/visual-design.md) |
 | `apps/web/e2e/*.spec.ts`, `toss.ts` | [overview/testing.md](testing.md) |
 | `apps/web/scripts/copy-wasm.mjs`: copies wasm to `public/cts_engine_bg.wasm` | [overview/workflows.md](workflows.md) |
+| `apps/web/scripts/fetch-archive.mjs` (`pnpm archive:fetch`) | [web/match-archive.md](../web/match-archive.md) |
 
 ## Ignored build outputs
 

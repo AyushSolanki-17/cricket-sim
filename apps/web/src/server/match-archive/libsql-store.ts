@@ -1,5 +1,5 @@
-import { createClient, type Client } from "@libsql/client";
-import type { ArchivedMatch, MatchArchiveStore } from "./store";
+import { createClient, type Client, type InValue } from "@libsql/client";
+import type { ArchivedMatch, ArchiveQuery, MatchArchiveStore } from "./store";
 
 /** Plain SQL with no SQLite-only features, so another SQL adapter can reuse the schema. */
 const SCHEMA = [
@@ -67,5 +67,37 @@ export class LibsqlMatchArchiveStore implements MatchArchiveStore {
       ],
     });
     return result.rowsAffected > 0;
+  }
+
+  async list({ modelFingerprint, after, limit }: ArchiveQuery): Promise<ArchivedMatch[]> {
+    await this.migrate();
+    const where: string[] = [];
+    const args: InValue[] = [];
+    if (modelFingerprint !== undefined) {
+      where.push("model_fingerprint = ?");
+      args.push(modelFingerprint);
+    }
+    if (after) {
+      where.push("(received_at > ? OR (received_at = ? AND match_id > ?))");
+      args.push(after.receivedAt, after.receivedAt, after.matchId);
+    }
+    const result = await this.client.execute({
+      sql: `SELECT * FROM matches ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY received_at, match_id LIMIT ?`,
+      args: [...args, limit],
+    });
+    return result.rows.map((row) => ({
+      matchId: String(row.match_id),
+      stateHash: String(row.state_hash),
+      receivedAt: String(row.received_at),
+      apiVersion: Number(row.api_version),
+      engineVersion: String(row.engine_version),
+      modelFingerprint: String(row.model_fingerprint),
+      appBuild: String(row.app_build),
+      wasmHash: String(row.wasm_hash),
+      teams: [String(row.team_a), String(row.team_b)],
+      result: String(row.result),
+      legalBalls: Number(row.legal_balls),
+      saveGzip: new Uint8Array(row.save_gzip as ArrayBuffer),
+    }));
   }
 }

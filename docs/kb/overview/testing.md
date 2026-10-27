@@ -52,7 +52,7 @@ speed, skip and batch → one hash),
 duplicate, gzipped save round-trips; tampered hash, other fingerprint,
 unfinished match, malformed envelopes and an unconfigured store are
 rejected; the libSQL adapter on `:memory:`; `storeFromEnv` scheme selection)
-and `storage/match-outbox.test.ts` (dedupe and limit, settled vs retried
+`server/match-archive/read-archive.test.ts` (paging by cursor with a tied timestamp, model filter and gzipped save, on both the memory and libSQL stores; bad limits and cursors; `hasReadToken`) and `storage/match-outbox.test.ts` (dedupe and limit, settled vs retried
 statuses, network failure keeps the queue, a flush after an empty flush
 still sends).
 
@@ -64,7 +64,7 @@ seed 7.
 | Spec | Tests |
 |---|---|
 | `match.spec.ts` | A real worker completes a deterministic AI match (`/debug`, repeated hash; the wasm is matched by path because its URL carries `?v=<hash>`); squads show rating bars, the opponent list excludes your team (picking it swaps the sides) and an invalid seed shows inline on the match step; XI problems show as a toast on the XI page (MI + de Kock = 5 overseas, Continue stays; dropping Will Jacks fixes it); an XI of 10 toasts on Continue; the playing XI screen sets the XI and order by drag and drop; captain and keeper are set from the right-click and ⋯ menu and pass to a reserve swapped in; a human can accept every decision through to the result (network disconnected; the finished match waits in the archive outbox, and reconnecting gets a 201 and empties it); setup fits a tablet; pitch preparation changes the engine profile and conditions are visible; a human toss winner can choose bat or bowl; failed WASM loading shows a recoverable error |
-| `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins the first ball "Lofted drive" with 2 at 2/0, "Mumbai Indians won 5 wickets (5 balls left)" and hash `d390c3d565ccc9b4`); reduced motion renders static trajectories (45 s wait, since highlights hold play); a wicket raises the highlight banner and Esc dismisses it; a tablet fit with an accessible fielder list (**currently failing**: the "Player positions" label was removed) |
+| `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins the first ball "Lofted drive" with 2 at 2/0, "Mumbai Indians won 5 wickets (5 balls left)" and hash `d390c3d565ccc9b4`); reduced motion renders static trajectories (45 s wait, since highlights hold play); a wicket raises the highlight banner and Esc dismisses it; a tablet fit with an accessible fielder list (opens the *11 fielders* chip; 11 entries including wicketkeeper and bowler) |
 | `bowling-plan.spec.ts` | A human bowls from named targets with a live path and tracking (no tabs; quick-plan menu; full window, focus a ball, nudge, compare, over replay, keeper's view); a field the captain moves is saved and returns for the same bowler and batter; **a whole ball is planned on one screen at 1366×657** (XI Continue and the brush panel in view, every bowling control fully in the viewport, no page or board overflow) |
 | `e2e/toss.ts` | `callToss(page, call)` helper for the toss ceremony that opens every human match |
 

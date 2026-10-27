@@ -7,6 +7,8 @@ import { wasmReplayer } from "./replay";
 import type { MatchArchiveStore } from "./store";
 
 export { archiveMatch } from "./archive-match";
+export { readArchive } from "./read-archive";
+export { hasReadToken } from "./read-token";
 
 /**
  * Picks the store adapter from the `MATCH_ARCHIVE_URL` scheme. Switching

@@ -4,6 +4,7 @@
 //! ```text
 //! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground chinnaswamy|wankhede|chepauk] [--quiet] [--json FILE]
 //! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...]
+//! cargo run --release -p sim-runner -- ingest [--dir exports/archive] [--json FILE]
 //! ```
 
 use cts_engine::batting::contact::ContactKind;
@@ -25,6 +26,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
+mod ingest;
+
 struct Args {
     cmd: String,
     seed: u64,
@@ -35,6 +38,8 @@ struct Args {
     explore: bool,
     json: Option<PathBuf>,
     data: PathBuf,
+    /// Archive files for `ingest`, as written by `pnpm archive:fetch`.
+    dir: PathBuf,
 }
 
 fn parse() -> Result<Args, String> {
@@ -49,6 +54,7 @@ fn parse() -> Result<Args, String> {
         explore: false,
         json: None,
         data: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
+        dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../exports/archive"),
     };
     while let Some(flag) = it.next() {
         let mut val = || it.next().ok_or(format!("{flag} needs a value"));
@@ -59,6 +65,7 @@ fn parse() -> Result<Args, String> {
             "--ground" => a.ground = val()?,
             "--json" => a.json = Some(PathBuf::from(val()?)),
             "--data" => a.data = PathBuf::from(val()?),
+            "--dir" => a.dir = PathBuf::from(val()?),
             "--quiet" => a.quiet = true,
             "--explore" => a.explore = true,
             other => return Err(format!("unknown flag {other}")),
@@ -778,6 +785,7 @@ fn learn(a: &Args) -> Result<(), String> {
             explore: true,
             json: None,
             data: a.data.clone(),
+            dir: a.dir.clone(),
         };
         args.seed = a.seed.wrapping_mul(7_919).wrapping_add(i as u64);
         let mut s = setup(&args, args.seed)?;
@@ -861,7 +869,8 @@ fn main() {
         "batch" => batch(&a),
         "probe" => probe(&a),
         "learn" => learn(&a),
-        c => Err(format!("unknown command {c} (expected play or batch)")),
+        "ingest" => ingest::ingest(&a.dir, a.json.as_deref()),
+        c => Err(format!("unknown command {c} (expected play, batch, probe, learn or ingest)")),
     });
     if let Err(e) = result {
         eprintln!("error: {e}");

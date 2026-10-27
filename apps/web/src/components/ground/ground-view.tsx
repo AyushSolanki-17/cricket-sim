@@ -206,6 +206,19 @@ export function GroundView({
         )}
       </div>
       <div className="ground-footer">
+        {/* The canvas is one image, so fielder positions also need a text list. */}
+        {fielders.length > 0 && (
+          <details className="field-positions">
+            <summary>{fielders.length} fielders</summary>
+            <ul>
+              {fielders.map((track) => (
+                <li key={track.player}>
+                  {players.get(track.player)?.name}: {track.position}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <details className="ground-key">
           <summary>Key</summary>
           <div className="ground-legend">
