@@ -33,7 +33,7 @@ updated: 2026-10-27
 | File | KB page |
 |---|---|
 | `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.2"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
-| `math.rs` (libm wrappers, Vec2/Vec3), `rng.rs` (keyed streams) | [engine/determinism.md](../engine/determinism.md) |
+| `math.rs` (libm wrappers, `sq`, Vec2/Vec3), `rng.rs` (keyed streams); root `clippy.toml` bans std float functions | [engine/determinism.md](../engine/determinism.md) |
 | `geometry.rs`: frames and pitch constants | [overview/coordinates.md](coordinates.md) |
 | `ballistics.rs`: flight, swing, Magnus, bounce, hit ball | [engine/physics.md](../engine/physics.md) |
 | `pitch.rs`: profiles, patches, wear grid | [engine/pitch.md](../engine/pitch.md) |

@@ -13,7 +13,7 @@ use crate::content::Team;
 use crate::delivery::{line, DeliveryFamily, DeliveryIntent, LengthBand, SideOfWicket};
 use crate::fielding::{nearest_position, position, positions_near, FieldSetting, Placement};
 use crate::geometry::Handedness;
-use crate::math::clamp;
+use crate::math::{clamp, pow};
 use crate::players::{n, BowlingArm, BowlingProfile, BowlingStyle, Player, PlayerId};
 use crate::rng::Rng;
 use crate::rules::state::Innings;
@@ -783,7 +783,7 @@ pub struct RecentBall {
 pub fn expected_swing(recent: &[RecentBall]) -> f64 {
     let (mut num, mut den) = (0.0, 0.0);
     for (i, r) in recent.iter().take(6).enumerate() {
-        let w = 0.7_f64.powi(i as i32);
+        let w = pow(0.7, i as f64);
         num += w * r.swing * if r.faced { 1.0 } else { 0.5 };
         den += w;
     }

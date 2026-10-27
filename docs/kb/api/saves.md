@@ -27,7 +27,7 @@ of every delivery record's bytes). **Any change to any record changes it.**
 
 ## `model_fingerprint()` (`lib.rs`)
 
-`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.3"` (bumped 2026-10-26 for wicketkeeping: line reading, takes and keeper catches; `physics-0.2` was 2026-10-23, for the swing gain and the angle-based conditions read)
+`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.4"` (bumped 2026-10-27 for native/WASM float parity; `physics-0.3` was 2026-10-26, for wicketkeeping: line reading, takes and keeper catches; `physics-0.2` was 2026-10-23, for the swing gain and the angle-based conditions read)
 and the suffix hashes the embedded `data/knowledge/shots.json`. It changes
 when the shot knowledge is re-learned or `MODEL_VERSION` is bumped. Bump
 `MODEL_VERSION` whenever simulation behaviour changes.

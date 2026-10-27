@@ -102,7 +102,7 @@ closing gaps with cricket mechanisms.
 
 - Nothing here has been prototyped or measured.
 - Open questions: training-data volume per idea; native/WASM float parity
-  for an MLP (parity is already broken today: see determinism); the WASM bundle-size budget; where Python training code
+  for an MLP (the engine itself is at parity since physics-0.4, enforced by clippy and a test); the WASM bundle-size budget; where Python training code
   should live (the spec's layout lists a `pyproject.toml`).
 
 ## Quick answers

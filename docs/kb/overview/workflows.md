@@ -30,6 +30,7 @@ wasm-pack 0.15. **`cargo` is not on PATH in non-login shells here. Run
 | `pnpm web:build` | `prebuild` does the same, then `next build --webpack` |
 | `pnpm web:check` | ESLint, `tsc --noEmit` and Vitest |
 | `pnpm web:test:e2e` | Playwright against a running server (`PLAYWRIGHT_BASE_URL` for production on :3001) |
+| `cargo clippy --release --workspace` | Must be clean. `clippy.toml` bans std float functions in engine code (native/WASM parity); use `engine/src/math.rs` |
 | `pnpm kb:build` / `pnpm kb:check` | Regenerate `docs/kb/kb.json` / validate the KB |
 | `cargo run --release -p sim-runner -- play --seed 7` | One commented match. See [tools/sim-runner.md](../tools/sim-runner.md) |
 | `MATCH_ARCHIVE_URL=file:/tmp/archive.db pnpm web:dev` | Archives completed matches into a local SQLite file. Unset, development uses an in-memory archive and production returns 503. Production uses Turso: `MATCH_ARCHIVE_URL=libsql://…` and `MATCH_ARCHIVE_AUTH_TOKEN`. See [web/match-archive.md](../web/match-archive.md) |

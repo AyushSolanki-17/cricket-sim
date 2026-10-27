@@ -18,7 +18,7 @@ use crate::delivery::LengthBand;
 use crate::geometry::{
     y_to_off, Handedness, BAIL_TOP, BALL_RADIUS, STUMP_HEIGHT, WICKET_HALF_WIDTH,
 };
-use crate::math::{deg, Vec3};
+use crate::math::{atan, atan2, deg, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// Spacing of path points, seconds.
@@ -213,7 +213,7 @@ pub(crate) fn movement(
 /// at `release_x` and the bounce at `pitched_x` (delivery frame).
 pub fn swing_degrees(release_x: f64, pitched_x: Option<f64>, swing: f64) -> f64 {
     match pitched_x.map(|p| release_x - p) {
-        Some(l) if l > 0.0 => deg(swing.atan2(l)),
+        Some(l) if l > 0.0 => deg(atan2(swing, l)),
         _ => 0.0,
     }
 }
@@ -222,7 +222,7 @@ pub fn swing_degrees(release_x: f64, pitched_x: Option<f64>, swing: f64) -> f64 
 /// the bounce at `pitched_x` and the stumps.
 pub fn deviation_degrees(pitched_x: Option<f64>, deviation: f64) -> f64 {
     match pitched_x {
-        Some(p) if p > 0.0 => deg(deviation.atan2(p)),
+        Some(p) if p > 0.0 => deg(atan2(deviation, p)),
         _ => 0.0,
     }
 }
@@ -245,7 +245,7 @@ pub const STANDARD_FLIGHT: f64 = 12.0;
 /// length, so balls of different lengths are fair evidence of how much the
 /// ball is swinging.
 pub fn standard_swing_degrees(curvature: f64) -> f64 {
-    deg((0.5 * curvature * STANDARD_FLIGHT).atan())
+    deg(atan(0.5 * curvature * STANDARD_FLIGHT))
 }
 
 /// Track a delivery path up to the stumps. `stopped` is where bat or body

@@ -26,14 +26,16 @@ Keep this page current. It is the first place to answer "is X done?".
 | M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. One-screen laptop layout (2026-10-25): no tabs or scrolling to play a ball at 1280×680 to 1920×960; the match and XI setup steps lead with their controls. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
 
-## Wicketkeeping and current scoring (physics-0.3, 2026-10-26)
+## Wicketkeeping and current scoring (physics-0.3, 2026-10-26; physics-0.4 identical)
 
 `sim-runner batch --n 300 --pitch flat` (RCB vs MI at Chinnaswamy), after
 the keeper change and relearning the shot knowledge: 1st-innings mean 170.7
 (sd 45.7), 7.61 wickets per innings, 40.1% dots, 13.8 / 6.1 / 9.1 rpo by
 phase. Keepers miss 2.1% of takes, concede 0.03 byes per innings, hold 79%
 of edges (1.8 per innings); caught behind is 11.0% of wickets (IPL about
-10–15%), stumpings 0.5%. Before the change (physics-0.2, 150 matches): 27%
+10–15%), stumpings 0.5%. Re-run under physics-0.4 (2026-10-27, after the
+parity fix and relearning): the same to one decimal (170.7, sd 45.7, 7.61
+wickets, 13.75 / 6.07 / 9.14 rpo, 11.0% caught behind). Before the change (physics-0.2, 150 matches): 27%
 of takes missed, 2.4 byes per innings, 47% of keeper chances held, caught
 behind 6%. **Byes may now be too rare**: IPL innings usually have a few byes,
 mostly from wides down the leg side.
@@ -108,7 +110,7 @@ saveable named pitch templates.
 
 ## Known test state (2026-10-26)
 
-- Pinned seed-7 values (since 2026-10-26, physics-0.3, RCB vs MI at
+- Pinned seed-7 values (since 2026-10-26; unchanged by physics-0.4, RCB vs MI at
   Chinnaswamy, flat pitch): the web AI-playback hash is `d390c3d565ccc9b4`,
   and `live-match.spec.ts` and `match.spec.ts` expect "Mumbai Indians won 5
   wickets (5 balls left)". The first ball is unchanged: "Trent Boult to Rajat
@@ -122,11 +124,9 @@ saveable named pitch templates.
   "won 5 wickets (12 balls left)" in its dated 18 October verification
   records. They are annotated as superseded there and predate the 2026-10-19
   engine changes.
-- **Native and WASM state hashes differ** (found 2026-10-27): the
-  model-guard save replays natively but diverges in WASM by last-bit float
-  differences (same runs, wickets and result). See
-  [engine/determinism.md](../engine/determinism.md). The match archive
-  therefore verifies uploads with WASM; native replay of browser saves fails.
+- **Native and WASM agree** (fixed 2026-10-27, physics-0.4). Under
+  physics-0.3 the model-guard save diverged in WASM by last-bit float
+  differences. See [engine/determinism.md](../engine/determinism.md).
 - Last full e2e run (2026-10-27, production build with
   `MATCH_ARCHIVE_URL=file:…`): 18 of 19 pass, including the offline match
   that now checks the archive upload; the fielder-list test below still
@@ -140,7 +140,7 @@ saveable named pitch templates.
   the first wicket at skip speed) and passed on two re-runs. The `/debug` wasm test and the failed-wasm test
   had broken when the wasm URL gained `?v=<hash>`; they now match by path.
 - Last recorded counts (2026-10-27): 102 web unit tests, 77 Rust tests
-  (all targets), 12 engine-package tests. Counts change, so re-run to confirm.
+  (all targets), 13 engine-package tests. Counts change, so re-run to confirm.
 - Not verified: the Ground/Pitch tabs on the match stage, and
   completed-match exports (they need a manual browser check of the File
   System Access permission flow).

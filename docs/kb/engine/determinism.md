@@ -4,7 +4,7 @@ title: Determinism and keyed randomness
 area: engine
 kind: concept
 summary: How the engine stays bit-reproducible — keyed xoshiro256++ streams per subsystem, libm maths, float-roundtrip JSON — and the list of streams.
-sources: [engine/src/rng.rs, engine/src/math.rs, Cargo.toml, engine/src/sim/delivery.rs]
+sources: [engine/src/rng.rs, engine/src/math.rs, Cargo.toml, engine/src/sim/delivery.rs, clippy.toml, engine/src/lib.rs, packages/engine/test/session.test.mjs]
 related: [api.saves, overview.invariants, engine.delivery-pipeline, web.match-archive]
 updated: 2026-10-27
 ---
@@ -26,8 +26,8 @@ reproducible bug reports.
   distinct decision draws from its own stream and key, so a new draw in one
   subsystem never shifts another subsystem's numbers. Per-ball keys are
   `[innings_index, seq, extra]`.
-- **Maths:** every transcendental goes through `math.rs`, which wraps the
-  pure-Rust `libm`. IEEE `+ - * / sqrt` are correctly rounded everywhere, and
+- **Maths:** every transcendental and power goes through `math.rs`, which wraps the
+  pure-Rust `libm` (clippy enforces it). IEEE `+ - * / sqrt` are correctly rounded everywhere, and
   Rust never fuses `a*b+c` on its own.
 - **Serialisation:** `serde_json` has the `float_roundtrip` feature (workspace
   `Cargo.toml`), so floats survive JSON round trips through saves and the
@@ -62,18 +62,23 @@ reproducible bug reports.
   deliberately skip the draws.
 - Do not use `f64::sin` and similar directly in authoritative code. Use
   `crate::math::*`.
-- **Known violation (found 2026-10-27): native and WASM disagree.** The
-  checked-in `model-guard.json` replays natively, but in WASM it ends with
-  `d390c3d565ccc9b4` instead of `c74acc8dd0ffb841`. Over its 237 deliveries,
-  41 floats differ in the last bit; runs, wickets and the result are
-  identical. The first differences are `tracking.intended.swing_deg`
-  (delivery 0.3) and `decision.utility` (delivery 10.3), which match the
-  std `atan2` in `tracking.rs` (lines 216 and 225) and the std `ln` in
-  `batting/decision.rs:439`. The std `powi` calls (batting, pitch, tactics)
-  are also unverified. Fixing them changes outcomes: bump `MODEL_VERSION`,
-  regenerate the model guard and update the pinned seed-7 values. Until
-  then, saves from the browser can only be verified with the WASM engine
-  (the match archive does this). No test compares native with WASM.
+- **Native/WASM parity (fixed 2026-10-27, physics-0.4).** Std `atan2`,
+  `atan` and `ln` calls in `tracking.rs` and `batting/decision.rs`, plus
+  `powi` in batting, `pitch.rs` and tactics, bypassed `math.rs`. On native
+  they used the platform maths library, while in WASM they already resolved
+  to Rust's `libm` port, so the model-guard save diverged in WASM by last-bit
+  differences in 41 floats (runs, wickets and the result were identical).
+  They now go through `math.rs` (`sq(x)` replaces `powi(2)`). Fixing it moved
+  the native results onto the WASM ones: the native guard now ends at
+  `d390c3d565ccc9b4`, the hash the web tests already pinned. Two guards keep
+  it fixed:
+  - `clippy.toml` bans the std float functions (`f64::sin`, `atan2`, `ln`,
+    `powi`, `powf`, `mul_add`, …), and `lib.rs` denies
+    `clippy::disallowed_methods` outside tests. Run
+    `cargo clippy --release --workspace`.
+  - `packages/engine/test/session.test.mjs` › "WebAssembly replays the
+    natively written model guard to the same hash" fails whenever native and
+    WASM disagree.
 - Proof of neutrality for a refactor: run
   `sim-runner play --seed 7 --json /tmp/a.json` on both commits and byte-diff
   the output.

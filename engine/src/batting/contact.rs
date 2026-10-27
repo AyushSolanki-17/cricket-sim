@@ -32,7 +32,7 @@ use super::technique::{plane_x, TechniqueFlaw};
 use super::{outside, spec, BatPlane, Footwork, Shot};
 use crate::ballistics::{DeliveryPath, PathSample};
 use crate::geometry::{polar_to_world, y_to_off, Handedness};
-use crate::math::{atan2, clamp, cos, deg, exp, lerp, pow, rad, sin, smoothstep, Vec3};
+use crate::math::{atan2, clamp, cos, deg, exp, lerp, pow, rad, sin, smoothstep, sq, Vec3};
 use crate::players::{n, Player};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
@@ -329,7 +329,7 @@ pub fn resolve(inp: &ContactInput, rng: &mut Rng) -> ContactResult {
     }
     // A blade twists little for a ball a couple of centimetres off its centre line.
     let quality =
-        exp(-(across / 0.035).powi(2)) * exp(-(along / 0.14).powi(2)) * exp(-(e_ms / 30.0).powi(2));
+        exp(-sq(across / 0.035)) * exp(-sq(along / 0.14)) * exp(-sq(e_ms / 30.0));
     let mut out = ContactResult {
         kind,
         quality,

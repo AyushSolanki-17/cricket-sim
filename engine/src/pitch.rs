@@ -5,7 +5,7 @@
 //! profile plus the local cell state; there is no match-wide "pitch multiplier".
 
 use crate::geometry::{world_to_ground, End, HALF_PITCH, PITCH_HALF_WIDTH};
-use crate::math::{clamp, Vec2};
+use crate::math::{clamp, sq, Vec2};
 use crate::rng::{hash_key, Rng};
 use serde::{Deserialize, Serialize};
 
@@ -235,7 +235,7 @@ impl PitchSurface {
                     let dy = (g.y - patch.y_m) / patch.half_width_m.max(0.05);
                     let distance = (dx * dx + dy * dy).sqrt();
                     if distance < 1.0 {
-                        let influence = (1.0 - distance).powi(2) * 0.9;
+                        let influence = sq(1.0 - distance) * 0.9;
                         hardness += (patch.hardness - hardness) * influence;
                         grass += (patch.grass - grass) * influence;
                         moisture += (patch.moisture - moisture) * influence;

@@ -3,6 +3,9 @@
 //! See `MASTER_SPEC.md` for the product specification and `docs/engine.md`
 //! for how the causal chain of a delivery is modelled.
 
+// Platform float functions break native/WebAssembly parity (see clippy.toml).
+#![cfg_attr(not(test), deny(clippy::disallowed_methods))]
+
 pub mod ball;
 pub mod ballistics;
 pub mod batting;
@@ -30,7 +33,7 @@ pub mod tracking;
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Bumped whenever simulation behaviour changes; recorded in every replay.
-pub const MODEL_VERSION: &str = "physics-0.3";
+pub const MODEL_VERSION: &str = "physics-0.4";
 
 /// Identifies everything that affects simulated outcomes: the model version and
 /// the embedded shot knowledge. Replays are only exact under the same fingerprint.
