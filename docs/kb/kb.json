@@ -227,7 +227,10 @@
         "engine/src/rng.rs",
         "engine/src/math.rs",
         "Cargo.toml",
-        "engine/src/sim/delivery.rs"
+        "engine/src/sim/delivery.rs",
+        "clippy.toml",
+        "engine/src/lib.rs",
+        "packages/engine/test/session.test.mjs"
       ],
       "related": [
         "api.saves",

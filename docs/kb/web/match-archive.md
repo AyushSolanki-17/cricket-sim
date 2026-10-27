@@ -112,7 +112,7 @@ function (`outputFileTracingIncludes`) and keeps `@libsql/client` external
   and one `storeFromEnv` branch.
 - **Verify on the server with the browser's WASM.** Only replayable saves are
   stored, which rejects corrupt and fabricated data. Native replay was
-  rejected because native and WASM state hashes currently differ (below).
+  rejected because native and WASM hashes differed under physics-0.3 (fixed in physics-0.4); WASM also matches the browser exactly.
 
 ## Invariants and gotchas
 
@@ -122,12 +122,9 @@ function (`outputFileTracingIncludes`) and keeps `@libsql/client` external
 - `flushMatchOutbox` clears its single-flight promise in `.finally`. Clearing
   it inside the async body broke every later flush once an empty outbox had
   been flushed (the body finished synchronously, before the assignment).
-- **Native ≠ WASM hashes.** The same save replays natively but diverges in
-  WASM: 41 floats differ in the last bit (first `tracking.intended.swing_deg`,
-  then `decision.utility`); runs, wickets and result are identical. Likely
-  causes are the std `atan2` in `tracking.rs` and std `ln` in
-  `batting/decision.rs`, which bypass `math.rs`. Until fixed, archived saves
-  must be replayed with the WASM engine. See
+- **Native and WASM agree since physics-0.4.** Under physics-0.3 they
+  differed in the last bits of some floats, so the server verifies with WASM.
+  Native tools can now replay archived saves too. See
   [engine/determinism.md](../engine/determinism.md).
 - After a model change, older clients' uploads get `outdated_model` and are
   dropped from their outbox.

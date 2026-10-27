@@ -53,6 +53,11 @@ pub fn pow(x: f64, y: f64) -> f64 {
 pub fn sqrt(x: f64) -> f64 {
     x.sqrt()
 }
+/// `x * x`. Use it instead of `powi(2)`, which lowers to platform code.
+#[inline]
+pub fn sq(x: f64) -> f64 {
+    x * x
+}
 
 #[inline]
 pub fn rad(deg: f64) -> f64 {

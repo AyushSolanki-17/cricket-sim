@@ -27,7 +27,7 @@ use super::technique::plane_x;
 use super::{outside, BatPlane, Footwork, Shot, ShotSpec, SHOTS};
 use crate::conditions::Liveliness;
 use crate::geometry::{BALL_RADIUS, WICKET_HALF_WIDTH};
-use crate::math::{clamp, exp, logistic};
+use crate::math::{clamp, exp, ln, logistic, sq};
 use crate::players::{n, Player};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
@@ -360,9 +360,9 @@ pub fn decide(inp: &DecisionInput, rng: &mut Rng) -> BatDecision {
         };
         let stature = inp.batter.physical.height_m / 1.72;
         let shot_height = (s.height.0 * stature, s.height.1 * stature);
-        let mut fit = exp(-(outside(len, s.len) / 1.2).powi(2))
-            * exp(-(outside(line_c, s.line) / 0.12).powi(2))
-            * exp(-(outside(h_c, shot_height) / 0.15).powi(2));
+        let mut fit = exp(-sq(outside(len, s.len) / 1.2))
+            * exp(-sq(outside(line_c, s.line) / 0.12))
+            * exp(-sq(outside(h_c, shot_height) / 0.15));
         if matches!(s.shot, Shot::Sweep | Shot::SlogSweep | Shot::ReverseSweep) && !p.vs_spin {
             fit *= clamp(1.0 - (p.pace_kmh - 115.0) / 30.0, 0.15, 1.0);
         }
@@ -436,7 +436,7 @@ pub fn decide(inp: &DecisionInput, rng: &mut Rng) -> BatDecision {
             (ev, risk)
         };
         // Habit: comfortable shots come out more readily than their value alone suggests.
-        let habit = temp * (comfort / 0.5).ln();
+        let habit = temp * ln(comfort / 0.5);
         // A premeditated batter bails out of the plan only reluctantly.
         let bail = if fw.premeditated.is_some() && !s.attacking {
             -1.0

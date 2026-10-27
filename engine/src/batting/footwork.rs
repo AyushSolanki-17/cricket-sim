@@ -24,7 +24,7 @@
 use super::decision::effective_aggression;
 use super::perception::Perception;
 use super::{spec, Footwork, Shot};
-use crate::math::{clamp, exp, logistic};
+use crate::math::{clamp, exp, logistic, sq};
 use crate::players::{n, Player};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
@@ -201,7 +201,7 @@ pub fn commit(
     let len = p.length_eff();
     let boundary =
         front_back_boundary(batter, p.vs_spin) + plan.map_or(0.0, FootPlan::boundary_shift);
-    let unsure = exp(-((len - boundary) / 1.0).powi(2));
+    let unsure = exp(-sq((len - boundary) / 1.0));
     let spin_doubt = if p.vs_spin {
         1.0 + 0.5 * (1.0 - n(batter.batting.vs_spin))
     } else {

@@ -209,3 +209,17 @@ test("the AI's field is previewed before its ball", () => {
   assert.ok(previewed > 20);
   match.dispose();
 });
+
+test("WebAssembly replays the natively written model guard to the same hash", () => {
+  // engine/tests/fixtures/model-guard.json is written by native Rust. Native
+  // and WebAssembly must agree bit for bit, or browser saves cannot be
+  // verified by native tools (and vice versa).
+  const saved = JSON.parse(readFileSync(new URL("../../../engine/tests/fixtures/model-guard.json", import.meta.url), "utf8"));
+  const match = MatchClient.load(saved);
+  try {
+    assert.ok(match.isComplete());
+    assert.equal(match.stateHash(), saved.state_hash);
+  } finally {
+    match.dispose();
+  }
+});

@@ -26,6 +26,9 @@ TypeScript bindings.
 
 ## Engine package (`pnpm engine:test`)
 
+Includes the native/WASM parity check: the natively written
+`engine/tests/fixtures/model-guard.json` must replay in WASM to its own hash.
+
 `packages/engine/test/session.test.mjs` and `worker.test.mjs` run Node tests
 against the real wasm: full matches, the worker protocol (including the
 `catalog` request), `autoField`, previews, lineups and errors.
