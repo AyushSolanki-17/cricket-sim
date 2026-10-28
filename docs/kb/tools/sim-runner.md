@@ -6,7 +6,7 @@ kind: reference
 summary: The native Rust CLI for playing commented matches, batch calibration statistics, probing bowling execution, and learning shot knowledge; flags, outputs and typical calibration workflow.
 sources: [tools/sim-runner/src/main.rs, tools/sim-runner/src/ingest.rs, data/knowledge/shots.json]
 related: [engine.shot-knowledge, overview.status, overview.workflows, engine.determinism]
-updated: 2026-10-27
+updated: 2026-10-28
 ---
 
 # `sim-runner` CLI (`tools/sim-runner`)
@@ -17,7 +17,7 @@ Run `cargo run --release -p sim-runner -- <command> [flags]`. Run
 | Command | Purpose | Output |
 |---|---|---|
 | `play` (the default) | One AI-vs-AI IPL-style T20 | Ball-by-ball commentary and scorecards; the result ("X won by …" or "Match tied (super over not yet modelled)"); `--json FILE` writes the full event log |
-| `batch` | Calibration over `--n` matches | Totals (mean and sd), wickets, 4s and 6s, dots, run rate by phase (1 powerplay 1–6, 2 middle 7–16, 3 death 17–20), dismissal mix and **dismissal stories**, contact mix (middled, edged, gloved, missed), footwork shares and their dismissal rates (including how often the bowler saw early movement), technique flaws per innings, the conditions read, shot-by-length, economy by phase for pace and spin, chase wins and ties, caught/dropped chances, **wicketkeeping** (takes missed, byes, keeper catches held, stumpings per innings), and the physics block: release speed, mean swing and seam in cm, and **movement angles** (mean \|swing°\|, \|seam or turn°\| and \|curvature\| in 1/km, by pace/spin × phase) |
+| `batch` | Calibration over `--n` matches | Totals (mean and sd), wickets, 4s and 6s, dots, run rate by phase (1 powerplay 1–6, 2 middle 7–16, 3 death 17–20), dismissal mix and **dismissal stories**, contact mix (middled, edged, leading edge, gloved, missed), footwork shares and their dismissal rates (including how often the bowler saw early movement), technique flaws per innings, the conditions read, shot-by-length, **pace balls outside off** (share slogged, share of contacts hit to the leg side), economy by phase for pace and spin, chase wins and ties, caught/dropped chances, **wicketkeeping** (takes missed, byes, keeper catches held, stumpings per innings), and the physics block: release speed, mean swing and seam in cm, and **movement angles** (mean \|swing°\|, \|seam or turn°\| and \|curvature\| in 1/km, by pace/spin × phase) |
 | `probe` | Bowling execution only (`--n` deliveries) | Execution accuracy and movement statistics |
 | `learn` | Generates shot knowledge | Plays `--n` matches with `--explore` (uniform random shots), cycling pitches flat/turner/green/bouncy and grounds chinnaswamy/wankhede/chepauk, and writes `data/knowledge/shots.json`. Then prints "Rebuild to embed the new table: cargo build --release" |
 | `ingest` | Replays archived matches natively and verifies them | Reads `--dir` (default `exports/archive`, the files from `pnpm archive:fetch`). Matches from another `model_fingerprint` or API version are counted and skipped (replay them at that model's commit). Each other save is replayed command by command and must reach its `state_hash`. Prints verified/other/failed counts, results, and for each human decision kind how often it took the AI captain's recommendation. `--json FILE` writes NDJSON, one verified match per line: ids, build, teams, which side was human, result, `decisions: [{kind, followed}]` and every `DeliveryRecord`. Exits 1 if any save fails |

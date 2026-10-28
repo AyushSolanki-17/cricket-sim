@@ -6,7 +6,7 @@ kind: concept
 summary: Event-sourced SavedMatch (config + commands + hashes/versions), how load replays and verifies, what the state hash and model fingerprint cover, and why saves get rejected.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/lib.rs, engine/src/sim/mod.rs, engine/src/session/tests.rs, engine/tests/fixtures/model-guard.json]
 related: [engine.determinism, api.session, web.analysis-saves-exports, engine.shot-knowledge, web.match-archive]
-updated: 2026-10-27
+updated: 2026-10-28
 ---
 
 # Saves, replay and the state hash
@@ -27,7 +27,7 @@ of every delivery record's bytes). **Any change to any record changes it.**
 
 ## `model_fingerprint()` (`lib.rs`)
 
-`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.4"` (bumped 2026-10-27 for native/WASM float parity; `physics-0.3` was 2026-10-26, for wicketkeeping: line reading, takes and keeper catches; `physics-0.2` was 2026-10-23, for the swing gain and the angle-based conditions read)
+`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.5"` (bumped 2026-10-28 for edges that carry, leading edges and the Slog line window; `physics-0.4` was 2026-10-27, for native/WASM float parity; `physics-0.3` was 2026-10-26, for wicketkeeping: line reading, takes and keeper catches; `physics-0.2` was 2026-10-23, for the swing gain and the angle-based conditions read)
 and the suffix hashes the embedded `data/knowledge/shots.json`. It changes
 when the shot knowledge is re-learned or `MODEL_VERSION` is bumped. Bump
 `MODEL_VERSION` whenever simulation behaviour changes.

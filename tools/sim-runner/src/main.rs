@@ -197,6 +197,8 @@ struct Agg {
     hit_pad: f64,
     /// Shot → balls per true length band (yorker … bouncer).
     shot_len: BTreeMap<String, [f64; 6]>,
+    /// Pace balls passing outside off stump: (balls, slogged, contacts, contacts to leg).
+    outside_off: [f64; 4],
     /// "pace"/"spin" × phase → (runs, legal balls, wickets).
     economy: BTreeMap<String, (f64, f64, f64)>,
     /// Liveliness the batters read → balls.
@@ -305,6 +307,15 @@ fn batch(a: &Args) -> Result<(), String> {
                 .map(|p| LengthBand::classify(p, spin) as usize)
                 .unwrap_or(0);
             g.shot_len.entry(format!("{:?}", d.shot)).or_default()[band] += 1.0;
+            if !spin && r.flight.line_at_stumps.is_some_and(|l| (0.17..0.6).contains(&l)) {
+                let o = &mut g.outside_off;
+                o[0] += 1.0;
+                o[1] += (d.shot == Shot::Slog) as u32 as f64;
+                if let Some(dir) = r.contact.direction {
+                    o[2] += 1.0;
+                    o[3] += (dir < 0.0) as u32 as f64;
+                }
+            }
             let e = g
                 .economy
                 .entry(format!("{} {}", phase, if spin { "spin" } else { "pace" }))
@@ -322,6 +333,7 @@ fn batch(a: &Args) -> Result<(), String> {
             let k = match r.contact.kind {
                 ContactKind::Middle => "middled",
                 ContactKind::OutsideEdge | ContactKind::InsideEdge => "edged (in/out)",
+                ContactKind::LeadingEdge => "leading edge",
                 ContactKind::TopEdge | ContactKind::BottomEdge => "edged (top/bottom)",
                 ContactKind::Glove => "gloved",
                 ContactKind::Miss => "missed",
@@ -529,6 +541,12 @@ fn batch(a: &Args) -> Result<(), String> {
                 .collect::<String>()
         );
     }
+    let o = g.outside_off;
+    println!(
+        "pace outside off: slogged {:.1}% of balls, {:.0}% of contacts hit to the leg side",
+        100.0 * o[1] / o[0].max(1.0),
+        100.0 * o[3] / o[2].max(1.0)
+    );
     println!("\neconomy:                     rpo  balls/wkt");
     for (k, (r, b, w)) in &g.economy {
         println!(

@@ -23,7 +23,7 @@
         "engine.shot-knowledge",
         "web.match-archive"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-10-28"
     },
     {
       "id": "api.session",
@@ -145,7 +145,7 @@
         "engine.tactics-ai",
         "api.session"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-28"
     },
     {
       "id": "engine.bowling",
@@ -365,7 +365,7 @@
         "web.analysis-saves-exports",
         "engine.timeline-tracking"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-28"
     },
     {
       "id": "engine.rules",
@@ -408,7 +408,7 @@
         "api.saves",
         "overview.workflows"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-28"
     },
     {
       "id": "engine.tactics-ai",
@@ -545,7 +545,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-10-28"
     },
     {
       "id": "overview.glossary",
@@ -651,7 +651,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-10-28"
     },
     {
       "id": "overview.testing",
@@ -680,7 +680,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-10-28"
     },
     {
       "id": "overview.workflows",
@@ -724,7 +724,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-10-28"
     },
     {
       "id": "web.analysis-saves-exports",

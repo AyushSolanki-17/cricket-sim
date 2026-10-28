@@ -53,6 +53,7 @@ pub fn dismissal_mode(r: &DeliveryRecord) -> Option<&'static str> {
                     "edged to the cordon"
                 }
                 ContactKind::OutsideEdge | ContactKind::InsideEdge => "edged, caught",
+                ContactKind::LeadingEdge => "leading edge, caught",
                 ContactKind::TopEdge => "top edge, caught",
                 ContactKind::BottomEdge => "bottom edge, caught",
                 ContactKind::Glove => "gloved or fended, caught",

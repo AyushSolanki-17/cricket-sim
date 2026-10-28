@@ -6,7 +6,7 @@ kind: feature
 summary: The learned table of expected runs and dismissal rate per shot × ball type × conditions that batters choose from; its dimensions, shrinkage, how `sim-runner learn` produces it, and its coupling to the model fingerprint.
 sources: [engine/src/batting/knowledge.rs, data/knowledge/shots.json, tools/sim-runner/src/main.rs, engine/src/lib.rs]
 related: [engine.batting, engine.conditions-read, tools.sim-runner, api.saves, overview.workflows]
-updated: 2026-10-24
+updated: 2026-10-28
 ---
 
 # Learned shot knowledge
@@ -59,10 +59,12 @@ cargo build --release                                  # re-embed (include_str!)
 delivery's (pace/spin, conditions read, pitched length, line, shot) → runs
 and dismissal.
 
-The bundled table was learned before 2026-10-24 on the old fictional teams
-(MAR vs DEC) and grounds (Harbour Oval, Garden Park). It has not been
-re-learned since the switch to IPL teams and grounds, so `model_fingerprint()`
-is unchanged. Re-learning would give a slightly different table.
+The bundled table was re-learned on 2026-10-28 for `physics-0.5` (edges
+that carry, leading edges, the Slog's narrower line window), with
+`learn --n 5000` on RCB vs MI. Example of what it learned: the slog at a
+good-length pace ball outside off was the best option in its cell under
+`physics-0.4` (2.5 runs/ball, 12.7% out), and batters slogged 23% of
+pace balls outside off. They now slog about 10%.
 
 ## Invariants and gotchas
 
