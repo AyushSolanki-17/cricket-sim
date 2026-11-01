@@ -483,7 +483,8 @@ pub static SHOTS: &[ShotSpec] = &[
         32.0,
         30.0,
         (1.0, 7.0),
-        (-0.35, 0.35),
+        // Across the line from middle and leg; a ball wider of off stump has to be dragged.
+        (-0.35, 0.15),
         (0.1, 1.3),
         s_power,
         1.4,

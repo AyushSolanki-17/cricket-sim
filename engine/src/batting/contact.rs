@@ -43,6 +43,8 @@ pub enum ContactKind {
     Middle,
     OutsideEdge,
     InsideEdge,
+    /// A closed face playing to leg meets the ball on its off edge: it spoons to the off side.
+    LeadingEdge,
     TopEdge,
     BottomEdge,
     Glove,
@@ -59,6 +61,7 @@ impl ContactKind {
             ContactKind::Middle => "middled",
             ContactKind::OutsideEdge => "outside edge",
             ContactKind::InsideEdge => "inside edge",
+            ContactKind::LeadingEdge => "leading edge",
             ContactKind::TopEdge => "top edge",
             ContactKind::BottomEdge => "bottom edge",
             ContactKind::Glove => "off the glove",
@@ -311,7 +314,10 @@ pub fn resolve(inp: &ContactInput, rng: &mut Rng) -> ContactResult {
     } else if across.abs() <= FACE_HALF {
         ContactKind::Middle
     } else {
+        // A shot aimed wholly to leg is played with the face closed.
+        let closed_face = s.arc.1 < 0.0;
         match (s.plane, across > 0.0) {
+            (BatPlane::Vertical, true) if closed_face => ContactKind::LeadingEdge,
             (BatPlane::Vertical, true) => ContactKind::OutsideEdge,
             (BatPlane::Vertical, false) => ContactKind::InsideEdge,
             (_, true) => ContactKind::TopEdge,
@@ -346,8 +352,10 @@ pub fn resolve(inp: &ContactInput, rng: &mut Rng) -> ContactResult {
     }
     // Hard hands push edges on; soft defensive hands let them die.
     let hands = (0.8 + 0.4 * tech.hard_hands) * if s.attacking { 1.0 } else { 0.8 };
-    if matches!(kind, ContactKind::OutsideEdge | ContactKind::InsideEdge)
-        && tech.hard_hands > 0.55
+    if matches!(
+        kind,
+        ContactKind::OutsideEdge | ContactKind::InsideEdge | ContactKind::LeadingEdge
+    ) && tech.hard_hands > 0.55
         && out.flaw.is_none()
     {
         out.flaw = Some(TechniqueFlaw::HardHands);
@@ -399,14 +407,21 @@ pub fn resolve(inp: &ContactInput, rng: &mut Rng) -> ContactResult {
         }
         ContactKind::OutsideEdge => {
             // Most edges barely change the ball's course: to the keeper and slips.
+            // A glancing blow keeps most of the ball's pace, so they carry to the cordon.
             let delta = lerp(38.0, 3.0, thin) + rng.gauss(0.0, 4.0);
             let launch = incoming_elev * lerp(0.6, 1.0, thin) + 4.0 + rng.gauss(0.0, 3.0);
             (
                 180.0 - delta,
                 launch,
-                (v_in * lerp(0.35, 0.8, thin) + 0.15 * bat_speed) * hands,
+                (v_in * lerp(0.55, 0.9, thin) + 0.15 * bat_speed) * hands,
             )
         }
+        // Off the closed face's off edge: spooned into the off-side ring, in front of square.
+        ContactKind::LeadingEdge => (
+            rng.uniform(10.0, 100.0),
+            rng.uniform(15.0, 50.0),
+            (0.3 * v_in + 0.35 * bat_speed) * (0.6 + 0.4 * thin) * hands,
+        ),
         ContactKind::InsideEdge => {
             let delta = lerp(70.0, 3.0, thin) + rng.gauss(0.0, 5.0);
             let launch = 0.5 * incoming_elev - 5.0 + rng.gauss(0.0, 4.0);
