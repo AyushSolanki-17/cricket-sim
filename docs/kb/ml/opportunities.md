@@ -82,7 +82,8 @@ closing gaps with cricket mechanisms.
 
 - **Training data:** real human matches now arrive in the match archive
   (2026-10-27) as replayable saves; the commands are the player's decisions.
-  Replay them with the WASM engine under their own fingerprint. See
+  `pnpm archive:fetch` then `sim-runner ingest --json` turns them into a
+  per-delivery dataset with human-vs-AI decision flags. See
   [match archive](../web/match-archive.md).
 - **Offline:** no remote services at inference. Embed weights in the build and run
   inference in Rust (native and WASM). A hand-written MLP forward pass is

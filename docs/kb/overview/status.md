@@ -128,18 +128,16 @@ saveable named pitch templates.
   physics-0.3 the model-guard save diverged in WASM by last-bit float
   differences. See [engine/determinism.md](../engine/determinism.md).
 - Last full e2e run (2026-10-27, production build with
-  `MATCH_ARCHIVE_URL=file:…`): 18 of 19 pass, including the offline match
-  that now checks the archive upload; the fielder-list test below still
-  fails.
-- `live-match.spec.ts` › "accessible fielder list" fails because it expects a
-  "Player positions" label that was removed from the live UI. The test needs
-  updating.
-- Last full e2e run (2026-10-26, physics-0.3): 18 of 19 pass; the only
-  failure is the fielder-list test above. "A wicket stops play with a
+  `MATCH_ARCHIVE_URL=file:…`): **19 of 19 pass**, including the offline match
+  that checks the archive upload and the tablet fielder-list test.
+- The "accessible fielder list" test passes again (2026-10-27): the fielder
+  list is back as an *11 fielders* chip beside *Key*.
+- Earlier run (2026-10-26, physics-0.3): 18 of 19 passed; the failure was the
+  fielder-list test. "A wicket stops play with a
   highlight banner" failed once under parallel load (it waits up to 45 s for
   the first wicket at skip speed) and passed on two re-runs. The `/debug` wasm test and the failed-wasm test
   had broken when the wasm URL gained `?v=<hash>`; they now match by path.
-- Last recorded counts (2026-10-27): 102 web unit tests, 77 Rust tests
+- Last recorded counts (2026-10-27): 109 web unit tests, 77 Rust tests
   (all targets), 13 engine-package tests. Counts change, so re-run to confirm.
 - Not verified: the Ground/Pitch tabs on the match stage, and
   completed-match exports (they need a manual browser check of the File

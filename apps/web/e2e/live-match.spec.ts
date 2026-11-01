@@ -118,7 +118,7 @@ test("animated live match fits a tablet and provides an accessible fielder list"
     ),
   ).toBe(true);
   await page
-    .getByText("Player positions · 11 fielders", { exact: true })
+    .getByText("11 fielders", { exact: true })
     .click();
   await expect(page.locator(".field-positions li")).toHaveCount(11);
   await expect(page.locator(".field-positions")).toContainText("wicketkeeper");

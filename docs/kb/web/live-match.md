@@ -6,7 +6,7 @@ kind: feature
 summary: The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch/Commentary stage views, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.
 sources: [apps/web/src/components/match/match-desk.tsx, apps/web/src/components/match/match-stage.tsx, apps/web/src/components/ground/ground-view.tsx, apps/web/src/components/ground/draw-ground.ts, apps/web/src/components/ground/field-overlay.tsx, apps/web/src/components/match/playback-controls.tsx, apps/web/src/components/match/scoreboard.tsx, apps/web/src/components/match/this-over.tsx, apps/web/src/components/match/commentary-feed.tsx, apps/web/src/components/match/pitch-condition-card.tsx, apps/web/src/components/match/highlight-banner.tsx, apps/web/src/game/highlights.ts, apps/web/src/game/wicket.ts, apps/web/src/game/ground-geometry.ts]
 related: [web.architecture, web.decision-panels, web.ball-tracking, engine.timeline-tracking, overview.coordinates]
-updated: 2026-10-25
+updated: 2026-10-27
 ---
 
 # Live match desk (`/match/[id]`)
@@ -88,8 +88,12 @@ analysis and the export button.
   bottom-right, so it never covers the oval on a narrow stage.
 - **Bar:** the view switch, a one-line caption for the last ball and the
   *Ball tracking* dialog (the whole over, see [ball-tracking.md](ball-tracking.md)).
-- The old *Player positions* text list was removed from `ground-view.tsx`.
-  The e2e test that expects it currently fails.
+- **Fielder positions:** a collapsed *N fielders* chip (`<details
+  className="field-positions">`) beside *Key* lists every fielder as
+  "name: position" from the delivery timeline, because the canvas is one
+  image to a screen reader. It is on the right so the Boundaries switch
+  (bottom-left) cannot cover it, and the short label keeps the end name
+  visible. Restored 2026-10-27; an older version was removed on 2026-10-19.
 
 ## Highlights: wickets and milestones (`highlight-banner.tsx`)
 

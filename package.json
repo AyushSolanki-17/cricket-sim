@@ -10,6 +10,7 @@
     "web:build": "pnpm --filter @cricket-sim/web build",
     "web:check": "pnpm --filter @cricket-sim/web lint && pnpm --filter @cricket-sim/web check:types && pnpm --filter @cricket-sim/web test",
     "web:test:e2e": "pnpm --filter @cricket-sim/web test:e2e",
+    "archive:fetch": "node apps/web/scripts/fetch-archive.mjs",
     "kb:build": "node tools/kb/kb.mjs build",
     "kb:check": "node tools/kb/kb.mjs check"
   }

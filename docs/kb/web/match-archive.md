@@ -4,8 +4,8 @@ title: Match archive (automatic upload of completed matches)
 area: web
 kind: feature
 summary: Every completed match's SavedMatch is queued in a localStorage outbox and POSTed to /api/matches, which replays it in the browser's WASM engine and stores it through a database-agnostic MatchArchiveStore (libSQL/Turso adapter today); what is stored, the response codes, configuration, and the native/WASM hash caveat.
-sources: [apps/web/src/server/match-archive/store.ts, apps/web/src/server/match-archive/archive-match.ts, apps/web/src/server/match-archive/replay.ts, apps/web/src/server/match-archive/libsql-store.ts, apps/web/src/server/match-archive/memory-store.ts, apps/web/src/server/match-archive/index.ts, apps/web/src/server/match-archive/archive-match.test.ts, apps/web/src/app/api/matches/route.ts, apps/web/src/game/match-upload.ts, apps/web/src/game/build-info.ts, apps/web/src/storage/match-outbox.ts, apps/web/src/storage/match-outbox.test.ts, apps/web/src/components/game-provider.tsx, apps/web/next.config.ts]
-related: [api.saves, web.analysis-saves-exports, web.architecture, overview.invariants, engine.determinism, ml.opportunities]
+sources: [apps/web/src/server/match-archive/read-archive.ts, apps/web/src/server/match-archive/read-token.ts, apps/web/src/server/match-archive/read-archive.test.ts, apps/web/scripts/fetch-archive.mjs, tools/sim-runner/src/ingest.rs, apps/web/src/server/match-archive/store.ts, apps/web/src/server/match-archive/archive-match.ts, apps/web/src/server/match-archive/replay.ts, apps/web/src/server/match-archive/libsql-store.ts, apps/web/src/server/match-archive/memory-store.ts, apps/web/src/server/match-archive/index.ts, apps/web/src/server/match-archive/archive-match.test.ts, apps/web/src/app/api/matches/route.ts, apps/web/src/game/match-upload.ts, apps/web/src/game/build-info.ts, apps/web/src/storage/match-outbox.ts, apps/web/src/storage/match-outbox.test.ts, apps/web/src/components/game-provider.tsx, apps/web/next.config.ts]
+related: [tools.sim-runner, api.saves, web.analysis-saves-exports, web.architecture, overview.invariants, engine.determinism, ml.opportunities]
 updated: 2026-10-27
 ---
 
@@ -79,6 +79,36 @@ errors as `{error, message}`: `invalid_request` 400, `too_large` 413,
 `matches_by_model (model_fingerprint, received_at)`. Inserts use
 `ON CONFLICT DO NOTHING`, which Postgres also supports.
 
+## Reading the archive (learning loop)
+
+1. **`GET /api/matches`** (same route file). Disabled with 404 unless
+   `MATCH_ARCHIVE_READ_TOKEN` is set; otherwise needs
+   `Authorization: Bearer <token>` (401), compared in constant time
+   (`read-token.ts`). Query: `model` (fingerprint filter), `after` (cursor),
+   `limit` (1–100, default 50; 400 otherwise). Returns
+   `{ matches: [{match_id, state_hash, received_at, model_fingerprint,
+   app_build, wasm_hash, save_gzip_base64}], next }`. Rules live in
+   `read-archive.ts::readArchive`; stores implement
+   `list({modelFingerprint, after, limit})` in `received_at, match_id`
+   order, and the cursor is `<received_at>~<match_id>`.
+2. **`pnpm archive:fetch --url <site> [--model FP] [--out DIR]`**
+   (`apps/web/scripts/fetch-archive.mjs`, token from
+   `MATCH_ARCHIVE_READ_TOKEN`) pages through the API and writes
+   `exports/archive/<match_id>-<state_hash>.json` =
+   `{match_id, state_hash, received_at, model_fingerprint, app_build,
+   wasm_hash, saved}`. Existing files are kept, so runs are incremental.
+   `exports/` is gitignored.
+3. **`sim-runner ingest [--dir DIR] [--json FILE]`** replays every file
+   natively under the current model and verifies its hash, then reports
+   results and how often humans took the AI's recommendation per decision
+   kind; `--json` writes a per-match NDJSON dataset with every
+   `DeliveryRecord` ([tools/sim-runner.md](../tools/sim-runner.md)).
+
+Measured 2026-10-27 against `next start` with a SQLite file: 3 browser-made
+saves (two human v AI, one AI v AI) uploaded, fetched (second run: 0 new),
+and verified natively (450 deliveries); an old physics-0.3 save was reported
+as another model, and a save with a tampered hash failed with exit 1.
+
 ## Key values
 
 - Save size, measured 2026-10-27: the seed-7 human-vs-AI save (264 commands)
@@ -94,6 +124,7 @@ errors as `{error, message}`: `invalid_request` 400, `too_large` 413,
 |---|---|
 | `MATCH_ARCHIVE_URL` | Selects the adapter by scheme. `libsql://`, `https://`, `wss://` → Turso; `file:<path>` → local SQLite file (libSQL); `:memory:` in tests. Unset → in-memory store in development, **no archive (503)** in production |
 | `MATCH_ARCHIVE_AUTH_TOKEN` | Turso database token |
+| `MATCH_ARCHIVE_READ_TOKEN` | Enables `GET /api/matches` for that bearer token; unset → 404. Long random value; never expose it to the browser |
 
 `next.config.ts` traces `public/cts_engine_bg.wasm` into the `/api/matches`
 function (`outputFileTracingIncludes`) and keeps `@libsql/client` external
@@ -142,8 +173,6 @@ function (`outputFileTracingIncludes`) and keeps `@libsql/client` external
 ## Open gaps
 
 - No rate limit; each upload costs about 100 ms of server CPU.
-- No reader yet: no `sim-runner ingest` or dataset export. Read rows with
-  the Turso shell for now.
 - No Vercel deployment exists yet; see
   [overview/workflows.md](../overview/workflows.md).
 - Spec §25 asks that collection be explained; there is no notice in the UI.
@@ -154,5 +183,6 @@ function (`outputFileTracingIncludes`) and keeps `@libsql/client` external
   `cricket-sim.match-outbox.v1` in localStorage.
 - *How do I run it locally with a real database?*
   `MATCH_ARCHIVE_URL=file:/tmp/archive.db pnpm web:dev`.
+- *How do I get archived matches into an analysis?* `MATCH_ARCHIVE_READ_TOKEN=… pnpm archive:fetch --url <site>`, then `cargo run --release -p sim-runner -- ingest --json /tmp/archive.ndjson`.
 - *Why was my upload rejected with 409?* Its `model_fingerprint` is not the
   server's.

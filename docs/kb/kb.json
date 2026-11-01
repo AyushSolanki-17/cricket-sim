@@ -715,6 +715,7 @@
       "summary": "The native Rust CLI for playing commented matches, batch calibration statistics, probing bowling execution, and learning shot knowledge; flags, outputs and typical calibration workflow.",
       "sources": [
         "tools/sim-runner/src/main.rs",
+        "tools/sim-runner/src/ingest.rs",
         "data/knowledge/shots.json"
       ],
       "related": [
@@ -723,7 +724,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-26"
+      "updated": "2026-10-27"
     },
     {
       "id": "web.analysis-saves-exports",
@@ -858,7 +859,7 @@
         "engine.timeline-tracking",
         "overview.coordinates"
       ],
-      "updated": "2026-10-25"
+      "updated": "2026-10-27"
     },
     {
       "id": "web.match-archive",
@@ -868,6 +869,11 @@
       "kind": "feature",
       "summary": "Every completed match's SavedMatch is queued in a localStorage outbox and POSTed to /api/matches, which replays it in the browser's WASM engine and stores it through a database-agnostic MatchArchiveStore (libSQL/Turso adapter today); what is stored, the response codes, configuration, and the native/WASM hash caveat.",
       "sources": [
+        "apps/web/src/server/match-archive/read-archive.ts",
+        "apps/web/src/server/match-archive/read-token.ts",
+        "apps/web/src/server/match-archive/read-archive.test.ts",
+        "apps/web/scripts/fetch-archive.mjs",
+        "tools/sim-runner/src/ingest.rs",
         "apps/web/src/server/match-archive/store.ts",
         "apps/web/src/server/match-archive/archive-match.ts",
         "apps/web/src/server/match-archive/replay.ts",
@@ -884,6 +890,7 @@
         "apps/web/next.config.ts"
       ],
       "related": [
+        "tools.sim-runner",
         "api.saves",
         "web.analysis-saves-exports",
         "web.architecture",

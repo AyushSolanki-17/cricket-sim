@@ -33,6 +33,7 @@ wasm-pack 0.15. **`cargo` is not on PATH in non-login shells here. Run
 | `cargo clippy --release --workspace` | Must be clean. `clippy.toml` bans std float functions in engine code (native/WASM parity); use `engine/src/math.rs` |
 | `pnpm kb:build` / `pnpm kb:check` | Regenerate `docs/kb/kb.json` / validate the KB |
 | `cargo run --release -p sim-runner -- play --seed 7` | One commented match. See [tools/sim-runner.md](../tools/sim-runner.md) |
+| `MATCH_ARCHIVE_READ_TOKEN=… pnpm archive:fetch --url <site>` then `cargo run --release -p sim-runner -- ingest` | Pulls archived matches into `exports/archive/` and replays them natively ([web/match-archive.md](../web/match-archive.md)) |
 | `MATCH_ARCHIVE_URL=file:/tmp/archive.db pnpm web:dev` | Archives completed matches into a local SQLite file. Unset, development uses an in-memory archive and production returns 503. Production uses Turso: `MATCH_ARCHIVE_URL=libsql://…` and `MATCH_ARCHIVE_AUTH_TOKEN`. See [web/match-archive.md](../web/match-archive.md) |
 
 **Deployment:** none yet. The target is Vercel. Vercel's build image has no
