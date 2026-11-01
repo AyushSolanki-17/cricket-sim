@@ -11,3 +11,22 @@ export async function callToss(page: Page, call: "Heads" | "Tails" = "Heads") {
   await ceremony.getByRole("button", { name: /Continue to the match/ }).click();
   await expect(ceremony).toHaveCount(0);
 }
+
+/** Under IPL rules setup goes match → pitch; each side names its XI after the toss. */
+export async function walkOut(page: Page) {
+  await page.getByRole("button", { name: "Prepare the wicket" }).click();
+  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+}
+
+/** The team sheet dialog that opens once the toss is decided. */
+export function teamSheet(page: Page) {
+  return page.getByRole("dialog").filter({ hasText: "TEAM SHEET" });
+}
+
+/** Hand in the team sheet as it stands (the AI captain's suggestion unless edited). */
+export async function handInSheet(page: Page) {
+  const sheet = teamSheet(page);
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+  await sheet.getByRole("button", { name: /Hand in the team sheet/ }).click();
+  await expect(sheet).toHaveCount(0);
+}

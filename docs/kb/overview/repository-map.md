@@ -6,7 +6,7 @@ kind: reference
 summary: Every directory and notable file in the repository, what it contains and which KB page covers it.
 sources: [engine/src/lib.rs, apps/web/src, packages/engine/src, tools/sim-runner/src/main.rs, data]
 related: [overview.architecture, overview.workflows]
-updated: 2026-10-27
+updated: 2026-11-01
 ---
 
 # Repository map
@@ -32,7 +32,9 @@ updated: 2026-10-27
 
 | File | KB page |
 |---|---|
-| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.2"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
+| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.6"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
+| `format/mod.rs` (`MatchFormat`, innings order, results), `rules/presets.rs` (IPL, T20I) | [engine/formats.md](../engine/formats.md) |
+| `rules/substitution.rs`, `tactics/selection.rs` (AI sheet and Impact Player) | [engine/impact-player.md](../engine/impact-player.md) |
 | `math.rs` (libm wrappers, `sq`, Vec2/Vec3), `rng.rs` (keyed streams); root `clippy.toml` bans std float functions | [engine/determinism.md](../engine/determinism.md) |
 | `geometry.rs`: frames and pitch constants | [overview/coordinates.md](coordinates.md) |
 | `ballistics.rs`: flight, swing, Magnus, bounce, hit ball | [engine/physics.md](../engine/physics.md) |
@@ -57,7 +59,7 @@ updated: 2026-10-27
 |---|---|
 | `bindings/wasm/src/lib.rs` | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
 | `packages/engine/src/{index,worker,worker-client,protocol}.ts`, `scripts/gen-types.mjs`, `test/*.mjs` | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
-| `packages/engine/src/generated/` (135 files, generated, committed, never hand-edited) | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
+| `packages/engine/src/generated/` (145 files, generated, committed, never hand-edited) | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
 | `tools/sim-runner/src/main.rs`, `ingest.rs` | [tools/sim-runner.md](../tools/sim-runner.md) |
 | `data/teams/*.json`, `data/grounds/*.json`, `data/knowledge/shots.json` | [data/content-files.md](../data/content-files.md) |
 
@@ -69,9 +71,9 @@ updated: 2026-10-27
 | `app/api/matches/route.ts`, `server/match-archive/*` (archive rules, replay, store port and adapters), `game/match-upload.ts`, `storage/match-outbox.ts` | [web/match-archive.md](../web/match-archive.md) |
 | `engine/`: `connect.ts`, `engine.worker.ts`, `controller.ts` (+ tests) | [web/architecture.md](../web/architecture.md) |
 | `components/game-provider.tsx`, `client-game.tsx`, `engine-lab.tsx` | [web/architecture.md](../web/architecture.md) |
-| `components/panels/match-setup.tsx`, `playing-xi.tsx`, `squad.tsx`, `pitch-workshop.tsx`, `toss-panel.tsx` | [web/match-setup.md](../web/match-setup.md) |
+| `components/panels/match-setup.tsx`, `playing-xi.tsx`, `team-sheet-panel.tsx`, `squad.tsx`, `pitch-workshop.tsx`, `toss-panel.tsx` | [web/match-setup.md](../web/match-setup.md) |
 | `components/match/*`, `components/ground/*` | [web/live-match.md](../web/live-match.md) |
-| `components/panels/bowling-panel.tsx`, `delivery-controls.tsx`, `live-decisions.tsx`, `plan-tracking.tsx` | [web/decision-panels.md](../web/decision-panels.md) |
+| `components/panels/bowling-panel.tsx`, `delivery-controls.tsx`, `live-decisions.tsx`, `impact-player.tsx`, `plan-tracking.tsx` | [web/decision-panels.md](../web/decision-panels.md) |
 | `components/tracking/*`, `game/tracking.ts` | [web/ball-tracking.md](../web/ball-tracking.md) |
 | `game/*.ts`: pure helpers (timeline, playback, tracking, bowling-plan, dials, field-book, format, ground-geometry, config, delivery-label, highlights, wicket, pitch-material, build-info) | the relevant web page |
 | `storage/matches.ts`, `storage/exports.ts`, `components/match/match-analysis.tsx`, `match-export-button.tsx` | [web/analysis-saves-exports.md](../web/analysis-saves-exports.md) |

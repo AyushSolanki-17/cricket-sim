@@ -4,9 +4,9 @@ title: Decision panels — bowling plan, field, batting, bowler/batter choice
 area: web
 kind: feature
 summary: The human decision UI — the one-screen BowlingPanel board (no tabs), quick-plan menu, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.
-sources: [apps/web/src/components/panels/bowling-panel.tsx, apps/web/src/components/panels/delivery-controls.tsx, apps/web/src/components/panels/live-decisions.tsx, apps/web/src/components/panels/plan-tracking.tsx, apps/web/src/game/bowling-plan.ts, apps/web/src/game/dials.ts, apps/web/src/game/field-book.ts, apps/web/src/storage/matches.ts]
-related: [engine.bowling, engine.batting, engine.fielding-running, api.session, web.ball-tracking, web.live-match]
-updated: 2026-10-26
+sources: [apps/web/src/components/panels/impact-player.tsx, apps/web/src/components/panels/bowling-panel.tsx, apps/web/src/components/panels/delivery-controls.tsx, apps/web/src/components/panels/live-decisions.tsx, apps/web/src/components/panels/plan-tracking.tsx, apps/web/src/game/bowling-plan.ts, apps/web/src/game/dials.ts, apps/web/src/game/field-book.ts, apps/web/src/storage/matches.ts]
+related: [engine.impact-player, engine.bowling, engine.batting, engine.fielding-running, api.session, web.ball-tracking, web.live-match]
+updated: 2026-11-01
 ---
 
 # Decision panels
@@ -17,7 +17,10 @@ typed command errors. **No metre value is hard-coded in the UI.**
 
 ## Common controls
 
-- **Auto** submits `recommended(decision)`.
+- **Auto** submits the AI captain's whole choice: its Impact Player swap
+  first when it would make one (`recommendedSubstitution`), otherwise
+  `recommended(decision)`. Pressing Auto every time reproduces the AI's
+  match and state hash.
 - **Same again** (Enter) resubmits `previous`.
 - For `bowl`, both use the field shown on the ground. What is shown is
   always what is set.
@@ -29,8 +32,31 @@ typed command errors. **No metre value is hard-coded in the UI.**
 ## Bowler and batter choice (`live-decisions.tsx`)
 
 `choose_bowler` lists `eligible` (name, style, figures, overs left) with the
-recommendation highlighted. `choose_batter` defaults to `incoming`; any of
+recommendation highlighted. When `resuming` is true the heading is *Who
+finishes the over?* with the rule spelled out (not the last over's bowler,
+cannot bowl the next). `choose_batter` defaults to `incoming`; any of
 `candidates` may go in instead. Both use compact cards.
+
+## Impact Player (`impact-player.tsx`, 2026-11-01)
+
+When a decision carries `impact_player`, `ImpactPlayerControl` appears: a
+collapsed `<details>` above the decision ("IP Impact Player available before
+the innings / between overs / after the wicket"), or, in the bowling plan, a
+compact **IP chip** in the plan heading that opens over the board so the
+plan still fits a 1366×657 screen.
+
+- *Leaves the match* (the side's eligible players; (c) and (wk) marked) and
+  *Comes on* (named substitutes who may come on, with role, bowling and
+  overseas). Defaults: the AI's suggestion, else the last player who is
+  neither captain nor keeper, and a bowler for a fielding side / a batter for
+  a batting side.
+- *New captain* appears when the captain leaves.
+- A live consequence line: taking the batting slot, joining the field with a
+  full quota, "leaves mid-over: you choose who finishes it; X cannot bowl
+  the rest of this over", or that only a keeper can replace the keeper (the
+  button is then disabled).
+- *Use suggestion* sends the AI's request; *Bring on X* sends
+  `{type:"substitute"}`. Engine errors show in the panel's alert.
 
 ## Bowling panel (`bowling-panel.tsx`): one board
 

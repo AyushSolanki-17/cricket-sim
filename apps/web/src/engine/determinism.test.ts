@@ -6,6 +6,7 @@ import {
   initEngineSync,
   MatchClient,
   recommended,
+  recommendedSubstitution,
 } from "@cricket-sim/engine";
 import { MatchController } from "./controller";
 import type { PlaybackSpeed } from "@/game/playback";
@@ -55,9 +56,12 @@ it.each(["human", "ai"] as const)(
           steps < 1000 && controller.getSnapshot().status !== "complete";
           steps++
         ) {
+          // As the AI captain would: its Impact Player first, then the decision.
           const decision = controller.getSnapshot().view?.waiting[0];
           await controller.advance(
-            decision ? recommended(decision) : undefined,
+            decision
+              ? (recommendedSubstitution(decision) ?? recommended(decision))
+              : undefined,
           );
           if (controller.getSnapshot().status === "presenting") {
             presentations++;
@@ -81,7 +85,7 @@ it.each(["human", "ai"] as const)(
       if (typeof speed === "number") expect(presentations).toBe(count);
       await controller.dispose();
     }
-    expect(new Set(hashes)).toEqual(new Set(["02c32622cb815dfc"]));
+    expect(new Set(hashes)).toEqual(new Set(["2c0c00f334964073"]));
     expect(new Set(counts).size).toBe(1);
   },
 );

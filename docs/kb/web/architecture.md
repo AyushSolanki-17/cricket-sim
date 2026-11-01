@@ -6,7 +6,7 @@ kind: concept
 summary: How apps/web is wired — Next.js routes, client-only GameProvider (worker lifecycle, start/resume/leave, autosave), the framework-free MatchController state machine and event queue, the presentation clock, and styling.
 sources: [apps/web/package.json, apps/web/src/app/layout.tsx, apps/web/src/components/client-game.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/engine/controller.ts, apps/web/src/engine/connect.ts, apps/web/next.config.ts, apps/web/src/engine/engine.worker.ts, apps/web/src/game/playback.ts, apps/web/src/game/timeline.ts]
 related: [api.wasm-ts-package, web.live-match, web.match-setup, web.analysis-saves-exports, overview.invariants, web.match-archive]
-updated: 2026-10-27
+updated: 2026-11-01
 ---
 
 # Web app architecture
@@ -110,8 +110,9 @@ calls and presents only already-resolved events.**
 - `simulate("next" | "innings" | "end")`: batch mode. It skips the current
   ball, then `run(...)` without queuing animations, but keeps every event for
   the feed and shows a summary ("Simulated N deliveries. …").
-  - "end" and "innings" explicitly submit `recommended()` for the human's
-    pending decisions as they come up.
+  - "end" and "innings" explicitly submit the AI's choice for the human's
+    pending decisions as they come up: its Impact Player swap first
+    (`recommendedSubstitution`), then `recommended()`.
   - "innings" runs one delivery per call and stops on that innings'
     `innings_completed`.
   - It throws "The engine made no progress" if nothing happens.

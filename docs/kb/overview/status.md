@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-10-28
+updated: 2026-11-01
 ---
 
 # Status, calibration and known gaps
@@ -18,13 +18,36 @@ Keep this page current. It is the first place to answer "is X done?".
 | Milestone | Status |
 |---|---|
 | M0 wiring (`/debug`, wasm in dev and production) | Done, verified 2026-10-18 |
-| M1 match setup (catalog, squads, toss, inline config errors) | Done. Now has a 3-step flow and IPL 2026 squads with XI selection |
+| M1 match setup (catalog, squads, toss, inline config errors) | Done. IPL 2026 squads; format choice (IPL playable, T20I disabled); IPL flow is Match → Pitch → Toss → team sheet (XI + 5 substitutes) after the toss (2026-11-01) |
 | M2 live match (animated ground, scoreboard, commentary, playback, simulation) | Done, verified 2026-10-18. Physical mid-range-laptop 60 fps check not done |
 | M3 human decisions | Mostly done: bowler and batter pick, bowling panel with menu and preview, batting intent plus plans, field set on the ground with engine legality. **Open:** named custom field storage (the field book is automatic, not named), direct fielder-to-position assignment |
 | M4 scorecards and analysis | Partly done: batting and bowling cards, extras, FoW, pitch and hit maps, ball inspector, tracking replays. **Open:** per-player filters, worm/Manhattan over charts |
 | M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match export (compact gzipped JSON, schema v2). **Open:** restoring event history and tracks after reload, importing a save |
 | M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. One-screen laptop layout (2026-10-25): no tabs or scrolling to play a ball at 1280×680 to 1920×960; the match and XI setup steps lead with their controls. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
+
+## Formats and the Impact Player (physics-0.6, 2026-11-01)
+
+Built: the format layer (`MatchFormat`, `Ruleset` presets; IPL playable,
+T20I disabled), IPL team sheets after the toss, and the Impact Player with
+the full real windows (including the fielding side replacing its bowler
+mid-over at a wicket). See [formats](../engine/formats.md) and
+[impact-player](../engine/impact-player.md).
+
+`sim-runner batch --n 200 --seed 3` (mixed pitches and grounds), with and
+without the Impact Player (`--fixed-xi`):
+
+| Statistic | Fixed XIs | IPL with Impact Player |
+|---|---|---|
+| 1st-innings mean (sd) | 159.7 (47.0) | 159.7 (47.0) |
+| 2nd-innings mean | 137.9 | 142.0 |
+| Chasing side won | 50% | 56% |
+| Substitutions per match | 0 | 2.00 (both sides, at the innings break) |
+
+**Gap (missing mechanism):** real IPL totals rose about 10–15 runs in
+**both** innings once the rule came in. Here only the chase gains, because
+the AI does not bat more aggressively with deeper batting, and does not pick
+an extra batter in the XI knowing a bowler can come on later.
 
 ## Off-side batting and edges (physics-0.5, 2026-10-28)
 
@@ -127,20 +150,23 @@ changes. The table above is the current reference.
 
 ## Not modelled yet
 
-Super over (a tie ends as `{type:"tie"}`, shown as "Match tied"), Impact
-Player, DRS reviews as a limited resource, hit wicket (the enum exists but
+Super over (a tie ends as `{type:"tie"}`, shown as "Match tied"), DRS
+reviews as a limited resource, retirements (so no retirement window for the
+Impact Player), concussion substitutes, in-play AI Impact Player swaps, hit wicket (the enum exists but
 nothing produces it), obstructing the field, injuries, weather changes during
 the match, rain/DLS, ODI and Test formats, multi-day pitch evolution,
 covers/groundstaff costs, elapsed drying time, rain as a weather input, and
 saveable named pitch templates.
 
-## Known test state (2026-10-28)
+## Known test state (2026-11-01)
 
-- Pinned seed-7 values (since 2026-10-28, physics-0.5, RCB vs MI at
-  Chinnaswamy, flat pitch): the web AI-playback hash is `02c32622cb815dfc`,
-  and `live-match.spec.ts` and `match.spec.ts` expect "Royal Challengers
-  Bengaluru won 69 runs". The first ball is "Trent Boult to Rajat Patidar …
-  Sweep connects, behind square leg. FOUR! [4/0]". From 2026-10-26 to
+- Pinned seed-7 values (since 2026-11-01, physics-0.6, RCB vs MI at
+  Chinnaswamy, flat pitch): the web AI-playback hash is `2c0c00f334964073`
+  (also the model guard's), and `live-match.spec.ts` and `match.spec.ts`
+  expect "Royal Challengers Bengaluru won 59 runs". The first ball is
+  unchanged: "Trent Boult to Rajat Patidar … Sweep connects, behind square
+  leg. FOUR! [4/0]". From 2026-10-28 to 2026-11-01 (physics-0.5) they were
+  `02c32622cb815dfc` and "Royal Challengers Bengaluru won 69 runs". From 2026-10-26 to
   2026-10-28 (physics-0.3 and 0.4) they were `d390c3d565ccc9b4`, "Mumbai
   Indians won 5 wickets (5 balls left)" and a first-ball lofted drive for 2. From
   2026-10-24 to 2026-10-26 (physics-0.2) they were `cd4b2db75fc53358` and

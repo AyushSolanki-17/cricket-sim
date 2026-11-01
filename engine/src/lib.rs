@@ -16,6 +16,7 @@ pub mod delivery;
 pub mod environment;
 pub mod events;
 pub mod fielding;
+pub mod format;
 pub mod geometry;
 pub mod ground;
 pub mod math;
@@ -33,7 +34,7 @@ pub mod tracking;
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Bumped whenever simulation behaviour changes; recorded in every replay.
-pub const MODEL_VERSION: &str = "physics-0.5";
+pub const MODEL_VERSION: &str = "physics-0.6";
 
 /// Identifies everything that affects simulated outcomes: the model version and
 /// the embedded shot knowledge. Replays are only exact under the same fingerprint.

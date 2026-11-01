@@ -16,6 +16,8 @@ seed: number, teams: [TeamSpec, TeamSpec], controllers: [Controller, Controller]
  */
 weather?: Weather,
 /**
- * Defaults to IPL playing conditions.
+ * Defaults to IPL playing conditions. Under rules that pick the XI after
+ * the toss, each team's `players` is the suggested XI and `reserves` the
+ * rest of the squad.
  */
 rules?: Ruleset, };

@@ -13,12 +13,13 @@ pub mod delivery;
 use crate::ball::BallCondition;
 use crate::batting::decision::BattingIntent;
 use crate::conditions::ConditionsRead;
-use crate::content::Team;
+use crate::content::{Team, TeamSheet, TeamSpec};
 use crate::delivery::execution::Rhythm;
 use crate::delivery::DeliveryIntent;
 use crate::environment::Weather;
 use crate::events::DeliveryRecord;
 use crate::fielding::FieldSetting;
+use crate::format;
 use crate::geometry::{polar_to_world, End};
 use crate::ground::{Ground, GroundView};
 use crate::math::{clamp, Vec2};
@@ -26,10 +27,11 @@ use crate::pitch::{PitchProfile, PitchSurface};
 use crate::players::{n, PlayerId};
 use crate::rng::{hash_key, MatchSeed, Stream};
 use crate::rules::state::Innings;
-use crate::rules::Ruleset;
+use crate::rules::substitution::{Substitution, SubstitutionRequest, SubstitutionWindow};
+use crate::rules::{Ruleset, SheetTiming};
 use crate::tactics::{
     batting_intent, batting_quality, choose_bowler, choose_field, eligible_bowlers, plan_delivery,
-    sector_of, OverWatch, RecentBall, ScoringZones, Situation,
+    sector_of, selection, OverWatch, RecentBall, ScoringZones, Situation,
 };
 use crate::timeline::Timeline;
 use crate::tracking::{DeliveryPreview, DeliveryTracking};
@@ -56,6 +58,35 @@ pub struct MatchSetup {
     pub weather: Weather,
     #[serde(default)]
     pub batting_policy: BattingPolicy,
+    /// The squads the sides pick from after the toss, when the rules say so.
+    #[serde(default)]
+    pub squads: Option<[TeamSpec; 2]>,
+}
+
+impl MatchSetup {
+    /// Build both sides from their specs under `rules`. When the rules pick
+    /// the XI after the toss, each spec's `players` is the provisional XI.
+    pub fn new(
+        seed: u64,
+        rules: Ruleset,
+        specs: [TeamSpec; 2],
+        ground: Ground,
+        pitch: PitchProfile,
+        weather: Weather,
+    ) -> Result<MatchSetup, String> {
+        let teams = [specs[0].build(0, &rules)?, specs[1].build(1, &rules)?];
+        let squads = (rules.squad.team_sheet == SheetTiming::AfterToss).then_some(specs);
+        Ok(MatchSetup {
+            seed,
+            rules,
+            teams,
+            ground,
+            pitch,
+            weather,
+            batting_policy: BattingPolicy::default(),
+            squads,
+        })
+    }
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -71,6 +102,8 @@ pub enum MatchResult {
 pub enum Next {
     /// The toss winner must choose to bat or bowl.
     Toss,
+    /// Both sides name their XI and substitutes.
+    TeamSheets,
     /// The fielding side must pick a bowler for the next over.
     Bowler,
     /// Orders for the next ball.
@@ -123,6 +156,12 @@ pub struct Match {
     over: Option<OverState>,
     /// How to take back the over just started, until its first delivery.
     over_undo: Option<OverUndo>,
+    /// The sheets both sides named after the toss.
+    pub sheets: Option<[TeamSheet; 2]>,
+    pub substitutions: Vec<Substitution>,
+    /// Players who may not bowl the rest of this over (an Impact Player
+    /// who came on mid-over).
+    over_barred: Vec<PlayerId>,
 }
 
 /// What [`Match::start_over`] changed, so a captain can still change their
@@ -137,6 +176,12 @@ struct OverUndo {
 impl Match {
     pub fn new(setup: MatchSetup) -> Result<Match, String> {
         setup.ground.validate()?;
+        if !setup.rules.format.supported() {
+            return Err(format!(
+                "{} cricket is not modelled yet",
+                setup.rules.format.label()
+            ));
+        }
         let seed = MatchSeed(setup.seed);
         let toss_winner = seed.rng(Stream::Toss, &[]).below(2);
         let pitch = PitchSurface::new(setup.pitch.clone(), hash_key(setup.seed, &[0x5049_5443]));
@@ -156,6 +201,9 @@ impl Match {
             seq: 0,
             over: None,
             over_undo: None,
+            sheets: None,
+            substitutions: Vec::new(),
+            over_barred: Vec::new(),
         })
     }
 
@@ -166,6 +214,8 @@ impl Match {
             Next::Complete
         } else if self.batting_first.is_none() {
             Next::Toss
+        } else if self.innings.is_empty() {
+            Next::TeamSheets
         } else if self.over.is_none() {
             Next::Bowler
         } else {
@@ -221,7 +271,12 @@ impl Match {
     /// Bowlers who may bowl the next over without making the rest of the innings impossible to complete.
     pub fn eligible_bowlers(&self) -> Vec<PlayerId> {
         match self.current() {
-            Some(inn) => eligible_bowlers(&self.setup.rules, inn, &self.setup.teams[inn.bowling]),
+            Some(inn) => eligible_bowlers(
+                &self.setup.rules,
+                inn,
+                &self.setup.teams[inn.bowling],
+                &self.over_barred,
+            ),
             None => Vec::new(),
         }
     }
@@ -257,7 +312,7 @@ impl Match {
             Stream::Tactics,
             &[self.current_index() as u64, inn.over_index() as u64, 0],
         );
-        choose_bowler(&self.setup.rules, inn, team, striker, &mut rng)
+        choose_bowler(&self.setup.rules, inn, team, striker, &self.over_barred, &mut rng)
     }
 
     pub fn ai_field(&self) -> FieldSetting {
@@ -438,29 +493,32 @@ impl Match {
             1 - self.toss_winner
         };
         self.batting_first = Some(batting);
-        self.start_innings(None);
+        if !self.picks_sheets() {
+            self.start_innings(batting, None);
+        }
         Ok(())
     }
 
-    fn start_innings(&mut self, target: Option<u32>) {
-        let batting = if self.innings.is_empty() {
-            self.batting_first.expect("toss decided")
-        } else {
-            1 - self.innings[0].batting
-        };
+    fn start_innings(&mut self, batting: usize, target: Option<u32>) {
         let order = self.setup.teams[batting]
             .players
             .iter()
             .map(|p| p.id)
             .collect();
-        self.innings
-            .push(Innings::new(batting, 1 - batting, order, target));
+        self.innings.push(Innings::new(
+            batting,
+            1 - batting,
+            order,
+            target,
+            &self.setup.rules,
+        ));
         self.ball = BallCondition::new_white();
         self.spells.clear();
         self.zones.clear();
         self.seq = 0;
         self.over = None;
         self.over_undo = None;
+        self.over_barred.clear();
     }
 
     pub fn start_over(&mut self, bowler: PlayerId) -> Result<(), String> {
@@ -472,7 +530,9 @@ impl Match {
         }
         let idx = self.current_index();
         let over = self.innings[idx].over_index();
-        self.over_undo = Some(OverUndo {
+        // Finishing an interrupted over: the captain cannot take it back.
+        let resuming = self.innings[idx].over_interrupted();
+        self.over_undo = (!resuming).then(|| OverUndo {
             bowler,
             spell: self.spells.get(&bowler).cloned(),
             new_card: self.innings[idx].bowler_card(bowler).is_none(),
@@ -484,19 +544,23 @@ impl Match {
             1
         };
         spell.last_over = Some(over);
-        self.innings[idx].start_over(bowler);
+        if resuming {
+            self.innings[idx].resume_over(bowler);
+        } else {
+            self.innings[idx].start_over(bowler);
+        }
         let team = &self.setup.teams[self.innings[idx].bowling];
         let profile = team
             .player(bowler)
             .bowling
             .clone()
             .expect("eligible bowlers can bowl");
-        let rhythm = Rhythm::draw(
-            &profile,
-            &mut self
-                .seed
-                .rng(Stream::Execution, &[idx as u64, over as u64, 0x5248]),
-        );
+        let key: &[u64] = if resuming {
+            &[idx as u64, over as u64, 0x5248, bowler as u64]
+        } else {
+            &[idx as u64, over as u64, 0x5248]
+        };
+        let rhythm = Rhythm::draw(&profile, &mut self.seed.rng(Stream::Execution, key));
         let stamina = profile.skills.stamina;
         let spell_overs = spell_overs(&self.spells, bowler) as f64;
         let total = self.innings[idx].overs_bowled_by(bowler) as f64;
@@ -638,15 +702,16 @@ impl Match {
 
         if applied.over_complete || applied.innings_complete {
             self.over = None;
+            self.over_barred.clear();
         }
         let mut match_complete = false;
         if applied.innings_complete {
-            if idx == 0 {
-                let target = self.innings[0].runs + 1;
-                self.start_innings(Some(target));
-            } else {
-                self.result = Some(self.compute_result());
-                match_complete = true;
+            match format::next_innings(&self.setup.rules, &self.innings) {
+                Some((batting, target)) => self.start_innings(batting, target),
+                None => {
+                    self.result = Some(format::result(&self.setup.rules, &self.innings));
+                    match_complete = true;
+                }
             }
         }
         Resolved {
@@ -664,28 +729,214 @@ impl Match {
         }
     }
 
-    fn compute_result(&self) -> MatchResult {
-        let (a, b) = (&self.innings[0], &self.innings[1]);
-        let target = a.runs + 1;
-        if b.runs >= target {
-            let wkts = 10 - b.wickets;
-            let balls = b.balls_remaining(&self.setup.rules);
-            MatchResult::Won {
-                winner: b.batting,
-                margin: format!(
-                    "{wkts} wicket{} ({balls} balls left)",
-                    if wkts == 1 { "" } else { "s" }
-                ),
+    // ── Team sheets and substitutes ──────────────────────────────────────
+
+    /// Do the sides name their XI after the toss?
+    fn picks_sheets(&self) -> bool {
+        self.setup.squads.is_some() && self.setup.rules.squad.team_sheet == SheetTiming::AfterToss
+    }
+
+    /// Check one side's sheet without applying it.
+    pub fn check_sheet(&self, team: usize, sheet: &TeamSheet) -> Result<(), String> {
+        let squads = self.setup.squads.as_ref().ok_or("this match has no team sheets")?;
+        squads[team]
+            .build_sheet(team as u32, &self.setup.rules, sheet)
+            .map(|_| ())
+    }
+
+    /// Both sides' sheets, revealed together; the first innings starts.
+    pub fn submit_sheets(&mut self, sheets: [TeamSheet; 2]) -> Result<(), String> {
+        if self.next() != Next::TeamSheets {
+            return Err("not waiting for team sheets".into());
+        }
+        let squads = self.setup.squads.as_ref().expect("sheets are picked from squads");
+        let teams = [
+            squads[0].build_sheet(0, &self.setup.rules, &sheets[0])?,
+            squads[1].build_sheet(1, &self.setup.rules, &sheets[1])?,
+        ];
+        self.setup.teams = teams;
+        self.sheets = Some(sheets);
+        let batting = self.batting_first.expect("toss decided");
+        self.start_innings(batting, None);
+        Ok(())
+    }
+
+    /// The sheet the AI names for `team`, knowing whether it bats first.
+    pub fn ai_team_sheet(&self, team: usize) -> TeamSheet {
+        let bat_first = self.batting_first == Some(team);
+        selection::team_sheet(&self.setup.rules, &self.setup.teams[team], bat_first)
+    }
+
+    /// Overseas players in `team`'s XI as named on its sheet.
+    fn sheet_overseas(&self, team: usize) -> usize {
+        let t = &self.setup.teams[team];
+        match &self.sheets {
+            Some(sheets) => sheets[team]
+                .players
+                .iter()
+                .filter(|&&id| t.player(id).overseas)
+                .count(),
+            None => t.overseas_playing(),
+        }
+    }
+
+    /// May this named substitute come on, given the overseas limit?
+    pub fn substitute_allowed(&self, team: usize, player: PlayerId) -> bool {
+        let t = &self.setup.teams[team];
+        t.substitutes.contains(&player)
+            && selection::may_come_on(&self.setup.rules, self.sheet_overseas(team), t.player(player))
+    }
+
+    /// When `team` may bring on a substitute now, if at all.
+    pub fn substitution_window(&self, team: usize) -> Option<SubstitutionWindow> {
+        let ip = self.setup.rules.impact_player()?;
+        let used = self.substitutions.iter().filter(|s| s.team == team).count();
+        if used >= ip.per_team as usize || self.setup.teams[team].substitutes.is_empty() {
+            return None;
+        }
+        let inn = self.current()?;
+        let idx = self.current_index();
+        let last = self.records.last().filter(|r| r.innings == idx);
+        let fresh_over =
+            (self.over.is_none() && !inn.over_interrupted()) || self.over_undo.is_some();
+        match last {
+            None => Some(SubstitutionWindow::InningsStart),
+            Some(_) if fresh_over => Some(SubstitutionWindow::OverEnd),
+            Some(r) if r.adjudication.wicket.is_some() => Some(SubstitutionWindow::Wicket),
+            Some(_) => None,
+        }
+    }
+
+    /// Bring on a named substitute in place of a player in the XI, who takes
+    /// no further part. A bowler replaced mid-over leaves the over to be
+    /// finished by someone else, but not by the substitute.
+    pub fn substitute(
+        &mut self,
+        team: usize,
+        req: &SubstitutionRequest,
+    ) -> Result<Substitution, String> {
+        let window = self.substitution_window(team).ok_or(
+            "a substitute can come on only before an innings, between overs or after a wicket",
+        )?;
+        let rules = &self.setup.rules;
+        let idx = self.current_index();
+        let t = &self.setup.teams[team];
+        if !t.substitutes.contains(&req.player_in) {
+            return Err(format!("player {} is not a named substitute", req.player_in));
+        }
+        if !t.is_playing(req.out) {
+            return Err(format!("player {} is not playing", req.out));
+        }
+        let (out, player_in) = (t.player(req.out), t.player(req.player_in));
+        if !selection::may_come_on(rules, self.sheet_overseas(team), player_in) {
+            return Err(format!(
+                "{} named {} overseas players in the XI, so {} cannot come on",
+                t.name,
+                self.sheet_overseas(team),
+                player_in.name
+            ));
+        }
+        if out.id == t.keeper && !player_in.is_keeper() {
+            return Err("the wicketkeeper can only be replaced by a wicketkeeper".into());
+        }
+        let captain = match (out.id == t.captain, req.captain) {
+            (true, None) => return Err(format!("{} is captain: name a new captain", out.name)),
+            (true, Some(c)) if c == out.id || !t.is_playing(c) => {
+                return Err(format!("player {c} cannot captain: they are not playing"))
             }
-        } else if b.runs == a.runs {
-            MatchResult::Tie
-        } else {
-            let runs = a.runs - b.runs;
-            MatchResult::Won {
-                winner: a.batting,
-                margin: format!("{runs} run{}", if runs == 1 { "" } else { "s" }),
+            (true, Some(c)) => c,
+            (false, Some(c)) if c != t.captain => {
+                return Err("the captain can change only when the captain leaves".into())
+            }
+            (false, _) => t.captain,
+        };
+        let inn = &self.innings[idx];
+        let batting = inn.batting == team;
+        if batting
+            && [inn.striker, inn.non_striker].contains(&out.id)
+            && window != SubstitutionWindow::InningsStart
+            && inn.incoming() != Some(out.id)
+        {
+            return Err(format!("{} is batting", out.name));
+        }
+        let bowling_now = !batting && inn.bowler == Some(out.id);
+        let mid_over = bowling_now && self.over_undo.is_none();
+        // The fielding side must still be able to bowl its overs.
+        if !batting {
+            let mut side = t.clone();
+            side.replace(out.id, player_in.id);
+            let mut after = inn.clone();
+            if bowling_now {
+                after.interrupt_over();
+            }
+            let barred: &[PlayerId] = if mid_over { &[req.player_in] } else { &[] };
+            if eligible_bowlers(rules, &after, &side, barred).is_empty() {
+                return Err(format!(
+                    "without {} nobody could bowl the next over",
+                    out.name
+                ));
             }
         }
+        if batting {
+            self.innings[idx].substitute(req.out, req.player_in, req.bat_at)?;
+        }
+        if bowling_now && mid_over {
+            self.innings[idx].interrupt_over();
+            self.over = None;
+            self.over_barred = vec![req.player_in];
+        } else if bowling_now {
+            // The over had not started: take back its start, as a bowling change does.
+            let undo = self.over_undo.take().expect("over not started");
+            match undo.spell {
+                Some(spell) => self.spells.insert(undo.bowler, spell),
+                None => self.spells.remove(&undo.bowler),
+            };
+            self.innings[idx].undo_start_over(undo.bowler, undo.new_card);
+            self.over = None;
+        }
+        let t = &mut self.setup.teams[team];
+        t.replace(req.out, req.player_in);
+        t.captain = captain;
+        if req.out == t.keeper {
+            t.keeper = req.player_in;
+        }
+        let sub = Substitution {
+            team,
+            out: req.out,
+            player_in: req.player_in,
+            innings: idx,
+            legal_balls: self.innings[idx].legal_balls,
+            window,
+            over_interrupted: bowling_now && mid_over,
+        };
+        self.substitutions.push(sub.clone());
+        Ok(sub)
+    }
+
+    /// The substitution the AI would make for `team` now, if any.
+    pub fn ai_substitution(&self, team: usize) -> Option<SubstitutionRequest> {
+        let window = self.substitution_window(team)?;
+        let inn = self.current()?;
+        selection::impact_player(
+            &self.setup.rules,
+            team,
+            self.current_index(),
+            window,
+            &self.setup.teams[team],
+            inn,
+            self.sheet_overseas(team),
+        )
+    }
+
+    /// Make the AI's substitutions for these sides, in order.
+    pub fn ai_substitutions(&mut self, teams: &[usize]) -> Vec<Substitution> {
+        let mut made = Vec::new();
+        for &team in teams {
+            if let Some(req) = self.ai_substitution(team) {
+                made.push(self.substitute(team, &req).expect("AI substitutions are legal"));
+            }
+        }
+        made
     }
 
     /// Play the rest of the match with the AI making every decision.
@@ -696,11 +947,23 @@ impl Match {
                     let choice = self.ai_toss_choice();
                     self.elect(choice).expect("toss pending");
                 }
+                Next::TeamSheets => {
+                    let sheets = [self.ai_team_sheet(0), self.ai_team_sheet(1)];
+                    self.submit_sheets(sheets).expect("AI sheets are valid");
+                }
                 Next::Bowler => {
+                    self.ai_substitutions(&[0, 1]);
+                    if self.next() != Next::Bowler {
+                        continue;
+                    }
                     let b = self.ai_bowler();
                     self.start_over(b).expect("AI picks an eligible bowler");
                 }
                 Next::Delivery => {
+                    self.ai_substitutions(&[0, 1]);
+                    if self.next() != Next::Delivery {
+                        continue;
+                    }
                     let (bi, running) = self.ai_batting();
                     self.deliver(self.ai_field(), self.ai_delivery(), bi, running);
                 }

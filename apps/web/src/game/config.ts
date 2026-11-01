@@ -1,6 +1,8 @@
-import type { Catalog, Controller, MatchConfig, PitchProfile, Weather } from "@cricket-sim/engine";
+import type { Catalog, Controller, MatchConfig, PitchProfile, Ruleset, Weather } from "@cricket-sim/engine";
 
 export type Setup = {
+  /** Playing-conditions preset key, e.g. "ipl". */
+  rules: string;
   team: string;
   opponent: string;
   controller: Controller;
@@ -14,18 +16,26 @@ export type Setup = {
   captains: Record<string, string>;
 };
 
+/** Do the sides pick their XI after the toss (the IPL), rather than in setup? */
+export function picksAfterToss(rules: Ruleset): boolean {
+  return rules.squad.team_sheet === "after_toss";
+}
+
 export function createConfig(catalog: Catalog, setup: Setup): MatchConfig {
   const team = catalog.teams.find((item) => item.short === setup.team);
   const opponent = catalog.teams.find((item) => item.short === setup.opponent);
   const ground = catalog.grounds.find((item) => item.name === setup.ground);
   const pitch = catalog.pitches.find((item) => item.key === setup.pitch);
   const seed = Number(setup.seed);
-  if (!team || !opponent || !ground || !pitch)
-    throw new Error("Choose teams, a ground and a pitch.");
+  const rules = catalog.rules.find((item) => item.key === setup.rules);
+  if (!team || !opponent || !ground || !pitch || !rules)
+    throw new Error("Choose a format, teams, a ground and a pitch.");
   if (!setup.seed.trim() || !Number.isSafeInteger(seed) || seed < 0)
     throw new Error("Seed must be a non-negative safe integer.");
   const selectTeam = (selectedTeam: typeof team, lineup: string[] | undefined) => {
-    if (!lineup) return selectedTeam;
+    // The squad goes as it is: its order fixes every player's id, and each side
+    // names its XI on the team sheet after the toss.
+    if (!lineup || picksAfterToss(rules)) return selectedTeam;
     const roster = [...selectedTeam.players, ...selectedTeam.reserves];
     if (lineup.length !== 11 || new Set(lineup).size !== 11) {
       throw new Error(`${selectedTeam.name}: select exactly 11 players (${new Set(lineup).size} selected).`);
@@ -57,6 +67,7 @@ export function createConfig(catalog: Catalog, setup: Setup): MatchConfig {
     ground,
     pitch: setup.pitchProfile,
     weather: setup.weather,
+    rules,
   };
 }
 

@@ -6,7 +6,7 @@ kind: feature
 summary: Player attribute model (0–100 skills, technique tendencies, physical, bowling profile), how content.rs generates players from archetype + tier specs, heights and release height, part-time bowlers, roles, XI validation and the catalog.
 sources: [engine/src/players.rs, engine/src/content.rs, data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json]
 related: [data.content-files, engine.bowling, engine.batting, web.match-setup, engine.tactics-ai]
-updated: 2026-10-24
+updated: 2026-11-01
 ---
 
 # Players, archetypes and squad content
@@ -22,7 +22,7 @@ multiplier.**
 
 | Part | Fields |
 |---|---|
-| Identity | `id` (`team_index·100 + slot + 1`), `name`, `role` (Batter, WicketKeeper, AllRounder, Bowler), `overseas`, `bats` (Right/Left) |
+| Identity | `id` (`team_index·100 + squad index + 1`, squad = `players ++ reserves`), `name`, `role` (Batter, WicketKeeper, AllRounder, Bowler), `overseas`, `bats` (Right/Left) |
 | `physical` | `height_m`, `sprint_ms`, `accel_ms2` |
 | `batting: BattingSkills` | `vs_pace`, `vs_spin` (perception and late adjustment), `front_foot`, `back_foot`, `defence`, `drive`, `cut_pull`, `sweep`, `lofted`, `bat_control` (across-the-face error), `timing`, `power` (bat speed), `running`, `leave`, `reading` (variations out of the hand), `placement` |
 | `technique: BattingTechnique` | 0..1 tendencies (trigger −1..1): `stride`, `trigger`, `head_fall`, `gate`, `hard_hands`, `decisiveness`, `short_ball`, `backlift`, `repertoire: [ShotComfort{shot, comfort}]`. See [batting.md](batting.md) |
@@ -104,20 +104,36 @@ TechniqueSpec` (any trait plus `avoids: [Shot]`), and an optional `height_m`.
 - **The wicketkeeper can never bowl.** A spec that gives the keeper bowling
   is rejected.
 
-## Team validation (`TeamSpec::build`, `MatchSession::new`)
+## Team validation (`TeamSpec::build`, `TeamSpec::build_sheet`, `MatchSession::new`)
 
-An XI must have exactly 11 players, at most 4 overseas (also checked against
-`rules.max_overseas`), exactly one keeper, a keeper who does not bowl, and at
-least 5 non-keepers (bowling options to cover 20 overs). Both teams must have
-different names. Errors are returned as `SessionError::InvalidConfig { reason }`.
+An XI is checked against the ruleset's `squad` rules (`content.rs::validate_xi`):
+`side_size` players (11), at most `max_overseas` overseas (4 in the IPL, no
+limit for internationals), exactly one keeper, a keeper who does not bowl,
+and at least `min_bowling_options` non-keepers (5). Both teams must have
+different names. Errors are returned as `SessionError::InvalidConfig { reason }`,
+or `invalid_team_sheet` for a sheet named after the toss.
+
+**Squad ids (2026-11-01).** `TeamSpec::squad(team)` numbers `players ++
+reserves` (a reserve also listed in `players` counts once). Ratings are drawn
+from the id, so the squad order fixes them; the catalog's default XI keeps
+the ids it had when ids were XI positions. `build_sheet` builds the XI a team
+sheet picks from the squad: the chosen keeper is built without bowling,
+another keeper in the XI as a part-time bowler.
+
+`Team { name, short, captain, keeper, players (the XI on the field), bench,
+substitutes }`. `player(id)` also finds bench players (replaced players keep
+their scorecards). See [impact-player.md](impact-player.md).
 
 `TeamSpec { name, short, captain?, players (the default XI in batting order), reserves }`.
 `captain` is the selected XI player's name; it defaults to the first player
 when reading older configs. `Team` stores the resolved captain `PlayerId`,
 and `TeamView` exposes it. This designation is metadata and does not alter
 simulation behavior.
-Only the selected 11 go into `MatchConfig.teams[i].players`. The web setup
-assembles them from `players ∪ reserves` (`game/config.ts::createConfig`).
+Under `before_toss` rules only the selected 11 go into
+`MatchConfig.teams[i].players` (the web assembles them from `players ∪
+reserves` in `game/config.ts::createConfig`). Under IPL rules the web sends
+the catalog squad untouched and the XI is named on the team sheet after the
+toss.
 
 ## Catalog (`content::catalog()`)
 

@@ -2,16 +2,23 @@ import { useMemo } from "react";
 import type { Event } from "@cricket-sim/engine";
 import { deliveryKind, deliveryLabel } from "@/game/delivery-label";
 
-type FeedEvent = Extract<Event, { type: "delivery" | "over_completed" }>;
+type FeedEvent = Extract<Event, { type: "delivery" | "over_completed" | "substitution" }>;
 type Group = { innings: number; over: number; events: FeedEvent[] };
 
-export function CommentaryFeed({ events }: { events: readonly Event[] }) {
+/** Where an event sits in the feed: its innings and over. */
+function place(event: FeedEvent): { innings: number; over: number } {
+  if (event.type === "delivery") return event.delivery.record;
+  if (event.type === "substitution") return { innings: event.substitution.innings, over: Math.floor(event.substitution.legal_balls / 6) };
+  return event;
+}
+
+export function CommentaryFeed({ events, name = (id) => `Player ${id}` }: { events: readonly Event[]; name?: (id: number) => string }) {
   const groups = useMemo(() => {
     const grouped = new Map<string, Group>();
     for (const event of events) {
-      if (event.type !== "delivery" && event.type !== "over_completed")
+      if (event.type !== "delivery" && event.type !== "over_completed" && event.type !== "substitution")
         continue;
-      const record = event.type === "delivery" ? event.delivery.record : event;
+      const record = place(event);
       const key = `${record.innings}:${record.over}`;
       const group = grouped.get(key) ?? {
         innings: record.innings,
@@ -43,7 +50,15 @@ export function CommentaryFeed({ events }: { events: readonly Event[] }) {
               </h3>
               <ol className="commentary">
                 {group.events.toReversed().map((event) =>
-                  event.type === "over_completed" ? (
+                  event.type === "substitution" ? (
+                    <li key={`sub-${event.substitution.team}`} className="substitution">
+                      <span className="ball-chip substitution">IP</span>
+                      <div>
+                        <small>IMPACT PLAYER{event.substitution.over_interrupted ? " · OVER INTERRUPTED" : ""}</small>
+                        <p>{name(event.substitution.player_in)} comes on for {name(event.substitution.out)}, who takes no further part.</p>
+                      </div>
+                    </li>
+                  ) : event.type === "over_completed" ? (
                     <li key="summary" className="over-summary">
                       <span>OVER</span>
                       <p>

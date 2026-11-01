@@ -2,19 +2,28 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CommandRejected, MatchClient, SessionFailed, catalogConfig, engineVersions, getCatalog, initEngineSync, recommended } from "../dist/index.js";
+import { CommandRejected, MatchClient, SessionFailed, catalogConfig, engineVersions, getCatalog, initEngineSync, recommended, recommendedSubstitution } from "../dist/index.js";
 
 initEngineSync(readFileSync(new URL("../wasm/cts_engine_bg.wasm", import.meta.url)));
 
 const config = (controllers, seed = 11) => catalogConfig({ seed, teams: ["RCB", "MI"], controllers, pitch: "flat" });
 
-/** Play to the end, answering every decision with the AI's recommendation. */
+/** Play to the end, answering every decision (and substituting) as the AI would. */
 function playOut(match, onEvent = () => {}) {
   for (let i = 0; i < 5000; i++) {
     const step = match.step();
     step.events.forEach(onEvent);
     if (step.complete) return;
-    for (const d of step.waiting) match.submit(recommended(d));
+    let waiting = step.waiting;
+    while (waiting.length) {
+      const sub = recommendedSubstitution(waiting[0]);
+      if (sub) {
+        match.submit(sub);
+        waiting = match.pending();
+        continue;
+      }
+      match.submit(recommended(waiting.shift()));
+    }
   }
   throw new Error("match did not finish");
 }
@@ -25,8 +34,46 @@ test("catalog and versions", () => {
   assert.deepEqual(c.teams.map((team) => team.short), ["RCB", "MI", "CSK"]);
   assert.ok(c.grounds.length === 3 && c.pitches.some((p) => p.key === "turner"));
   const v = engineVersions();
-  assert.equal(v.api, 1);
+  assert.equal(v.api, 2);
   assert.match(v.model, /^physics-/);
+  assert.deepEqual(c.rules.map((r) => [r.key, r.playable]), [["ipl", true], ["t20i", false]]);
+  assert.equal(c.rules[0].squad.team_sheet, "after_toss");
+});
+
+test("IPL sides name their sheets after the toss and use the Impact Player", () => {
+  const match = MatchClient.create(config(["human", "ai"]));
+  const kinds = new Set();
+  let sheet = null;
+  for (let i = 0; i < 5000 && !match.isComplete(); i++) {
+    const step = match.step();
+    step.events.forEach((e) => kinds.add(e.type));
+    let waiting = step.waiting;
+    while (waiting.length) {
+      const d = waiting[0];
+      if (d.type === "team_sheet") sheet ??= d;
+      const sub = recommendedSubstitution(d);
+      if (sub) {
+        match.submit(sub);
+        waiting = match.pending();
+        continue;
+      }
+      match.submit(recommended(waiting.shift()));
+    }
+  }
+  assert.ok(sheet && sheet.recommended.players.length === 11 && sheet.recommended.substitutes.length === 5);
+  for (const k of ["team_sheets", "substitution"]) assert.ok(kinds.has(k), `missing ${k} event`);
+  const view = match.view();
+  assert.equal(view.rules.key, "ipl");
+  assert.equal(view.substitutions.length, 2);
+  for (const sub of view.substitutions) {
+    const team = view.teams[sub.team];
+    assert.ok(team.players.some((p) => p.id === sub.player_in) && team.bench.some((p) => p.id === sub.out));
+  }
+  match.dispose();
+});
+
+test("formats that are not playable are refused", () => {
+  assert.throws(() => MatchClient.create(catalogConfig({ seed: 1, teams: ["RCB", "MI"], controllers: ["ai", "ai"], rules: "t20i" })), (e) => e instanceof SessionFailed && e.error.type === "invalid_config");
 });
 
 test("full IPL squads can be reduced to a selected playing XI", () => {

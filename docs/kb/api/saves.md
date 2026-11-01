@@ -6,7 +6,7 @@ kind: concept
 summary: Event-sourced SavedMatch (config + commands + hashes/versions), how load replays and verifies, what the state hash and model fingerprint cover, and why saves get rejected.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/lib.rs, engine/src/sim/mod.rs, engine/src/session/tests.rs, engine/tests/fixtures/model-guard.json]
 related: [engine.determinism, api.session, web.analysis-saves-exports, engine.shot-knowledge, web.match-archive]
-updated: 2026-10-28
+updated: 2026-11-01
 ---
 
 # Saves, replay and the state hash
@@ -21,13 +21,14 @@ bug reports.
 ## `state_hash()`
 
 A 16-hex-digit string. It is an FNV-style hash over the JSON of
-`(innings, records.len(), ball condition, batting_first, result)`, combined
+`(innings, records.len(), ball condition, batting_first, result, (team sheets,
+substitutions))` (substitutions sorted by innings, ball and team), combined
 through `hash_key` with the record count and `Match::digest` (a rolling hash
 of every delivery record's bytes). **Any change to any record changes it.**
 
 ## `model_fingerprint()` (`lib.rs`)
 
-`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.5"` (bumped 2026-10-28 for edges that carry, leading edges and the Slog line window; `physics-0.4` was 2026-10-27, for native/WASM float parity; `physics-0.3` was 2026-10-26, for wicketkeeping: line reading, takes and keeper catches; `physics-0.2` was 2026-10-23, for the swing gain and the angle-based conditions read)
+`"{MODEL_VERSION}+{8 hex digits}"`, where `MODEL_VERSION = "physics-0.6"` (bumped 2026-11-01 for IPL team sheets after the toss and the AI's Impact Player; `physics-0.5` was 2026-10-28, for edges that carry, leading edges and the Slog line window; `physics-0.4` was 2026-10-27, for native/WASM float parity; `physics-0.3` was 2026-10-26, for wicketkeeping: line reading, takes and keeper catches; `physics-0.2` was 2026-10-23, for the swing gain and the angle-based conditions read)
 and the suffix hashes the embedded `data/knowledge/shots.json`. It changes
 when the shot knowledge is re-learned or `MODEL_VERSION` is bumped. Bump
 `MODEL_VERSION` whenever simulation behaviour changes.
@@ -51,7 +52,12 @@ match exercises; rare paths still rely on the manual bump.
 **What is not in the fingerprint, and why that is safe:** team, ground,
 pitch, weather and rules data. `MatchConfig` embeds the full specs, so a
 save carries its own copy, and catalog edits never change an existing
-replay. Rules also carry their own `version` (`ipl-t20-1`).
+replay. Rules also carry their own `version` (`ipl-t20-2`).
+
+`API_VERSION` 2 (2026-11-01): the `Ruleset` wire shape changed and team
+sheets and substitutions became commands, so API-1 saves are refused as
+`incompatible_version`. The model guard save (seed 7) now contains
+`team_sheet` and `substitute` commands; its hash is `2c0c00f334964073`.
 
 ## `MatchSession::load(saved)`
 

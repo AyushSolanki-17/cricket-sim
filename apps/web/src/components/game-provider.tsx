@@ -60,6 +60,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           throw new Error("The bundled catalog is incomplete.");
         const preview = await connection.create(
           createConfig(catalog, {
+            rules: "ipl",
             team: first.short,
             opponent: second.short,
             controller: "ai",

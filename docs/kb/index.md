@@ -36,6 +36,8 @@ about to change (`"sources"`), or for a concept in `summary`. Pages answer
 - [Reading the conditions](engine/conditions-read.md): evidence-based beliefs about swing, seam and turn
 - [Fields, fielding and running](engine/fielding-running.md): positions, legality, interception race, run-outs
 - [Rules and adjudication](engine/rules.md): IPL ruleset, facts → no-balls, wides, extras, dismissals
+- [Match formats and presets](engine/formats.md): MatchFormat (T20/ODI/Test), playing-condition presets (IPL playable, T20I disabled), how a preset becomes playable
+- [Team sheets and the Impact Player](engine/impact-player.md): XI + substitutes after the toss (IPL), substitution windows and rules, the interrupted over, AI selection
 - [AI captain](engine/tactics-ai.md): toss, bowler choice, fields, delivery plans, batting intent
 - [Match state machine](engine/match-state.md): `sim::Match` transitions, spells, fatigue, results
 - [Records, commentary, scorecards](engine/records-commentary.md): `DeliveryRecord` fields, dismissal stories

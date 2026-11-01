@@ -6,7 +6,7 @@ kind: reference
 summary: Cricket terms and engine-specific terms used across code and docs, with the code identifier each maps to.
 sources: [engine/src/delivery/mod.rs, engine/src/batting/mod.rs, engine/src/rules/mod.rs, engine/src/tactics/mod.rs, engine/src/conditions.rs]
 related: [engine.bowling, engine.batting, engine.rules, overview.coordinates]
-updated: 2026-10-21
+updated: 2026-11-01
 ---
 
 # Glossary
@@ -43,6 +43,12 @@ updated: 2026-10-21
 
 | Term | Meaning here |
 |---|---|
+| Format | The shape of a match: innings, order, result (T20, ODI, Test) (`format::MatchFormat`) |
+| Preset / playing conditions | One competition's rules; `playable` says whether it can be played (`rules::presets`, `Ruleset`) |
+| Team sheet | XI in batting order, substitutes, captain and keeper, named after the toss (IPL) (`content::TeamSheet`, `Decision::TeamSheet`) |
+| Impact Player | One named substitute who replaces a member of the XI; can bat and bowl in full; the replaced player takes no further part (`rules::substitution`, `Match::substitute`, `Command::Substitute`) |
+| Substitution window | When a swap is allowed: innings start, between overs, after a wicket (`SubstitutionWindow`) |
+| Interrupted over | An over whose bowler left mid-over; another bowler finishes it (`Innings::interrupt_over`, `resume_over`, `ChooseBowler.resuming`) |
 | Length bands | Yorker, Full, Good, BackOfLength, Short, Bouncer, in metres from the striker's stumps (spin bands are fuller). See [engine/bowling.md](../engine/bowling.md) |
 | Line bands | Wide outside off (0.72), outside off (0.40), fourth stump (0.24), off stump (0.11), middle (0), leg stump (−0.11), pads (−0.22), in metres off-positive at the stumps |
 | Families (pace) | SeamUp, Outswinger, Inswinger, WobbleSeam, OffCutter, LegCutter, KnuckleBall, BackOfHand |

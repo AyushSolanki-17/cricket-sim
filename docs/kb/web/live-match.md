@@ -5,8 +5,8 @@ area: web
 kind: feature
 summary: The /match/[id] full-screen desk — canvas ground renderer and camera, field overlay and drag editing on the ground, Ground/Pitch/Commentary stage views, playback and simulation controls, scoreboard, This over strip, commentary feed, toss ceremony and keyboard shortcuts.
 sources: [apps/web/src/components/match/match-desk.tsx, apps/web/src/components/match/match-stage.tsx, apps/web/src/components/ground/ground-view.tsx, apps/web/src/components/ground/draw-ground.ts, apps/web/src/components/ground/field-overlay.tsx, apps/web/src/components/match/playback-controls.tsx, apps/web/src/components/match/scoreboard.tsx, apps/web/src/components/match/this-over.tsx, apps/web/src/components/match/commentary-feed.tsx, apps/web/src/components/match/pitch-condition-card.tsx, apps/web/src/components/match/highlight-banner.tsx, apps/web/src/game/highlights.ts, apps/web/src/game/wicket.ts, apps/web/src/game/ground-geometry.ts]
-related: [web.architecture, web.decision-panels, web.ball-tracking, engine.timeline-tracking, overview.coordinates]
-updated: 2026-10-27
+related: [engine.impact-player, web.architecture, web.decision-panels, web.ball-tracking, engine.timeline-tracking, overview.coordinates]
+updated: 2026-11-01
 ---
 
 # Live match desk (`/match/[id]`)
@@ -158,11 +158,19 @@ only (`game/format.ts`).
   the sidebar space left under the decision, and hides itself when less than
   96 px remains. While bowling, the plan takes the whole sidebar and the feed
   is the stage's *Commentary* view.
+- A `substitution` event appears in its over as "IP · IMPACT PLAYER (· OVER
+  INTERRUPTED)": "X comes on for Y, who takes no further part." Names come
+  from `findPlayer` (which also searches the bench).
+- The header reads the format from `view.rules` (`formatLabel`), not a
+  fixed "T20".
 
 ## Decision UI
 
 Decisions live in the plan panel. See
-[decision-panels.md](decision-panels.md).
+[decision-panels.md](decision-panels.md). Under IPL rules the `team_sheet`
+decision opens the team sheet dialog over the desk once the toss ceremony is
+dismissed; the sidebar then reads "Hand in your team sheet." See
+[match-setup.md](match-setup.md).
 
 ## Performance
 

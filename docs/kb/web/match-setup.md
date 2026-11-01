@@ -3,15 +3,28 @@ id: web.match-setup
 title: Match setup — teams, playing XI, pitch preparation, toss
 area: web
 kind: feature
-summary: The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
-sources: [apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/setup-toast.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
-related: [web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
-updated: 2026-10-25
+summary: The /new flow by format (IPL: match → pitch → toss → team sheet after the toss; fixed-XI formats: match → playing XI → pitch), the format choice, the team sheet dialog with substitutes, the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
+sources: [apps/web/src/components/panels/team-sheet-panel.tsx, apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/setup-toast.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
+related: [engine.formats, engine.impact-player, web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
+updated: 2026-11-01
 ---
 
 # Match setup (`/new`)
 
-## Flow (`MatchSetup`, `setupStep: SetupStep`)
+**Since 2026-11-01 the flow depends on the format.** The match step starts
+with a **Format** choice (radio cards from `Catalog.rules`: *IPL-style T20*
+selected, *T20 International* disabled with "Coming soon"; the badge reads
+"T20 · 20 OVERS · 11 A SIDE" from `formatLabel(rules)`).
+
+- **IPL (`after_toss`)**: Match → Pitch → Toss → **Team sheet**. There is no
+  pre-toss XI step; the main button reads *Prepare the wicket*, and
+  `createConfig` sends each catalog squad untouched (its order fixes player
+  ids). After the toss the match page opens the **team sheet dialog**
+  (`team-sheet-panel.tsx`, below).
+- **Fixed-XI formats (`before_toss`, T20I when enabled)**: the flow below
+  (Match → Playing XI → Pitch → Toss) is unchanged.
+
+## Flow for fixed-XI formats (`MatchSetup`, `setupStep: SetupStep`)
 
 A `SetupProgress` step tracker (Match → Playing XI → Pitch → Toss, with
 `aria-current="step"`) sits above the heading. See
@@ -114,6 +127,26 @@ carries `setup-<step>`).** The match and XI steps lead with their controls:
   but only one keeps. For example, MI's Rickelton and de Kock are both
   overseas, so de Kock must replace another overseas player.
 
+## Team sheet after the toss (`team-sheet-panel.tsx`, IPL)
+
+A modal dialog ("AFTER THE TOSS · TEAM SHEET", "Name your XI. You bat/bowl
+first.") opens on the match page for the `team_sheet` decision once the toss
+ceremony is dismissed. It reuses `PlayingXi` for one team with the squad as
+the engine built it, plus a **Substitutes** bench (`substitutes`,
+`maxSubstitutes`, `onSubstitutesChange` props): up to 5, named from the
+reserves with *S＋*, removed with ×. It starts from the AI's recommended
+sheet.
+
+- *Hand in the team sheet* converts names to squad ids (`sheetIds`) and
+  submits `{type:"team_sheet"}`. Incomplete XIs and roles outside the XI are
+  caught locally; engine rules (e.g. "5 overseas players in the XI") come
+  back as an alert inside the dialog.
+- *Use the suggested sheet* hands in the recommendation.
+- The dialog stays mounted while a submitted sheet is checked
+  (`match-desk.tsx` reads it from `view.waiting` whatever the status), so a
+  rejected sheet keeps its edits.
+- The other side's sheet is not visible until both are in; the copy says so.
+
 ## Squad cards (`squad.tsx`)
 
 These show name, role, batting hand, bowling label and rating bars. The
@@ -168,7 +201,8 @@ displayed coin face is aligned to it.** The API exposes no coin face, so the
 call changes neither the outcome nor the hash. The winner then elects to bat
 or bowl (`toss` decision; `recommended_bat_first` is highlighted). A player
 who loses the toss sees the result before the AI's election. The e2e helper
-is `e2e/toss.ts::callToss`.
+is `e2e/toss.ts::callToss`. Under IPL rules the team sheet follows
+(`e2e/toss.ts::walkOut`, `handInSheet`, `teamSheet`).
 
 ## Open gaps
 

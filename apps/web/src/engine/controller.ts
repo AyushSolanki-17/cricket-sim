@@ -1,4 +1,4 @@
-import { recommended } from "@cricket-sim/engine";
+import { recommended, recommendedSubstitution } from "@cricket-sim/engine";
 import type {
   Command,
   DeliveryEvent,
@@ -306,8 +306,14 @@ export class MatchController {
         const before =
           this.state.view ?? (await this.match.view(this.perspective));
         if (until === "end" || until === "innings") {
-          for (const decision of before.waiting)
-            await this.match.submit(recommended(decision));
+          // As the AI captain would: its substitution first, then the decision.
+          let waiting = before.waiting;
+          while (waiting.length) {
+            const decision = waiting[0]!;
+            const substitution = recommendedSubstitution(decision);
+            await this.match.submit(substitution ?? recommended(decision));
+            waiting = substitution ? (await this.match.view(this.perspective)).waiting : waiting.slice(1);
+          }
         }
         const step: Step = await this.match.run(until === "innings" ? 1 : 1000);
         const view = await this.match.view(this.perspective);

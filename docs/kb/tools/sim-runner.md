@@ -6,7 +6,7 @@ kind: reference
 summary: The native Rust CLI for playing commented matches, batch calibration statistics, probing bowling execution, and learning shot knowledge; flags, outputs and typical calibration workflow.
 sources: [tools/sim-runner/src/main.rs, tools/sim-runner/src/ingest.rs, data/knowledge/shots.json]
 related: [engine.shot-knowledge, overview.status, overview.workflows, engine.determinism]
-updated: 2026-10-28
+updated: 2026-11-01
 ---
 
 # `sim-runner` CLI (`tools/sim-runner`)
@@ -25,8 +25,14 @@ Run `cargo run --release -p sim-runner -- <command> [flags]`. Run
 Every command plays RCB (`data/teams/rcb.json`) against MI (`mi.json`). `probe` bowls the RCB attack (Hazlewood, Bhuvneshwar, Shepherd, Suyash Sharma, Krunal Pandya).
 
 **Flags:** `--seed N`, `--n N`, `--pitch flat|turner|green|bouncy`,
-`--ground chinnaswamy|wankhede|chepauk` (default `chinnaswamy`), `--json FILE`, `--data DIR` (the data folder),
-`--quiet`, `--explore`, `--dir DIR` (ingest).
+`--ground chinnaswamy|wankhede|chepauk` (default `chinnaswamy`), `--rules ipl|t20i`
+(any preset, playable or not; default `ipl`), `--fixed-xi` (keep the catalog
+XIs: no team sheets, no Impact Player — for A/B calibration), `--json FILE`,
+`--data DIR` (the data folder), `--quiet`, `--explore`, `--dir DIR` (ingest).
+
+`batch` also prints Impact Player substitutions per match and how many the
+chasing side made. `ingest` counts a `substitute` command as its own decision
+kind, matching each command to the decision it answers.
 
 ## Typical uses
 

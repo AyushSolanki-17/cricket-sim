@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BallTrack, DeliveryEvent, Handedness, MatchView, TrackPoint } from "@cricket-sim/engine";
+import { findPlayer } from "@/game/format";
 import {
   PITCH_HALF_WIDTH,
   PITCH_LENGTH,
@@ -323,11 +324,7 @@ export function TrackLegend({ kinds }: { kinds: TrackKind[] }) {
 }
 
 export function playerName(view: MatchView, id: number) {
-  for (const team of view.teams) {
-    const player = team.players.find((candidate) => candidate.id === id);
-    if (player) return player;
-  }
-  return null;
+  return findPlayer(view, id);
 }
 
 /** The umpire's call on a ball that hit the pad or body, or `null` if it didn't. */

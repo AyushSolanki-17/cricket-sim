@@ -2,4 +2,16 @@
 import type { Controller } from "./Controller.js";
 import type { Player } from "./Player.js";
 
-export type TeamView = { index: number, name: string, short: string, controller: Controller, captain: number, players: Array<Player>, };
+export type TeamView = { index: number, name: string, short: string, controller: Controller, captain: number, keeper: number,
+/**
+ * The side on the field, in batting order as named.
+ */
+players: Array<Player>,
+/**
+ * The rest of the squad, including named substitutes and replaced players.
+ */
+bench: Array<Player>,
+/**
+ * Named substitutes still able to come on.
+ */
+substitutes: Array<number>, };

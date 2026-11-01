@@ -32,7 +32,6 @@ pub use types::*;
 use crate::batting::decision::{Elevation, ScoringArea};
 use crate::batting::footwork::FootPlan;
 use crate::commentary::line_for;
-use crate::content::Team;
 use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, LineBand};
 use crate::fielding::FieldSetting;
 use crate::geometry::{
@@ -43,7 +42,9 @@ use crate::ground::Ground;
 use crate::math::Vec2;
 use crate::players::PlayerId;
 use crate::rng::hash_key;
+use crate::content::TeamSheet;
 use crate::rules::state::Innings;
+use crate::rules::substitution::{Substitution, SubstitutionWindow};
 use crate::sim::{Match, MatchSetup, Next, Resolved};
 use crate::tactics::{field_presets, Phase};
 use crate::tracking::DeliveryPreview;
@@ -60,6 +61,8 @@ pub struct MatchSession {
     bat_orders: Option<BattingOrders>,
     last_bowl: [Option<BowlingOrders>; 2],
     last_bat: [Option<BattingOrders>; 2],
+    /// A human side's team sheet, held until both sides have named theirs.
+    sheets: [Option<TeamSheet>; 2],
 }
 
 impl MatchSession {
@@ -68,28 +71,18 @@ impl MatchSession {
         if config.teams[0].name == config.teams[1].name {
             return Err(invalid("the two teams must be different".into()));
         }
-        let teams: [Team; 2] = [
-            config.teams[0].build(0).map_err(invalid)?,
-            config.teams[1].build(1).map_err(invalid)?,
-        ];
-        for t in &teams {
-            let overseas = t.players.iter().filter(|p| p.overseas).count();
-            if overseas > config.rules.max_overseas {
-                return Err(invalid(format!(
-                    "{} fields {overseas} overseas players; the limit is {}",
-                    t.name, config.rules.max_overseas
-                )));
-            }
+        if !config.rules.playable {
+            return Err(invalid(format!("{} is not available yet", config.rules.name)));
         }
-        let setup = MatchSetup {
-            seed: config.seed as u64,
-            rules: config.rules.clone(),
-            teams,
-            ground: Ground::from_spec(&config.ground),
-            pitch: config.pitch.clone(),
-            weather: config.weather.clone(),
-            batting_policy: Default::default(),
-        };
+        let setup = MatchSetup::new(
+            config.seed as u64,
+            config.rules.clone(),
+            config.teams.clone(),
+            Ground::from_spec(&config.ground),
+            config.pitch.clone(),
+            config.weather.clone(),
+        )
+        .map_err(invalid)?;
         let m = Match::new(setup).map_err(invalid)?;
         Ok(MatchSession {
             config,
@@ -102,6 +95,7 @@ impl MatchSession {
             bat_orders: None,
             last_bowl: [None, None],
             last_bat: [None, None],
+            sheets: [None, None],
         })
     }
 
@@ -139,6 +133,19 @@ impl MatchSession {
                     vec![]
                 }
             }
+            Next::TeamSheets => (0..2)
+                .filter(|&team| self.human(team) && self.sheets[team].is_none())
+                .map(|team| {
+                    let t = &m.setup.teams[team];
+                    Decision::TeamSheet {
+                        team,
+                        bat_first: m.batting_first == Some(team),
+                        squad: t.players.iter().chain(&t.bench).map(|p| p.id).collect(),
+                        substitutes: m.setup.rules.squad.substitutes as u32,
+                        recommended: m.ai_team_sheet(team),
+                    }
+                })
+                .collect(),
             Next::Bowler | Next::Delivery => {
                 let inn = m.current().expect("innings in progress");
                 if let Some(incoming) = self.awaiting_batter {
@@ -146,6 +153,7 @@ impl MatchSession {
                         team: inn.batting,
                         incoming,
                         candidates: inn.yet_to_bat().to_vec(),
+                        impact_player: self.impact_options(inn.batting),
                     }];
                 }
                 if m.next() == Next::Bowler {
@@ -173,11 +181,42 @@ impl MatchSession {
                             feet: bi.feet,
                         },
                         previous: self.last_bat[inn.batting].clone(),
+                        impact_player: self.impact_options(inn.batting),
                     });
                 }
                 out
             }
         }
+    }
+
+    /// What `team` may do with its Impact Player now, if it is human and a
+    /// substitution is allowed.
+    fn impact_options(&self, team: TeamIndex) -> Option<ImpactOptions> {
+        let m = &self.m;
+        let window = m.substitution_window(team)?;
+        let inn = m.current()?;
+        let t = &m.setup.teams[team];
+        let at_crease = |id: PlayerId| {
+            inn.batting == team
+                && [inn.striker, inn.non_striker].contains(&id)
+                && window != SubstitutionWindow::InningsStart
+                && inn.incoming() != Some(id)
+        };
+        let player_in = t
+            .substitutes
+            .iter()
+            .copied()
+            .filter(|&id| m.substitute_allowed(team, id))
+            .collect::<Vec<_>>();
+        if player_in.is_empty() {
+            return None;
+        }
+        Some(ImpactOptions {
+            window,
+            out: t.players.iter().map(|p| p.id).filter(|&id| !at_crease(id)).collect(),
+            player_in,
+            recommended: m.ai_substitution(team),
+        })
     }
 
     fn bowler_option(&self, inn: &Innings, id: PlayerId) -> BowlerOption {
@@ -190,7 +229,11 @@ impl MatchSession {
             legal_balls: card.map(|c| c.legal_balls).unwrap_or(0),
             runs: card.map(|c| c.runs).unwrap_or(0),
             wickets: card.map(|c| c.wickets).unwrap_or(0),
-            overs_left: self.m.setup.rules.max_overs_per_bowler - inn.overs_bowled_by(id),
+            overs_left: {
+                let rules = &self.m.setup.rules;
+                let max = rules.max_overs_per_bowler * rules.balls_per_over;
+                max.saturating_sub(inn.balls_bowled_by(id)) / rules.balls_per_over
+            },
         }
     }
 
@@ -205,6 +248,8 @@ impl MatchSession {
             team: inn.bowling,
             eligible,
             recommended: self.m.ai_bowler(),
+            resuming: inn.over_interrupted(),
+            impact_player: self.impact_options(inn.bowling),
         }
     }
 
@@ -291,6 +336,7 @@ impl MatchSession {
                 .into_iter()
                 .map(|id| self.bowler_option(inn, id))
                 .collect(),
+            impact_player: self.impact_options(inn.bowling),
         }
     }
 
@@ -321,6 +367,19 @@ impl MatchSession {
                 let mut events = Vec::new();
                 self.apply_toss(*bat_first, &mut events);
                 self.outbox.extend(events);
+            }
+            Command::TeamSheet { sheet, .. } => {
+                self.m
+                    .check_sheet(team, sheet)
+                    .map_err(|reason| CommandError::InvalidTeamSheet { reason })?;
+                self.sheets[team] = Some(sheet.clone());
+            }
+            Command::Substitute { substitution, .. } => {
+                let sub = self
+                    .m
+                    .substitute(team, substitution)
+                    .map_err(|reason| CommandError::InvalidSubstitution { reason })?;
+                self.after_substitution(sub);
             }
             Command::ChooseBowler { bowler, .. } => {
                 // Before the first ball of an over the captain may still
@@ -479,6 +538,17 @@ impl MatchSession {
             );
         }
         loop {
+            if matches!(self.m.next(), Next::Bowler | Next::Delivery) {
+                let ai: Vec<TeamIndex> = (0..2).filter(|&t| !self.human(t)).collect();
+                let made = self.m.ai_substitutions(&ai);
+                if !made.is_empty() {
+                    for sub in made {
+                        self.after_substitution(sub);
+                    }
+                    events.append(&mut self.outbox);
+                    continue;
+                }
+            }
             match self.m.next() {
                 Next::Complete => break,
                 Next::Toss => {
@@ -487,6 +557,21 @@ impl MatchSession {
                     }
                     let choice = self.m.ai_toss_choice();
                     self.apply_toss(choice, &mut events);
+                }
+                Next::TeamSheets => {
+                    if (0..2).any(|t| self.human(t) && self.sheets[t].is_none()) {
+                        break;
+                    }
+                    let sheets = [0, 1].map(|t| {
+                        self.sheets[t]
+                            .take()
+                            .unwrap_or_else(|| self.m.ai_team_sheet(t))
+                    });
+                    self.m
+                        .submit_sheets(sheets.clone())
+                        .expect("sheets were checked when submitted");
+                    events.push(types::Event::TeamSheets { sheets });
+                    self.announce_innings(&mut events);
                 }
                 Next::Bowler => {
                     let bowling = self.m.bowling_team().expect("innings in progress");
@@ -548,7 +633,27 @@ impl MatchSession {
             team: self.m.toss_winner,
             bat_first,
         });
-        self.announce_innings(events);
+        if !self.m.innings.is_empty() {
+            self.announce_innings(events);
+        }
+    }
+
+    /// Announce a substitution and drop anything it made stale: held orders
+    /// that may name the player who left, and an incoming batter who was
+    /// replaced.
+    fn after_substitution(&mut self, sub: Substitution) {
+        let inn = self.m.current().expect("innings in progress");
+        if inn.bowling == sub.team {
+            self.bowl_orders = None;
+        }
+        if self.awaiting_batter == Some(sub.out) {
+            self.awaiting_batter = Some(sub.player_in);
+        }
+        let captain = self.m.setup.teams[sub.team].captain;
+        self.outbox.push(types::Event::Substitution {
+            substitution: sub,
+            captain,
+        });
     }
 
     fn announce_innings(&self, events: &mut Vec<types::Event>) {
@@ -563,11 +668,13 @@ impl MatchSession {
 
     fn announce_over(&mut self) {
         let inn = self.m.current().expect("innings in progress");
+        let resumed = inn.over_legal > 0 && inn.over_legal < self.m.setup.rules.balls_per_over;
         self.outbox.push(types::Event::OverStarted {
             innings: self.m.innings.len() - 1,
             over: inn.over_index(),
             bowler: inn.bowler.expect("over started"),
             striker_end: self.m.striker_end(),
+            resumed,
         });
     }
 
@@ -680,7 +787,10 @@ impl MatchSession {
                 short: t.short.clone(),
                 controller: self.config.controllers[i],
                 captain: t.captain,
+                keeper: t.keeper,
                 players: t.players.clone(),
+                bench: t.bench.clone(),
+                substitutes: t.substitutes.clone(),
             })
             .collect();
         let venue = VenueView {
@@ -730,6 +840,7 @@ impl MatchSession {
         MatchView {
             api_version: API_VERSION,
             perspective,
+            rules: m.setup.rules.clone(),
             teams,
             venue,
             toss: TossView {
@@ -737,6 +848,7 @@ impl MatchSession {
                 bat_first: m.batting_first.map(|b| b == m.toss_winner),
             },
             innings: m.innings.clone(),
+            substitutions: m.substitutions.clone(),
             live,
             result: m.result.clone(),
             waiting,
@@ -857,12 +969,17 @@ impl MatchSession {
     /// Hash of the authoritative state, for saves and desync detection.
     pub fn state_hash(&self) -> String {
         let m = &self.m;
+        // Two sides substituting at the same moment may do so in either order
+        // (an AI side before a human one is asked): the match is the same.
+        let mut substitutions: Vec<_> = m.substitutions.iter().collect();
+        substitutions.sort_by_key(|s| (s.innings, s.legal_balls, s.team));
         let summary = (
             &m.innings,
             m.records.len(),
             &m.ball,
             m.batting_first,
             &m.result,
+            (&m.sheets, substitutions),
         );
         let bytes = serde_json::to_vec(&summary).expect("state serialises");
         let h = bytes.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, b| {

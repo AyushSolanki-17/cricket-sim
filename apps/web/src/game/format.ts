@@ -1,4 +1,26 @@
-import type { MatchView, Player } from "@cricket-sim/engine";
+import type { MatchView, Player, Ruleset, Substitution } from "@cricket-sim/engine";
+
+/** Anyone in either squad, on the field or not: replaced players keep their cards. */
+export function findPlayer(view: MatchView, id: number): Player | null {
+  for (const team of view.teams) {
+    const player = team.players.find((candidate) => candidate.id === id) ?? team.bench.find((candidate) => candidate.id === id);
+    if (player) return player;
+  }
+  return null;
+}
+
+/** "T20 · 20 OVERS · 11 A SIDE" for a ruleset. */
+export function formatLabel(rules: Ruleset): { format: string; detail: string } {
+  const format = rules.format === "odi" ? "ODI" : rules.format === "test" ? "Test" : "T20";
+  return { format, detail: `${rules.overs} OVERS · ${rules.squad.side_size} A SIDE` };
+}
+
+/** How a player came into or left the match, if they were part of a substitution. */
+export function substitutionRole(substitutions: readonly Substitution[], id: number): "impact" | "replaced" | null {
+  if (substitutions.some((sub) => sub.player_in === id)) return "impact";
+  if (substitutions.some((sub) => sub.out === id)) return "replaced";
+  return null;
+}
 
 export function bowlingLabel(player: Player): string {
   const bowling = player.bowling;
@@ -40,8 +62,8 @@ export function errorText(error: unknown): string {
     : "Something went wrong. Please try again.";
 }
 
-export function overs(legalBalls: number): string {
-  return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
+export function overs(legalBalls: number, ballsPerOver = 6): string {
+  return `${Math.floor(legalBalls / ballsPerOver)}.${legalBalls % ballsPerOver}`;
 }
 
 export function rate(runs: number, balls: number, multiplier: number): string {

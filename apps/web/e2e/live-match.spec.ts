@@ -1,25 +1,22 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { callToss } from "./toss";
+import { callToss, handInSheet, walkOut } from "./toss";
 
 async function watchMatch(page: Page) {
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
   await page.getByLabel("Your control", { exact: true }).selectOption("ai");
-  await page.getByRole("button", { name: "Select playing XIs" }).click();
-  await page.getByRole("button", { name: "Continue to preparation" }).click();
-  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await walkOut(page);
   await expect(page).toHaveURL(/\/match\//);
 }
 
 test("simulate innings stops after the current innings", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
-  await page.getByRole("button", { name: "Select playing XIs" }).click();
-  await page.getByRole("button", { name: "Continue to preparation" }).click();
-  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await walkOut(page);
   await callToss(page);
   await page.getByRole("button", { name: /^Bat first/ }).click();
+  await handInSheet(page);
   await expect(page.getByRole("button", { name: "Simulate innings" })).toBeEnabled();
   await page.getByRole("button", { name: "Simulate innings" }).click();
   await expect(
@@ -73,11 +70,11 @@ test("AI playback pauses, resumes and skips a resolved ball before batch simulat
     .click();
   await expect(
     page.getByRole("heading", {
-      name: "Royal Challengers Bengaluru won 69 runs",
+      name: "Royal Challengers Bengaluru won 59 runs",
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByTestId("match-hash")).toHaveText("02c32622cb815dfc");
+  await expect(page.getByTestId("match-hash")).toHaveText("2c0c00f334964073");
   await expect(
     page.getByRole("status").filter({ hasText: /^↗ Simulated/ }),
   ).toContainText("Match complete");
@@ -92,7 +89,7 @@ test("reduced motion renders a full match as static trajectories", async ({
   // Wickets and milestones still hold play briefly, so a full match takes some seconds.
   await expect(
     page.getByRole("heading", {
-      name: "Royal Challengers Bengaluru won 69 runs",
+      name: "Royal Challengers Bengaluru won 59 runs",
       exact: true,
     }),
   ).toBeVisible({ timeout: 45_000 });
@@ -103,7 +100,7 @@ test("reduced motion renders a full match as static trajectories", async ({
   await expect(
     page.getByRole("region", { name: "Match playback" }),
   ).toContainText("Reduced motion");
-  await expect(page.getByTestId("match-hash")).toHaveText("02c32622cb815dfc");
+  await expect(page.getByTestId("match-hash")).toHaveText("2c0c00f334964073");
 });
 
 test("animated live match fits a tablet and provides an accessible fielder list", async ({
