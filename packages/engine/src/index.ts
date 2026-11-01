@@ -120,6 +120,8 @@ export function catalogConfig(options: {
   controllers: [Controller, Controller];
   ground?: string;
   pitch?: string;
+  /** Playing-conditions preset key (default "ipl"). */
+  rules?: string;
   lineups?: [string[], string[]];
 }): MatchConfig {
   const c = getCatalog();
@@ -132,6 +134,8 @@ export function catalogConfig(options: {
   const pitch = options.pitch ? c.pitches.find((p) => p.key === options.pitch) : c.pitches[0];
   if (!ground) throw new Error(`no ground "${options.ground}" in the catalog`);
   if (!pitch) throw new Error(`no pitch "${options.pitch}" in the catalog`);
+  const rules = c.rules.find((r) => r.key === (options.rules ?? "ipl"));
+  if (!rules) throw new Error(`no rules "${options.rules}" in the catalog`);
   const choose = (short: string, selected?: string[]) => {
     const squad = team(short);
     if (!selected) return squad;
@@ -141,7 +145,7 @@ export function catalogConfig(options: {
     if (players.some((player) => player === undefined)) throw new Error(`${squad.name}: selected player is not in the squad.`);
     return { ...squad, players: players as typeof squad.players };
   };
-  return { seed: options.seed, teams: [choose(options.teams[0], options.lineups?.[0]), choose(options.teams[1], options.lineups?.[1])], controllers: options.controllers, ground, pitch: pitch.profile };
+  return { seed: options.seed, teams: [choose(options.teams[0], options.lineups?.[0]), choose(options.teams[1], options.lineups?.[1])], controllers: options.controllers, ground, pitch: pitch.profile, rules };
 }
 
 /** The command that accepts the AI's recommendation for a decision. */
@@ -149,6 +153,8 @@ export function recommended(decision: Decision): Command {
   switch (decision.type) {
     case "toss":
       return { type: "toss", team: decision.team, bat_first: decision.recommended_bat_first };
+    case "team_sheet":
+      return { type: "team_sheet", team: decision.team, sheet: decision.recommended };
     case "choose_bowler":
       return { type: "choose_bowler", team: decision.team, bowler: decision.recommended };
     case "choose_batter":
@@ -158,6 +164,15 @@ export function recommended(decision: Decision): Command {
     case "bat":
       return { type: "bat", team: decision.team, orders: decision.recommended };
   }
+}
+
+/**
+ * The Impact Player substitution the AI captain would make now, as a command,
+ * or `null` when the decision offers none or the AI would wait.
+ */
+export function recommendedSubstitution(decision: Decision): Command | null {
+  if (!("impact_player" in decision) || !decision.impact_player?.recommended) return null;
+  return { type: "substitute", team: decision.team, substitution: decision.impact_player.recommended };
 }
 
 /** The synchronous API shared by `MatchClient` and (as promises) `WorkerMatchClient`. */

@@ -4,13 +4,19 @@ import { useRef, useState } from "react";
 import type { DeliveryEvent, MatchView, Event } from "@cricket-sim/engine";
 import { BallTracking } from "@/components/tracking/ball-tracking";
 import { dismissalLine } from "@/game/wicket";
+import { findPlayer, overs, substitutionRole } from "@/game/format";
 
 function displayName(view: MatchView, id: number): string {
-  for (const team of view.teams) {
-    const player = team.players.find((candidate) => candidate.id === id);
-    if (player) return player.name;
-  }
-  return `Player ${id}`;
+  return findPlayer(view, id)?.name ?? `Player ${id}`;
+}
+
+/** "Impact Player" or "replaced", so a scorecard shows who came on and who left. */
+function SubstitutionBadge({ view, id }: { view: MatchView; id: number }) {
+  const role = substitutionRole(view.substitutions, id);
+  if (!role) return null;
+  return <span className={`sub-badge ${role}`} title={role === "impact" ? "Impact Player: came on as a substitute" : "Replaced by the Impact Player"}>
+    <span aria-hidden="true">{role === "impact" ? "↑ IP" : "↓"}</span><span className="sr-only">{role === "impact" ? "(Impact Player)" : "(replaced)"}</span>
+  </span>;
 }
 
 function howOut(view: MatchView, card: MatchView["innings"][number]["batters"][number] | undefined): string {
@@ -55,6 +61,7 @@ export function MatchAnalysis({ view, events }: { view: MatchView; events: reado
   const deliveries = events.filter((event) => event.type === "delivery").map((event) => event.delivery);
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected === null ? null : deliveries.find((event) => event.record.seq === selected) ?? null;
+  const bpo = view.rules.balls_per_over;
   return <>
     <button className="analysis-toggle" aria-haspopup="dialog" onClick={show}>Scorecards</button>
     <dialog ref={dialog} className="analysis-dialog" aria-label="Scorecards and analysis" onClose={() => setOpen(false)}>
@@ -62,13 +69,13 @@ export function MatchAnalysis({ view, events }: { view: MatchView; events: reado
     <div className="analysis-head"><h2>Scorecards & ball analysis</h2><button onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button></div>
     {open && <>
     {view.innings.map((innings, index) => <details className="scorecard" key={`${innings.batting}-${index}`}>
-      <summary>{view.teams[innings.batting]?.name ?? "Team"} · {innings.runs}/{innings.wickets} ({Math.floor(innings.legal_balls / 6)}.{innings.legal_balls % 6} overs)</summary>
+      <summary>{view.teams[innings.batting]?.name ?? "Team"} · {innings.runs}/{innings.wickets} ({overs(innings.legal_balls, bpo)} overs)</summary>
       <div className="scorecard-columns">
         <div><h3>Batting</h3><table><thead><tr><th>Batter / dismissal</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>{innings.order.map((id) => {
           const card = innings.batters.find((item) => item.id === id);
-          return <tr key={id}><th>{displayName(view, id)}<small className="dismissal-line">{howOut(view, card)}</small></th><td>{card?.runs ?? 0}</td><td>{card?.balls ?? 0}</td><td>{card?.fours ?? 0}</td><td>{card?.sixes ?? 0}</td><td>{card?.balls ? ((card.runs / card.balls) * 100).toFixed(1) : "—"}</td></tr>;
+          return <tr key={id}><th>{displayName(view, id)}<SubstitutionBadge view={view} id={id} /><small className="dismissal-line">{howOut(view, card)}</small></th><td>{card?.runs ?? 0}</td><td>{card?.balls ?? 0}</td><td>{card?.fours ?? 0}</td><td>{card?.sixes ?? 0}</td><td>{card?.balls ? ((card.runs / card.balls) * 100).toFixed(1) : "—"}</td></tr>;
         })}</tbody><tfoot><tr><th>Wides</th><td colSpan={5}>{innings.extras.wides}</td></tr><tr><th>No-balls</th><td colSpan={5}>{innings.extras.no_balls}</td></tr><tr><th>Byes / leg-byes</th><td colSpan={5}>{innings.extras.byes} / {innings.extras.leg_byes}</td></tr><tr><th>Total extras</th><td colSpan={5}>{innings.extras.wides + innings.extras.no_balls + innings.extras.byes + innings.extras.leg_byes + innings.extras.penalty}</td></tr><tr><th>Total</th><td colSpan={5}>{innings.runs}/{innings.wickets}</td></tr></tfoot></table></div>
-        <div><h3>Bowling</h3><table><thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th><th>Wd</th><th>NB</th><th>Dots</th></tr></thead><tbody>{innings.bowlers.map((card) => <tr key={card.id}><th>{displayName(view, card.id)}</th><td>{Math.floor(card.legal_balls / 6)}.{card.legal_balls % 6}</td><td>{card.maidens}</td><td>{card.runs}</td><td>{card.wickets}</td><td>{card.legal_balls ? (card.runs / (card.legal_balls / 6)).toFixed(2) : "—"}</td><td>{card.wides}</td><td>{card.no_balls}</td><td>{card.dots}</td></tr>)}</tbody></table><h3>Fall of wickets</h3><ol>{innings.fall.map((fall, fallIndex) => <li key={`${fall.wickets}-${fallIndex}`}>{fall.runs}/{fall.wickets} · {displayName(view, fall.batter)} · {Math.floor(fall.legal_balls / 6)}.{fall.legal_balls % 6}</li>)}</ol></div>
+        <div><h3>Bowling</h3><table><thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th><th>Wd</th><th>NB</th><th>Dots</th></tr></thead><tbody>{innings.bowlers.map((card) => <tr key={card.id}><th>{displayName(view, card.id)}<SubstitutionBadge view={view} id={card.id} /></th><td>{overs(card.legal_balls, bpo)}</td><td>{card.maidens}</td><td>{card.runs}</td><td>{card.wickets}</td><td>{card.legal_balls ? (card.runs / (card.legal_balls / bpo)).toFixed(2) : "—"}</td><td>{card.wides}</td><td>{card.no_balls}</td><td>{card.dots}</td></tr>)}</tbody></table><h3>Fall of wickets</h3><ol>{innings.fall.map((fall, fallIndex) => <li key={`${fall.wickets}-${fallIndex}`}>{fall.runs}/{fall.wickets} · {displayName(view, fall.batter)} · {overs(fall.legal_balls, bpo)}</li>)}</ol></div>
       </div>
     </details>)}
     <div className="analysis-charts"><div><h3>Wagon wheel</h3><WagonWheel deliveries={deliveries} /></div><div><h3>Pitch map</h3><PitchMap deliveries={deliveries} /></div></div>

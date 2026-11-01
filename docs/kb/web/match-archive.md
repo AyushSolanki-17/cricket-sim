@@ -6,7 +6,7 @@ kind: feature
 summary: Every completed match's SavedMatch is queued in a localStorage outbox and POSTed to /api/matches, which replays it in the browser's WASM engine and stores it through a database-agnostic MatchArchiveStore (libSQL/Turso adapter today); what is stored, the response codes, configuration, and the native/WASM hash caveat.
 sources: [apps/web/src/server/match-archive/read-archive.ts, apps/web/src/server/match-archive/read-token.ts, apps/web/src/server/match-archive/read-archive.test.ts, apps/web/scripts/fetch-archive.mjs, tools/sim-runner/src/ingest.rs, apps/web/src/server/match-archive/store.ts, apps/web/src/server/match-archive/archive-match.ts, apps/web/src/server/match-archive/replay.ts, apps/web/src/server/match-archive/libsql-store.ts, apps/web/src/server/match-archive/memory-store.ts, apps/web/src/server/match-archive/index.ts, apps/web/src/server/match-archive/archive-match.test.ts, apps/web/src/app/api/matches/route.ts, apps/web/src/game/match-upload.ts, apps/web/src/game/build-info.ts, apps/web/src/storage/match-outbox.ts, apps/web/src/storage/match-outbox.test.ts, apps/web/src/components/game-provider.tsx, apps/web/next.config.ts]
 related: [tools.sim-runner, api.saves, web.analysis-saves-exports, web.architecture, overview.invariants, engine.determinism, ml.opportunities]
-updated: 2026-10-27
+updated: 2026-11-01
 ---
 
 # Match archive
@@ -101,7 +101,8 @@ errors as `{error, message}`: `invalid_request` 400, `too_large` 413,
 3. **`sim-runner ingest [--dir DIR] [--json FILE]`** replays every file
    natively under the current model and verifies its hash, then reports
    results and how often humans took the AI's recommendation per decision
-   kind; `--json` writes a per-match NDJSON dataset with every
+   kind (`substitute` counted on its own, `team_sheet` compared with the
+   recommended sheet); `--json` writes a per-match NDJSON dataset with every
    `DeliveryRecord` ([tools/sim-runner.md](../tools/sim-runner.md)).
 
 Measured 2026-10-27 against `next start` with a SQLite file: 3 browser-made

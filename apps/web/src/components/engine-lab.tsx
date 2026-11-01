@@ -28,6 +28,7 @@ export function EngineLab() {
     try {
       const catalog = runtime.catalog;
       const config = createConfig(catalog, {
+        rules: "ipl",
         team: catalog.teams[0]!.short,
         opponent: catalog.teams[1]!.short,
         controller: "ai",

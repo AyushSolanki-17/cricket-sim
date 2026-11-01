@@ -6,7 +6,7 @@ kind: reference
 summary: What lives in data/ (3 IPL 2026 team JSONs RCB/MI/CSK, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.
 sources: [data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/grounds/chinnaswamy.json, data/grounds/wankhede.json, data/grounds/chepauk.json, data/knowledge/shots.json, engine/src/content.rs]
 related: [engine.players-content, engine.ball-weather-ground, engine.shot-knowledge, web.match-setup]
-updated: 2026-10-24
+updated: 2026-11-01
 ---
 
 # Data files (`data/`)
@@ -24,6 +24,9 @@ browser).
 | `mi.json` | Mumbai Indians (IPL 2026) | MI | 11 | 14 |
 | `csk.json` | Chennai Super Kings (IPL 2026) | CSK | 11 | 14 |
 
+- `Catalog.rules` lists the playing-condition presets (IPL playable, T20I
+  disabled; see [engine/formats.md](../engine/formats.md)). They live in code
+  (`rules/presets.rs`), not in `data/`.
 - Catalog order is RCB, MI, CSK, so the default setup is RCB vs MI. The
   fictional Arabian Sea Mariners (MAR) and Deccan Thunder (DEC) were removed
   on 2026-10-24.

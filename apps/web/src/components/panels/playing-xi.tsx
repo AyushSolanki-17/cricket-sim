@@ -15,6 +15,10 @@ type PlayingXiProps = {
   onLineupChange: (short: string, lineup: string[]) => void;
   onKeeperChange: (short: string, name: string) => void;
   onCaptainChange: (short: string, name: string) => void;
+  /** Named substitutes (the IPL team sheet). Leave out where the rules have none. */
+  substitutes?: Record<string, string[]>;
+  maxSubstitutes?: number;
+  onSubstitutesChange?: (short: string, names: string[]) => void;
 };
 
 type Drag = { short: string; name: string; from: "xi" | "reserve" };
@@ -137,7 +141,7 @@ function PlayerSummary({ player, keeper, captain }: {
   </>;
 }
 
-export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, onKeeperChange, onCaptainChange }: PlayingXiProps) {
+export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, onKeeperChange, onCaptainChange, substitutes, maxSubstitutes = 0, onSubstitutesChange }: PlayingXiProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [menu, setMenu] = useState<RoleMenu | null>(null);
@@ -180,8 +184,11 @@ export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, o
       const players = [...team.players, ...team.reserves];
       const lineup = lineups[short] ?? team.players.map((player) => player.name);
       const starting = lineup.map((name) => players.find((player) => player.name === name)).filter((player) => player !== undefined);
-      const reserves = players.filter((player) => !lineup.includes(player.name));
+      const subs = substitutes?.[short] ?? [];
+      const named = subs.map((name) => players.find((player) => player.name === name)).filter((player) => player !== undefined);
+      const reserves = players.filter((player) => !lineup.includes(player.name) && !subs.includes(player.name));
       const full = lineup.length >= 11;
+      const benchFull = subs.length >= maxSubstitutes;
       const draggingHere = drag?.short === short;
       const xiTarget = target?.short === short && target.zone === "xi" ? target.index : null;
       const reserveTarget = target?.short === short && target.zone === "reserve";
@@ -237,6 +244,20 @@ export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, o
             <span>Drag a reserve here</span>
           </li>)}
         </ol>
+        {substitutes && <section className="xi-substitutes" aria-label={`${team.name} named substitutes`}>
+          <p className="lineup-caption"><span>SUBSTITUTES · {subs.length} / {maxSubstitutes}</span><span>ONE MAY COME ON AS THE IMPACT PLAYER</span></p>
+          <ul className="xi-player-list xi-substitute-list">
+            {named.map((player) => <li key={player.name}>
+              <span className="lineup-player-number" aria-hidden="true">S</span>
+              <PlayerSummary player={player} />
+              <button type="button" className="xi-remove" aria-label={`Remove ${player.name} from the substitutes`} onClick={() => onSubstitutesChange?.(short, subs.filter((name) => name !== player.name))}>×</button>
+            </li>)}
+            {Array.from({ length: Math.max(0, maxSubstitutes - named.length) }, (_, slot) => <li key={`open-sub-${slot}`} className="xi-open-slot" aria-hidden="true">
+              <span className="lineup-player-number">S</span>
+              <span>Name a substitute from the reserves</span>
+            </li>)}
+          </ul>
+        </section>}
         <section
           className={`xi-reserves${reserveTarget && drag?.from === "xi" ? " drop-remove" : ""}`}
           aria-label={`${team.name} squad reserves`}
@@ -244,7 +265,7 @@ export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, o
           onDrop={(event) => drop(event, lineup, { short, zone: "reserve" })}
         >
           <p className="lineup-caption xi-reserves-caption"><span>SQUAD RESERVES · {reserves.length}</span><span>{full ? "DROP ON A PLAYER TO SWAP" : "DRAG INTO THE XI OR ADD"}</span></p>
-          <ul className="xi-player-list xi-reserve-list">
+          <ul className={`xi-player-list xi-reserve-list${substitutes ? " with-subs" : ""}`}>
             {reserves.map((player) => <li
               key={player.name}
               className={drag?.name === player.name && draggingHere ? "is-dragging" : undefined}
@@ -254,6 +275,7 @@ export function PlayingXi({ teams, lineups, keepers, captains, onLineupChange, o
             >
               <span className="lineup-player-number" aria-hidden="true">··</span>
               <PlayerSummary player={player} />
+              {substitutes && <button type="button" className="xi-add xi-add-sub" disabled={benchFull} aria-label={`Name ${player.name} as a substitute`} title="Name as a substitute" onClick={() => onSubstitutesChange?.(short, [...subs, player.name])}>S＋</button>}
               <button type="button" className="xi-add" disabled={full} aria-label={`Add ${player.name} to playing XI`} onClick={() => onLineupChange(short, [...lineup, player.name])}>＋</button>
             </li>)}
           </ul>

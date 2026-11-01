@@ -3,5 +3,11 @@ import type { DeliveryEvent } from "./DeliveryEvent.js";
 import type { End } from "./End.js";
 import type { MatchResult } from "./MatchResult.js";
 import type { ScoreLine } from "./ScoreLine.js";
+import type { Substitution } from "./Substitution.js";
+import type { TeamSheet } from "./TeamSheet.js";
 
-export type Event = { "type": "toss_won", team: number, } | { "type": "elected", team: number, bat_first: boolean, } | { "type": "innings_started", innings: number, batting: number, bowling: number, target: number | null, } | { "type": "over_started", innings: number, over: number, bowler: number, striker_end: End, } | { "type": "batter_in", innings: number, batter: number, replaced: number | null, } | { "type": "delivery", delivery: DeliveryEvent, } | { "type": "over_completed", innings: number, over: number, bowler: number, runs: number, wickets: number, } | { "type": "innings_completed", innings: number, score: ScoreLine, } | { "type": "match_completed", result: MatchResult, summary: string, };
+export type Event = { "type": "toss_won", team: number, } | { "type": "elected", team: number, bat_first: boolean, } | { "type": "innings_started", innings: number, batting: number, bowling: number, target: number | null, } | { "type": "team_sheets", sheets: [TeamSheet, TeamSheet], } | { "type": "over_started", innings: number, over: number, bowler: number, striker_end: End,
+/**
+ * Finishing an over another bowler started.
+ */
+resumed: boolean, } | { "type": "substitution", substitution: Substitution, captain: number, } | { "type": "batter_in", innings: number, batter: number, replaced: number | null, } | { "type": "delivery", delivery: DeliveryEvent, } | { "type": "over_completed", innings: number, over: number, bowler: number, runs: number, wickets: number, } | { "type": "innings_completed", innings: number, score: ScoreLine, } | { "type": "match_completed", result: MatchResult, summary: string, };

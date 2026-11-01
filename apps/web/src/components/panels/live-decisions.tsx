@@ -14,6 +14,8 @@ import type {
 import type { MatchController } from "@/engine/controller";
 import { BowlingPanel, Segmented, type FieldDesk } from "./bowling-panel";
 import { BowlingIcon, RoleIcon } from "./player-icon";
+import { ImpactPlayerControl } from "./impact-player";
+import { findPlayer } from "@/game/format";
 
 function IntentSlider({
   label,
@@ -56,7 +58,7 @@ export function LiveDecisionPanel({
   auto,
   fieldDesk,
 }: {
-  decision: Exclude<Decision, { type: "toss" }>;
+  decision: Exclude<Decision, { type: "toss" | "team_sheet" }>;
   teamPlayers: Array<{ id: number; name: string }>;
   disabled: boolean;
   submit(command: Command): void;
@@ -66,14 +68,43 @@ export function LiveDecisionPanel({
   auto: React.ReactNode;
   fieldDesk: FieldDesk;
 }) {
+  const impact = decision.impact_player && (
+    <ImpactPlayerControl
+      key={`${decision.impact_player.window}-${view.live?.innings}-${view.live?.score.legal_balls}-${view.innings.at(-1)?.wickets}`}
+      team={decision.team}
+      options={decision.impact_player}
+      view={view}
+      disabled={disabled}
+      submit={submit}
+      compact={decision.type === "bowl"}
+    />
+  );
+  // The bowling plan must fit one screen: there it sits in the plan's heading.
+  if (decision.type === "bowl")
+    return <BowlingPanel key={`${decision.bowler}-${decision.striker}`} decision={decision} disabled={disabled} submit={submit} controller={controller} view={view} events={events} fieldDesk={fieldDesk} impact={impact} />;
+  return <>{impact}<Decide decision={decision} teamPlayers={teamPlayers} disabled={disabled} submit={submit} controller={controller} view={view} events={events} auto={auto} fieldDesk={fieldDesk} /></>;
+}
+
+function Decide({
+  decision,
+  teamPlayers,
+  disabled,
+  submit,
+  controller,
+  view,
+  events,
+  auto,
+  fieldDesk,
+}: Parameters<typeof LiveDecisionPanel>[0]) {
   if (decision.type === "choose_bowler")
     return (
-      <section className="decision-panel" aria-label="Choose a bowler">
+      <section className="decision-panel" aria-label={decision.resuming ? "Choose who finishes the over" : "Choose a bowler"}>
         <p className="eyebrow">YOUR NEXT DECISION</p>
-        <h2>Choose your next bowler</h2>
+        <h2>{decision.resuming ? "Who finishes the over?" : "Choose your next bowler"}</h2>
+        {decision.resuming && <p className="control-hint">The bowler left mid-over. Someone who did not bowl the last over finishes it, and they cannot bowl the next one.</p>}
         <div className="choice-list">
           {decision.eligible.map((bowler) => {
-            const player = view.teams.flatMap((team) => team.players).find((candidate) => candidate.id === bowler.player);
+            const player = findPlayer(view, bowler.player);
             return <button
               key={bowler.player}
               disabled={disabled}
@@ -98,7 +129,7 @@ export function LiveDecisionPanel({
         <div className="choice-list">
           {[decision.incoming, ...decision.candidates.filter((id) => id !== decision.incoming)].map((id) => {
             const player = teamPlayers.find((candidate) => candidate.id === id);
-            const playerRecord = view.teams.flatMap((team) => team.players).find((candidate) => candidate.id === id);
+            const playerRecord = findPlayer(view, id);
             return <button key={id} disabled={disabled} className={id === decision.incoming ? "primary" : ""} onClick={() => submit({ type: "choose_batter", team: decision.team, batter: id })}>
               <strong className="choice-player">{playerRecord && <RoleIcon role={playerRecord.role} />}{player?.name ?? `Player ${id}`}</strong>
               {id === decision.incoming && <small>Next in order</small>}

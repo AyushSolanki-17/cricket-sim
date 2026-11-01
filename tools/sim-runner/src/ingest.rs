@@ -48,13 +48,12 @@ struct Replayed {
     result: Option<MatchResult>,
 }
 
-fn kind(decision: &Decision) -> &'static str {
-    match decision {
-        Decision::Toss { .. } => "toss",
-        Decision::ChooseBowler { .. } => "choose_bowler",
-        Decision::ChooseBatter { .. } => "choose_batter",
-        Decision::Bowl { .. } => "bowl",
-        Decision::Bat { .. } => "bat",
+/// What the human decided: an Impact Player substitution is counted on its
+/// own, apart from the decision that offered it.
+fn kind(decision: &Decision, command: &Command) -> &'static str {
+    match command {
+        Command::Substitute { .. } => "substitute",
+        _ => decision.kind(),
     }
 }
 
@@ -76,6 +75,12 @@ fn follows(decision: &Decision, command: &Command) -> bool {
         }
         (Decision::Bowl { recommended, .. }, Command::Bowl { orders, .. }) => recommended == orders,
         (Decision::Bat { recommended, .. }, Command::Bat { orders, .. }) => recommended == orders,
+        (Decision::TeamSheet { recommended, .. }, Command::TeamSheet { sheet, .. }) => {
+            recommended == sheet
+        }
+        (_, Command::Substitute { substitution, .. }) => decision
+            .impact_player()
+            .is_some_and(|ip| ip.recommended.as_ref() == Some(substitution)),
         _ => false,
     }
 }
@@ -97,15 +102,21 @@ fn replay(saved: &SavedMatch) -> Result<Replayed, String> {
         if step.complete {
             break;
         }
-        for decision in &step.waiting {
+        let mut waiting = step.waiting;
+        while !waiting.is_empty() {
             let command = commands.next().ok_or("the save ran out of commands")?;
+            let decision = waiting
+                .iter()
+                .find(|d| d.answered_by(command))
+                .ok_or(format!("command {} answers nothing waiting", decisions.len() + 1))?;
             decisions.push(HumanDecision {
-                kind: kind(decision),
+                kind: kind(decision, command),
                 followed: follows(decision, command),
             });
             session
                 .submit(command.clone())
                 .map_err(|e| format!("command {} rejected: {e:?}", decisions.len()))?;
+            waiting = session.pending();
         }
     }
     if !session.is_complete() {

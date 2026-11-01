@@ -5,8 +5,8 @@ area: overview
 kind: overview
 summary: What Cricket Tactics Simulator is, who it is for, its scope today and its guiding principles.
 sources: [MASTER_SPEC.md, README.md, AGENTS.md]
-related: [overview.architecture, overview.decisions, overview.status, overview.repository-map]
-updated: 2026-10-24
+related: [engine.formats, overview.architecture, overview.decisions, overview.status, overview.repository-map]
+updated: 2026-11-01
 ---
 
 # Project overview
@@ -27,7 +27,10 @@ The product specification is `MASTER_SPEC.md` (2,354 lines). Sections 17
 
 ## Scope today
 
-- **Format:** IPL-style T20 only (`Ruleset::ipl()`). ODI and Test are later.
+- **Format:** modular since 2026-11-01 ([formats](../engine/formats.md)):
+  `MatchFormat` (T20, ODI, Test) plus competition presets. Only IPL-style T20
+  (`Ruleset::ipl()`) is playable, with its post-toss team sheet and the
+  Impact Player; a T20I preset exists but is disabled. ODI and Test are later.
 - **Content:** three real IPL 2026 squads (`RCB`, `MI`, `CSK`) with 25
   players each, and their three home grounds (M. Chinnaswamy Stadium, Wankhede
   Stadium, M. A. Chidambaram Stadium). There are also four pitch presets (`flat`, `turner`, `green` and `bouncy`).
@@ -76,5 +79,7 @@ The product specification is `MASTER_SPEC.md` (2,354 lines). Sections 17
 - *Can a human choose the shot?* No, by design. Humans set intent
   (aggression, running, scoring area, elevation and footwork plan), and the
   batter picks the shot.
-- *Which formats exist?* T20 only. There is no super over, DLS, Impact Player
-  or DRS yet ([overview/status.md](status.md)).
+- *Which formats exist?* IPL-style T20 is playable, with the Impact Player
+  ([impact-player](../engine/impact-player.md)); T20I exists but is
+  disabled; ODI and Test are format stubs. There is no super over, DLS or DRS
+  yet ([overview/status.md](status.md)).

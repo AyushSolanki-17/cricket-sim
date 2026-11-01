@@ -75,6 +75,24 @@ pub struct Innings {
     pub partnership_runs: u32,
     pub partnership_balls: u32,
     pub complete: bool,
+    /// From the ruleset; kept out of the wire format and the state hash.
+    #[serde(skip, default = "six")]
+    balls_per_over: u32,
+    /// Wickets that bowl the side out (one fewer than the side's size).
+    #[serde(skip, default = "ten")]
+    all_out_wickets: u32,
+    /// The current over was interrupted and finished by another bowler, so
+    /// nobody is credited with a maiden.
+    #[serde(skip)]
+    over_shared: bool,
+}
+
+fn six() -> u32 {
+    6
+}
+
+fn ten() -> u32 {
+    10
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Default, Serialize, Deserialize)]
@@ -90,6 +108,7 @@ impl Innings {
         bowling: usize,
         order: Vec<PlayerId>,
         target: Option<u32>,
+        rules: &Ruleset,
     ) -> Innings {
         let card = |id| BatterCard {
             id,
@@ -125,15 +144,19 @@ impl Innings {
             partnership_runs: 0,
             partnership_balls: 0,
             complete: false,
+            balls_per_over: rules.balls_per_over,
+            all_out_wickets: rules.wickets_per_innings(),
+            over_shared: false,
         }
     }
 
     pub fn over_index(&self) -> u32 {
-        self.legal_balls / 6
+        self.legal_balls / self.balls_per_over
     }
 
     pub fn overs_str(&self) -> String {
-        format!("{}.{}", self.legal_balls / 6, self.legal_balls % 6)
+        let b = self.balls_per_over;
+        format!("{}.{}", self.legal_balls / b, self.legal_balls % b)
     }
 
     pub fn batter(&self, id: PlayerId) -> &BatterCard {
@@ -174,11 +197,34 @@ impl Innings {
     }
 
     pub fn overs_bowled_by(&self, id: PlayerId) -> u32 {
-        self.bowler_card(id).map(|b| b.legal_balls / 6).unwrap_or(0)
+        self.bowler_card(id)
+            .map(|b| b.legal_balls / self.balls_per_over)
+            .unwrap_or(0)
+    }
+
+    /// Legal balls `id` has bowled this innings.
+    pub fn balls_bowled_by(&self, id: PlayerId) -> u32 {
+        self.bowler_card(id).map(|b| b.legal_balls).unwrap_or(0)
+    }
+
+    /// Legal balls the next bowler will bowl: a full over, or the rest of an
+    /// interrupted one.
+    pub fn balls_left_in_over(&self) -> u32 {
+        if self.over_legal >= self.balls_per_over {
+            self.balls_per_over
+        } else {
+            self.balls_per_over - self.over_legal
+        }
+    }
+
+    /// An over was interrupted: no-one has the ball until another bowler
+    /// finishes it.
+    pub fn over_interrupted(&self) -> bool {
+        self.bowler.is_none() && self.over_legal > 0 && self.over_legal < self.balls_per_over
     }
 
     pub fn balls_remaining(&self, rules: &Ruleset) -> u32 {
-        rules.overs * rules.balls_per_over - self.legal_balls
+        rules.innings_balls() - self.legal_balls
     }
 
     pub fn runs_needed(&self) -> Option<u32> {
@@ -228,7 +274,73 @@ impl Innings {
         self.over_legal = 0;
         self.over_bouncers = 0;
         self.over_bowler_runs = 0;
+        self.over_shared = false;
         self.bowler_mut(bowler);
+    }
+
+    /// The bowler leaves the field mid-over; [`Innings::resume_over`] hands
+    /// the rest of it to someone else.
+    pub fn interrupt_over(&mut self) {
+        self.bowler = None;
+    }
+
+    /// Another bowler finishes an interrupted over: the over's count, its
+    /// bouncers and its runs carry on.
+    pub fn resume_over(&mut self, bowler: PlayerId) {
+        debug_assert!(self.over_interrupted());
+        self.bowler = Some(bowler);
+        self.over_shared = true;
+        self.bowler_mut(bowler);
+    }
+
+    /// Put a substitute into the batting order in place of `out`.
+    ///
+    /// - `out` still to bat: the substitute takes the place given by
+    ///   `bat_at` among those to bat (0 = next in), or `out`'s place.
+    /// - `out` has walked in and not faced a ball: the substitute takes
+    ///   their place at the crease. The caller decides when that is allowed.
+    /// - `out` has already batted: the substitute joins those still to bat.
+    ///   At most `side size` players can bat, as the innings ends after one
+    ///   fewer wickets.
+    pub fn substitute(
+        &mut self,
+        out: PlayerId,
+        player_in: PlayerId,
+        bat_at: Option<u32>,
+    ) -> Result<(), String> {
+        let at_crease = [self.striker, self.non_striker].contains(&out);
+        if at_crease {
+            if self.batter(out).balls > 0 {
+                return Err(format!("player {out} is batting"));
+            }
+            let i = self.order.iter().position(|&p| p == out).expect("batter in order");
+            self.order[i] = player_in;
+            self.batter_mut(out).id = player_in;
+            for end in [&mut self.striker, &mut self.non_striker] {
+                if *end == out {
+                    *end = player_in;
+                }
+            }
+            return Ok(());
+        }
+        let place = |inn: &Innings, default: usize| {
+            bat_at.map_or(default, |b| inn.next_in + b as usize).min(inn.order.len())
+        };
+        match self.order[self.next_in.min(self.order.len())..]
+            .iter()
+            .position(|&p| p == out)
+        {
+            Some(j) => {
+                self.order.remove(self.next_in + j);
+                let at = place(self, self.next_in + j);
+                self.order.insert(at, player_in);
+            }
+            None => {
+                let at = place(self, self.order.len());
+                self.order.insert(at, player_in);
+            }
+        }
+        Ok(())
     }
 
     /// Take back [`Innings::start_over`] before the over's first delivery,
@@ -333,7 +445,7 @@ impl Innings {
             } else {
                 self.striker
             };
-            if self.wickets < 10 && self.next_in < self.order.len() {
+            if self.wickets < self.all_out_wickets && self.next_in < self.order.len() {
                 let newb = self.order[self.next_in];
                 self.next_in += 1;
                 self.batters.push(BatterCard {
@@ -364,7 +476,7 @@ impl Innings {
 
         if self.over_legal == rules.balls_per_over {
             out.over_complete = true;
-            if self.over_bowler_runs == 0 {
+            if self.over_bowler_runs == 0 && !self.over_shared {
                 self.bowler_mut(bowler).maidens += 1;
             }
             std::mem::swap(&mut self.striker, &mut self.non_striker);
@@ -372,8 +484,8 @@ impl Innings {
             self.bowler = None;
         }
 
-        let all_out = self.wickets >= 10 || self.next_in > self.order.len();
-        let overs_done = self.legal_balls >= rules.overs * rules.balls_per_over;
+        let all_out = self.wickets >= self.all_out_wickets || self.next_in > self.order.len();
+        let overs_done = self.legal_balls >= rules.innings_balls();
         let chased = self.target.is_some_and(|t| self.runs >= t);
         if all_out || overs_done || chased {
             self.complete = true;
@@ -405,7 +517,7 @@ mod tests {
         let rules = Ruleset::ipl();
         for seed in 0..300 {
             let mut rng = Rng::from_seed(seed);
-            let mut inn = Innings::new(0, 1, order(), if seed % 2 == 0 { Some(160) } else { None });
+            let mut inn = Innings::new(0, 1, order(), if seed % 2 == 0 { Some(160) } else { None }, &rules);
             let mut over = 0;
             while !inn.complete {
                 inn.start_over(100 + over % 5);
@@ -469,5 +581,76 @@ mod tests {
                 inn.runs
             );
         }
+    }
+
+    fn dot(rules: &Ruleset) -> Adjudication {
+        adjudicate(rules, &DeliveryFacts { bat_contact: true, ..Default::default() }, false, 0)
+    }
+
+    fn wicket(rules: &Ruleset, batter: PlayerId) -> Adjudication {
+        let f = DeliveryFacts {
+            dismissal: Some(DismissalFact { kind: DismissalKind::Bowled, batter, fielder: None }),
+            ..Default::default()
+        };
+        adjudicate(rules, &f, false, 0)
+    }
+
+    #[test]
+    fn a_substitute_takes_a_place_in_the_batting_order() {
+        let rules = Ruleset::ipl();
+        let mut inn = Innings::new(0, 1, order(), None, &rules);
+        // Still to bat: the substitute takes their place, or the place asked for.
+        inn.substitute(11, 12, None).unwrap();
+        assert_eq!(inn.yet_to_bat(), &[3, 4, 5, 6, 7, 8, 9, 10, 12]);
+        inn.substitute(10, 13, Some(0)).unwrap();
+        assert_eq!(inn.yet_to_bat(), &[13, 3, 4, 5, 6, 7, 8, 9, 12]);
+        // An opener who has not faced may be replaced; one who has, may not.
+        inn.substitute(1, 14, None).unwrap();
+        assert_eq!(inn.striker, 14);
+        inn.start_over(100);
+        inn.apply(&rules, &dot(&rules), None);
+        assert!(inn.substitute(14, 15, None).is_err());
+    }
+
+    #[test]
+    fn no_more_than_eleven_players_bat_with_a_substitute() {
+        let rules = Ruleset::ipl();
+        let mut inn = Innings::new(0, 1, order(), None, &rules);
+        inn.start_over(100);
+        inn.apply(&rules, &wicket(&rules, 1), None);
+        // The dismissed opener is replaced: the substitute joins those to bat.
+        inn.substitute(1, 12, None).unwrap();
+        assert_eq!(inn.yet_to_bat().last(), Some(&12));
+        let mut batted = 2;
+        while !inn.complete {
+            if inn.over_legal == 6 {
+                inn.start_over(100);
+            }
+            let striker = inn.striker;
+            inn.apply(&rules, &wicket(&rules, striker), None);
+            batted += 1;
+        }
+        assert_eq!(inn.wickets, 10);
+        assert_eq!(inn.batters.len(), 11);
+        assert!(batted >= 11);
+    }
+
+    #[test]
+    fn a_shared_over_earns_no_maiden() {
+        let rules = Ruleset::ipl();
+        let mut inn = Innings::new(0, 1, order(), None, &rules);
+        inn.start_over(100);
+        inn.apply(&rules, &dot(&rules), None);
+        inn.interrupt_over();
+        assert!(inn.over_interrupted());
+        assert_eq!(inn.balls_left_in_over(), 5);
+        inn.resume_over(101);
+        for _ in 0..5 {
+            inn.apply(&rules, &dot(&rules), None);
+        }
+        assert_eq!(inn.over_legal, 6);
+        assert_eq!(inn.balls_bowled_by(100) + inn.balls_bowled_by(101), 6);
+        assert!(inn.bowlers.iter().all(|b| b.maidens == 0));
+        assert_eq!(inn.last_over_bowler, Some(101));
     }
 }

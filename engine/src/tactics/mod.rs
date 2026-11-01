@@ -6,6 +6,8 @@
 //! see only what the role is allowed to see: player attributes and the
 //! scoreboard, never the pitch's hidden local state or future random draws.
 
+pub mod selection;
+
 use crate::batting::decision::BattingIntent;
 use crate::batting::footwork::Premeditation;
 use crate::conditions::ConditionsRead;
@@ -32,7 +34,7 @@ impl Phase {
     pub fn of(rules: &Ruleset, over_index: u32) -> Phase {
         if over_index < rules.powerplay_overs {
             Phase::Powerplay
-        } else if over_index + 4 >= rules.overs {
+        } else if over_index + rules.death_overs >= rules.overs {
             Phase::Death
         } else {
             Phase::Middle
@@ -118,30 +120,37 @@ fn feasible(quotas: &[(PlayerId, u32)], overs_left: u32, last: Option<PlayerId>)
     total >= overs_left
 }
 
-/// Bowlers who may bowl the next over: quota left, not the previous over's
-/// bowler, and the remaining overs still coverable afterwards.
-pub fn eligible_bowlers(rules: &Ruleset, inn: &Innings, team: &Team) -> Vec<PlayerId> {
-    let overs_left = rules.overs - inn.over_index();
-    let quotas: Vec<(PlayerId, u32)> = team
+/// Bowlers who may bowl the next over, or finish an interrupted one: quota
+/// left for those balls, not the previous over's bowler, not `barred`, and the
+/// remaining overs still coverable afterwards. Quotas count balls, so a
+/// bowler who finished part of an over cannot overrun theirs.
+pub fn eligible_bowlers(
+    rules: &Ruleset,
+    inn: &Innings,
+    team: &Team,
+    barred: &[PlayerId],
+) -> Vec<PlayerId> {
+    let bpo = rules.balls_per_over;
+    let max_balls = rules.max_overs_per_bowler * bpo;
+    let now = inn.balls_left_in_over();
+    let overs_after = rules.overs.saturating_sub(inn.over_index() + 1);
+    let used: Vec<(PlayerId, u32)> = team
         .bowlers()
-        .map(|p| {
-            (
-                p.id,
-                rules
-                    .max_overs_per_bowler
-                    .saturating_sub(inn.overs_bowled_by(p.id)),
-            )
-        })
+        .map(|p| (p.id, inn.balls_bowled_by(p.id)))
         .collect();
-    quotas
-        .iter()
-        .filter(|&&(id, q)| q > 0 && inn.last_over_bowler != Some(id))
+    used.iter()
+        .filter(|&&(id, balls)| {
+            balls + now <= max_balls && inn.last_over_bowler != Some(id) && !barred.contains(&id)
+        })
         .filter(|&&(id, _)| {
-            let after: Vec<(PlayerId, u32)> = quotas
+            let after: Vec<(PlayerId, u32)> = used
                 .iter()
-                .map(|&(i, qq)| (i, if i == id { qq - 1 } else { qq }))
+                .map(|&(i, b)| {
+                    let b = if i == id { b + now } else { b };
+                    (i, (max_balls - b.min(max_balls)) / bpo)
+                })
                 .collect();
-            feasible(&after, overs_left - 1, Some(id))
+            feasible(&after, overs_after, Some(id))
         })
         .map(|&(id, _)| id)
         .collect()
@@ -153,6 +162,7 @@ pub fn choose_bowler(
     inn: &Innings,
     team: &Team,
     striker: &Player,
+    barred: &[PlayerId],
     rng: &mut Rng,
 ) -> PlayerId {
     let over = inn.over_index();
@@ -161,7 +171,7 @@ pub fn choose_bowler(
         .bowlers()
         .map(|p| death_skill(p.bowling.as_ref().unwrap()))
         .fold(f64::MIN, f64::max);
-    let eligible = eligible_bowlers(rules, inn, team);
+    let eligible = eligible_bowlers(rules, inn, team, barred);
 
     let mut best = (f64::MIN, eligible[0]);
     for p in team.bowlers().filter(|p| eligible.contains(&p.id)) {

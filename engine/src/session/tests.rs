@@ -1,5 +1,6 @@
 use super::*;
-use crate::content::catalog;
+use crate::content::{catalog, TeamSheet};
+use crate::rules::substitution::{SubstitutionRequest, SubstitutionWindow};
 
 fn config(controllers: [Controller; 2], seed: u32) -> MatchConfig {
     let c = catalog();
@@ -23,6 +24,12 @@ fn auto_answer(d: &Decision) -> Command {
         } => Command::Toss {
             team: *team,
             bat_first: *recommended_bat_first,
+        },
+        Decision::TeamSheet {
+            team, recommended, ..
+        } => Command::TeamSheet {
+            team: *team,
+            sheet: recommended.clone(),
         },
         Decision::ChooseBowler {
             team, recommended, ..
@@ -49,6 +56,25 @@ fn auto_answer(d: &Decision) -> Command {
     }
 }
 
+/// Answer every waiting decision as the AI would, making the AI's
+/// substitution first when a decision recommends one.
+fn answer_all(s: &mut MatchSession, mut waiting: Vec<Decision>) {
+    while let Some(d) = waiting.first() {
+        if let Some(sub) = d.impact_player().and_then(|ip| ip.recommended.clone()) {
+            let team = d.team();
+            s.submit(Command::Substitute {
+                team,
+                substitution: sub,
+            })
+            .unwrap();
+            waiting = s.pending();
+            continue;
+        }
+        s.submit(auto_answer(d)).unwrap();
+        waiting.remove(0);
+    }
+}
+
 fn play_out(s: &mut MatchSession) -> Vec<Event> {
     let mut events = Vec::new();
     for _ in 0..5000 {
@@ -57,9 +83,7 @@ fn play_out(s: &mut MatchSession) -> Vec<Event> {
         if step.complete {
             return events;
         }
-        for d in &step.waiting {
-            s.submit(auto_answer(d)).unwrap();
-        }
+        answer_all(s, step.waiting);
     }
     panic!("match did not finish");
 }
@@ -68,18 +92,17 @@ fn play_out(s: &mut MatchSession) -> Vec<Event> {
 fn ai_vs_ai_session_matches_the_headless_engine() {
     let mut s = MatchSession::new(config([Controller::Ai, Controller::Ai], 9)).unwrap();
     let events = play_out(&mut s);
-    let mut m = Match::new(MatchSetup {
-        seed: 9,
-        rules: crate::rules::Ruleset::ipl(),
-        teams: [
-            s.config.teams[0].build(0).unwrap(),
-            s.config.teams[1].build(1).unwrap(),
-        ],
-        ground: Ground::from_spec(&s.config.ground),
-        pitch: s.config.pitch.clone(),
-        weather: Default::default(),
-        batting_policy: Default::default(),
-    })
+    let mut m = Match::new(
+        MatchSetup::new(
+            9,
+            crate::rules::Ruleset::ipl(),
+            s.config.teams.clone(),
+            Ground::from_spec(&s.config.ground),
+            s.config.pitch.clone(),
+            Default::default(),
+        )
+        .unwrap(),
+    )
     .unwrap();
     m.play();
     assert_eq!(
@@ -105,6 +128,12 @@ fn a_human_taking_every_recommendation_plays_the_same_match_as_the_ai() {
         serde_json::to_string(&ai.m.records).unwrap(),
         serde_json::to_string(&human.m.records).unwrap()
     );
+    assert!(!human.m.substitutions.is_empty());
+    assert_eq!(ai.state_hash(), human.state_hash());
+    // One human side: the AI side substitutes before the human is asked.
+    let mut mixed = MatchSession::new(config([Controller::Human, Controller::Ai], 21)).unwrap();
+    play_out(&mut mixed);
+    assert_eq!(ai.state_hash(), mixed.state_hash());
 }
 
 #[test]
@@ -809,4 +838,350 @@ fn model_guard_replays_under_the_current_fingerprint() {
              UPDATE_MODEL_GUARD=1 cargo test --release model_guard"
         ),
     }
+}
+
+
+// ── Team sheets and the Impact Player ────────────────────────────────────
+
+/// Step, answering as the AI would but without its substitutions, until `done`.
+fn advance_until(s: &mut MatchSession, done: impl Fn(&MatchSession) -> bool) {
+    for _ in 0..5000 {
+        if done(s) {
+            return;
+        }
+        let step = s.step();
+        assert!(!step.complete, "the match ended first");
+        for d in &step.waiting {
+            if done(s) {
+                return;
+            }
+            s.submit(auto_answer(d)).unwrap();
+        }
+    }
+    panic!("never reached");
+}
+
+fn sheet_decision(s: &MatchSession, team: usize) -> Option<(bool, TeamSheet)> {
+    s.pending().into_iter().find_map(|d| match d {
+        Decision::TeamSheet {
+            team: t,
+            bat_first,
+            recommended,
+            ..
+        } if t == team => Some((bat_first, recommended)),
+        _ => None,
+    })
+}
+
+#[test]
+fn ipl_sides_name_their_sheets_after_the_toss_and_both_are_revealed_together() {
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Human], 5)).unwrap();
+    advance_until(&mut s, |s| sheet_decision(s, 0).is_some());
+    let (bat_first_0, sheet_0) = sheet_decision(&s, 0).unwrap();
+    let (bat_first_1, sheet_1) = sheet_decision(&s, 1).unwrap();
+    assert_ne!(bat_first_0, bat_first_1);
+    assert_eq!(sheet_0.players.len(), 11);
+    assert_eq!(sheet_0.substitutes.len(), 5);
+    assert!(s.m.innings.is_empty(), "no innings before the sheets are in");
+
+    s.submit(Command::TeamSheet { team: 0, sheet: sheet_0.clone() }).unwrap();
+    let step = s.step();
+    assert!(!step.events.iter().any(|e| matches!(e, Event::TeamSheets { .. })));
+    // Side 1 still sees only its own decision, and nothing of side 0's sheet.
+    let view = s.view(Perspective::Team { team: 1 });
+    assert!(view.waiting.iter().all(|d| d.team() == 1 && d.kind() == "team_sheet"));
+    assert!(view.teams[0].substitutes.is_empty());
+
+    s.submit(Command::TeamSheet { team: 1, sheet: sheet_1.clone() }).unwrap();
+    let events = s.step().events;
+    let sheets = events.iter().position(|e| matches!(e, Event::TeamSheets { .. })).unwrap();
+    let started = events.iter().position(|e| matches!(e, Event::InningsStarted { .. })).unwrap();
+    assert!(sheets < started);
+    let view = s.view(Perspective::Spectator);
+    assert_eq!(view.teams[0].substitutes, sheet_0.substitutes);
+    assert_eq!(view.teams[1].players.iter().map(|p| p.id).collect::<Vec<_>>(), sheet_1.players);
+}
+
+#[test]
+fn invalid_team_sheets_are_rejected() {
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 5)).unwrap();
+    advance_until(&mut s, |s| sheet_decision(s, 0).is_some());
+    let (_, good) = sheet_decision(&s, 0).unwrap();
+    let view = s.view(Perspective::Spectator);
+    let squad = &view.teams[0];
+    let reject = |s: &mut MatchSession, sheet: TeamSheet, needle: &str| {
+        match s.submit(Command::TeamSheet { team: 0, sheet }) {
+            Err(CommandError::InvalidTeamSheet { reason }) => {
+                assert!(reason.contains(needle), "{reason:?} should mention {needle:?}")
+            }
+            other => panic!("expected a rejection mentioning {needle:?}, got {other:?}"),
+        }
+    };
+    let mut short = good.clone();
+    short.players.pop();
+    reject(&mut s, short, "needs 11 players");
+    let mut twice = good.clone();
+    twice.substitutes[0] = twice.players[3];
+    reject(&mut s, twice, "named twice");
+    let mut many = good.clone();
+    many.substitutes = squad
+        .bench
+        .iter()
+        .map(|p| p.id)
+        .filter(|id| !good.players.contains(id))
+        .take(6)
+        .collect();
+    reject(&mut s, many, "at most 5 substitutes");
+    let mut stranger = good.clone();
+    stranger.substitutes[0] = 999;
+    reject(&mut s, stranger, "not in the squad");
+    let mut no_keeper = good.clone();
+    no_keeper.keeper = good.substitutes[0];
+    reject(&mut s, no_keeper, "wicketkeeper");
+    // A fifth overseas player in the XI.
+    let overseas = |id: PlayerId| squad.players.iter().chain(&squad.bench).any(|p| p.id == id && p.overseas);
+    let xi_overseas = good.players.iter().filter(|&&id| overseas(id)).count();
+    if xi_overseas == 4 {
+        let extra = squad.bench.iter().find(|p| p.overseas).unwrap().id;
+        let local = *good
+            .players
+            .iter()
+            .find(|&&id| !overseas(id) && id != good.keeper && id != good.captain)
+            .unwrap();
+        let mut five = good.clone();
+        five.players = good.players.iter().map(|&id| if id == local { extra } else { id }).collect();
+        five.substitutes.retain(|&id| id != extra);
+        reject(&mut s, five, "5 overseas players");
+    }
+    s.submit(Command::TeamSheet { team: 0, sheet: good }).unwrap();
+}
+
+/// The first decision of `team` that offers the Impact Player in `window`.
+fn impact_offer(s: &MatchSession, team: usize) -> Option<ImpactOptions> {
+    s.pending()
+        .iter()
+        .filter(|d| d.team() == team)
+        .find_map(|d| d.impact_player().cloned())
+}
+
+#[test]
+fn a_human_side_brings_on_its_impact_player_once() {
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 11)).unwrap();
+    advance_until(&mut s, |s| {
+        s.m.innings.len() == 2 && impact_offer(s, 0).is_some()
+    });
+    let offer = impact_offer(&s, 0).unwrap();
+    assert_eq!(offer.window, SubstitutionWindow::InningsStart);
+    let team = &s.m.setup.teams[0];
+    let out = *offer
+        .out
+        .iter()
+        .find(|&&id| id != team.keeper && id != team.captain)
+        .unwrap();
+    let player_in = offer.player_in[0];
+    s.submit(Command::Substitute {
+        team: 0,
+        substitution: SubstitutionRequest { out, player_in, captain: None, bat_at: None },
+    })
+    .unwrap();
+    let team = &s.m.setup.teams[0];
+    assert!(team.is_playing(player_in) && !team.is_playing(out));
+    assert!(team.bench.iter().any(|p| p.id == out));
+    assert!(impact_offer(&s, 0).is_none(), "one Impact Player per side");
+    let again = s.submit(Command::Substitute {
+        team: 0,
+        substitution: SubstitutionRequest { out: player_in, player_in: out, captain: None, bat_at: None },
+    });
+    assert!(again.is_err());
+
+    let from = s.m.records.len();
+    play_out(&mut s);
+    let inn = &s.m.innings[1];
+    for r in &s.m.records[from..] {
+        assert_ne!(r.bowler, out, "the replaced player bowled");
+        assert!(r.striker != out && r.non_striker != out, "the replaced player batted");
+    }
+    if inn.batting == 0 {
+        assert!(inn.order.contains(&player_in) && !inn.yet_to_bat().contains(&out));
+    }
+    let subs: Vec<_> = s.m.substitutions.iter().filter(|x| x.team == 0).collect();
+    assert_eq!(subs.len(), 1);
+}
+
+#[test]
+fn the_captain_must_be_handed_over_when_the_captain_leaves() {
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 11)).unwrap();
+    advance_until(&mut s, |s| impact_offer(s, 0).is_some());
+    let offer = impact_offer(&s, 0).unwrap();
+    let team = &s.m.setup.teams[0];
+    let (captain, player_in) = (team.captain, offer.player_in[0]);
+    assert!(offer.out.contains(&captain), "the captain can leave before the innings");
+    let req = |c| SubstitutionRequest { out: captain, player_in, captain: c, bat_at: None };
+    let err = s.submit(Command::Substitute { team: 0, substitution: req(None) });
+    assert!(matches!(err, Err(CommandError::InvalidSubstitution { reason }) if reason.contains("new captain")));
+    let deputy = *offer.out.iter().find(|&&id| id != captain).unwrap();
+    s.submit(Command::Substitute { team: 0, substitution: req(Some(deputy)) }).unwrap();
+    assert_eq!(s.m.setup.teams[0].captain, deputy);
+}
+
+#[test]
+fn an_overseas_substitute_cannot_join_an_xi_of_four_overseas_players() {
+    let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], 11)).unwrap();
+    advance_until(&mut s, |s| sheet_decision(s, 0).is_some());
+    let (_, mut sheet) = sheet_decision(&s, 0).unwrap();
+    let team = &s.m.setup.teams[0];
+    let overseas = |id| team.player(id).overseas;
+    assert_eq!(sheet.players.iter().filter(|&&id| overseas(id)).count(), 4);
+    let foreign = team.bench.iter().find(|p| p.overseas).unwrap().id;
+    sheet.substitutes[0] = foreign;
+    s.submit(Command::TeamSheet { team: 0, sheet }).unwrap();
+    advance_until(&mut s, |s| impact_offer(s, 0).is_some());
+    let offer = impact_offer(&s, 0).unwrap();
+    assert!(!offer.player_in.contains(&foreign));
+    let out = *offer.out.iter().find(|&&id| id != s.m.setup.teams[0].captain && id != s.m.setup.teams[0].keeper).unwrap();
+    let err = s.submit(Command::Substitute {
+        team: 0,
+        substitution: SubstitutionRequest { out, player_in: foreign, captain: None, bat_at: None },
+    });
+    assert!(matches!(err, Err(CommandError::InvalidSubstitution { reason }) if reason.contains("overseas")));
+}
+
+/// A human fielding side replaces its bowler after a wicket mid-over.
+fn interrupted_over() -> (MatchSession, PlayerId, PlayerId) {
+    for seed in 1..40 {
+        let mut s = MatchSession::new(config([Controller::Human, Controller::Ai], seed)).unwrap();
+        let mid_over_wicket = |s: &MatchSession| {
+            let Some(inn) = s.m.current() else { return false };
+            inn.bowling == 0
+                && inn.over_legal > 0
+                && inn.over_legal < 6
+                && impact_offer(s, 0).is_some_and(|o| o.window == SubstitutionWindow::Wicket)
+                && s.pending().iter().any(|d| matches!(d, Decision::Bowl { .. }))
+        };
+        let mut found = false;
+        for _ in 0..5000 {
+            if mid_over_wicket(&s) {
+                found = true;
+                break;
+            }
+            let step = s.step();
+            if step.complete {
+                break;
+            }
+            for d in &step.waiting {
+                if mid_over_wicket(&s) {
+                    break;
+                }
+                s.submit(auto_answer(d)).unwrap();
+            }
+        }
+        if !found {
+            continue;
+        }
+        let bowler = s.m.current().unwrap().bowler.unwrap();
+        let offer = impact_offer(&s, 0).unwrap();
+        let player_in = *offer
+            .player_in
+            .iter()
+            .find(|&&id| s.m.setup.teams[0].player(id).bowling.is_some())
+            .unwrap_or(&offer.player_in[0]);
+        let captain = (bowler == s.m.setup.teams[0].captain)
+            .then(|| *offer.out.iter().find(|&&id| id != bowler).unwrap());
+        s.submit(Command::Substitute {
+            team: 0,
+            substitution: SubstitutionRequest { out: bowler, player_in, captain, bat_at: None },
+        })
+        .unwrap();
+        return (s, bowler, player_in);
+    }
+    panic!("no mid-over wicket with the human side bowling");
+}
+
+#[test]
+fn a_bowler_replaced_mid_over_leaves_the_over_to_someone_else() {
+    let (mut s, out, player_in) = interrupted_over();
+    let inn = s.m.current().unwrap();
+    let (over, before) = (inn.over_index(), inn.over_legal);
+    let previous = inn.last_over_bowler;
+    assert!(inn.over_interrupted());
+    let decision = s.pending().into_iter().find(|d| d.kind() == "choose_bowler").unwrap();
+    let Decision::ChooseBowler { eligible, resuming, recommended, .. } = decision else {
+        unreachable!()
+    };
+    assert!(resuming);
+    let ids: Vec<PlayerId> = eligible.iter().map(|b| b.player).collect();
+    assert!(!ids.contains(&out) && !ids.contains(&player_in));
+    assert!(previous.is_none_or(|p| !ids.contains(&p)));
+    s.submit(Command::ChooseBowler { team: 0, bowler: recommended }).unwrap();
+    let inn = s.m.current().unwrap();
+    assert_eq!((inn.over_index(), inn.over_legal), (over, before), "the over carries on");
+
+    let innings = s.m.innings.len() - 1;
+    let finished = |s: &MatchSession| {
+        s.m.innings.len() - 1 != innings || s.m.current().is_none_or(|i| i.over_index() > over)
+    };
+    advance_until(&mut s, |s| finished(s) || s.pending().iter().any(|d| d.kind() == "choose_bowler"));
+    let over_balls: Vec<_> = s
+        .m
+        .records
+        .iter()
+        .filter(|r| r.innings == innings && r.over == over)
+        .collect();
+    let bowlers: std::collections::BTreeSet<_> = over_balls.iter().map(|r| r.bowler).collect();
+    assert_eq!(bowlers, [out, recommended].into_iter().collect(), "two bowlers shared the over");
+    let legal = over_balls.iter().filter(|r| r.adjudication.legal).count();
+    let inn = &s.m.innings[innings];
+    if inn.complete {
+        assert!(legal <= 6);
+    } else {
+        assert_eq!(legal, 6, "the over was completed");
+        // The finisher cannot bowl the next over.
+        let Some(Decision::ChooseBowler { eligible, resuming, .. }) =
+            s.pending().into_iter().find(|d| d.kind() == "choose_bowler")
+        else {
+            panic!("the next over needs a bowler");
+        };
+        assert!(!resuming);
+        assert!(eligible.iter().all(|b| b.player != recommended && b.player != out));
+        assert_eq!(inn.last_over_bowler, Some(recommended));
+    }
+    eprintln!("interrupted over {over}: {before} balls by {out}, finished by {recommended}");
+}
+
+#[test]
+fn saves_replay_team_sheets_substitutions_and_interrupted_overs() {
+    let (mut s, _, _) = interrupted_over();
+    play_out(&mut s);
+    let saved = s.save();
+    assert!(saved.commands.iter().any(|c| c.kind() == "substitute"));
+    assert!(saved.commands.iter().any(|c| c.kind() == "team_sheet"));
+    let loaded = MatchSession::load(saved.clone()).unwrap();
+    assert_eq!(loaded.state_hash(), saved.state_hash);
+}
+
+#[test]
+fn formats_that_are_not_playable_are_rejected_and_fixed_xis_skip_the_sheets() {
+    let mut c = config([Controller::Human, Controller::Ai], 3);
+    c.rules = crate::rules::presets::t20i();
+    assert!(matches!(
+        MatchSession::new(c.clone()),
+        Err(SessionError::InvalidConfig { reason }) if reason.contains("not available yet")
+    ));
+    // Under T20I conditions the configured XI plays and nobody substitutes.
+    c.rules.playable = true;
+    let mut s = MatchSession::new(c).unwrap();
+    for _ in 0..5000 {
+        let step = s.step();
+        if step.complete {
+            break;
+        }
+        for d in &step.waiting {
+            assert_ne!(d.kind(), "team_sheet");
+            assert!(d.impact_player().is_none());
+            s.submit(auto_answer(d)).unwrap();
+        }
+    }
+    assert!(s.is_complete() && s.m.substitutions.is_empty() && s.m.sheets.is_none());
+    assert!(s.m.records.iter().all(|r| r.adjudication.no_ball
+        != Some(crate::rules::NoBallReason::BouncerLimit) || r.adjudication.counts_as_bouncer));
 }

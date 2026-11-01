@@ -6,8 +6,11 @@
 //! into legality, runs, extras and dismissals, so playing conditions can vary
 //! by competition without touching the physics.
 
+pub mod presets;
 pub mod state;
+pub mod substitution;
 
+use crate::format::MatchFormat;
 use crate::players::PlayerId;
 use serde::{Deserialize, Serialize};
 
@@ -18,20 +21,78 @@ pub enum AboveHeadCall {
     NoBall,
 }
 
-/// Competition playing conditions. `ipl()` follows the shape of recent IPL
-/// playing conditions; check values against the current edition before
-/// relying on them.
+/// A span of overs with its own limit on fielders outside the inner circle
+/// (a powerplay, or ODI's three phases).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldingPhase {
+    /// First over of the phase (0-based).
+    pub from_over: u32,
+    /// The over after the last one in the phase.
+    pub to_over: u32,
+    pub max_outside_circle: usize,
+}
+
+/// When the sides name their playing XI.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SheetTiming {
+    /// The XI in the match config plays.
+    BeforeToss,
+    /// Each side picks its XI and substitutes from its squad once the toss is
+    /// decided (IPL).
+    AfterToss,
+}
+
+/// The IPL's tactical substitute: one member of the XI may be replaced by
+/// one of the named substitutes, who can then bat and bowl in full.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImpactPlayerRules {
+    /// Replacements each side may make.
+    pub per_team: u32,
+    /// Not available in a match of fewer overs a side than this.
+    pub min_overs_per_side: u32,
+}
+
+/// Who may play: team sheet size, its timing, overseas limits and substitutes.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SquadRules {
+    pub side_size: usize,
+    /// Overseas players allowed on the field at once; `None` for internationals.
+    pub max_overseas: Option<usize>,
+    /// Players who can bowl, needed to cover the innings with the quota.
+    pub min_bowling_options: usize,
+    pub team_sheet: SheetTiming,
+    /// Substitutes named on the team sheet.
+    pub substitutes: usize,
+    pub impact_player: Option<ImpactPlayerRules>,
+}
+
+/// Competition playing conditions. Presets are in [`presets`]; each records
+/// the authority it follows and should be checked against the current
+/// edition before relying on it.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ruleset {
+    /// Stable key of the preset, e.g. "ipl" or "t20i".
+    pub key: String,
     pub name: String,
     pub version: String,
+    pub format: MatchFormat,
+    /// Whether matches can be played under these conditions yet.
+    pub playable: bool,
     pub overs: u32,
     pub balls_per_over: u32,
     pub max_overs_per_bowler: u32,
+    /// Overs counted as the powerplay by captains and batters.
     pub powerplay_overs: u32,
-    pub max_outside_circle_powerplay: usize,
-    pub max_outside_circle: usize,
+    /// Overs at the end of the innings counted as the death.
+    pub death_overs: u32,
+    /// In order; overs after the last phase use its limit.
+    pub fielding_phases: Vec<FieldingPhase>,
     pub max_behind_square_leg: usize,
     pub wide_runs: u32,
     pub no_ball_runs: u32,
@@ -43,38 +104,37 @@ pub struct Ruleset {
     pub off_side_wide_line: f64,
     /// Limited-overs leg-side wide: anything passing outside leg stump untouched.
     pub strict_leg_side_wides: bool,
-    pub max_overseas: usize,
+    pub squad: SquadRules,
 }
 
 impl Ruleset {
     pub fn ipl() -> Ruleset {
-        Ruleset {
-            name: "IPL-style T20".into(),
-            version: "ipl-t20-1".into(),
-            overs: 20,
-            balls_per_over: 6,
-            max_overs_per_bowler: 4,
-            powerplay_overs: 6,
-            max_outside_circle_powerplay: 2,
-            max_outside_circle: 5,
-            max_behind_square_leg: 2,
-            wide_runs: 1,
-            no_ball_runs: 1,
-            free_hit: true,
-            bouncers_per_over: 2,
-            above_head: AboveHeadCall::Wide,
-            off_side_wide_line: 0.89,
-            strict_leg_side_wides: true,
-            max_overseas: 4,
-        }
+        presets::ipl()
     }
 
     pub fn max_outside_circle_at(&self, over_index: u32) -> usize {
-        if over_index < self.powerplay_overs {
-            self.max_outside_circle_powerplay
-        } else {
-            self.max_outside_circle
-        }
+        self.fielding_phases
+            .iter()
+            .find(|p| (p.from_over..p.to_over).contains(&over_index))
+            .or(self.fielding_phases.last())
+            .map_or(5, |p| p.max_outside_circle)
+    }
+
+    /// Balls in a full innings.
+    pub fn innings_balls(&self) -> u32 {
+        self.overs * self.balls_per_over
+    }
+
+    /// Wickets that end an innings (all out).
+    pub fn wickets_per_innings(&self) -> u32 {
+        self.squad.side_size as u32 - 1
+    }
+
+    /// Is the Impact Player in force for this match?
+    pub fn impact_player(&self) -> Option<ImpactPlayerRules> {
+        self.squad
+            .impact_player
+            .filter(|ip| ip.per_team > 0 && self.overs >= ip.min_overs_per_side)
     }
 }
 

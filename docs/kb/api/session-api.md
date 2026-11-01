@@ -3,10 +3,10 @@ id: api.session
 title: Game API — MatchSession, decisions, commands, events, views, previews
 area: api
 kind: reference
-summary: The complete session contract — MatchConfig, the step/run loop, the five decisions with options/recommended/previous, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.
+summary: The complete session contract — MatchConfig, the step/run loop, the six decisions with options/recommended/previous, team sheets and Impact Player substitutions, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.
 sources: [engine/src/session/mod.rs, engine/src/session/types.rs, engine/src/content.rs, docs/api.md]
-related: [overview.architecture, api.saves, api.wasm-ts-package, engine.match-state, engine.tactics-ai, engine.timeline-tracking, web.architecture]
-updated: 2026-10-26
+related: [overview.architecture, api.saves, api.wasm-ts-package, engine.match-state, engine.tactics-ai, engine.timeline-tracking, web.architecture, engine.formats, engine.impact-player]
+updated: 2026-11-01
 ---
 
 # Game API (`cts_engine::session`)
@@ -16,18 +16,19 @@ updated: 2026-10-26
 `MatchSession` is **the** way to play a match from a UI, a server or a test.
 Every type is plain data: serde, plus TypeScript via `ts-rs`. Enums are
 internally tagged with `type`, and fields are `snake_case`.
-`API_VERSION = 1` (in `session/types.rs`).
+`API_VERSION = 2` (in `session/types.rs`; 2 since 2026-11-01, for the
+restructured `Ruleset`, team sheets and the Impact Player).
 
 ## `MatchConfig`
 
 | Field | Notes |
 |---|---|
 | `seed: u32` | Same seed + config + commands ⇒ same match |
-| `teams: [TeamSpec; 2]` | Each with exactly the 11 selected `players` (in batting order), optional `captain` name (defaults to the first player), and `reserves` ignored by the engine |
+| `teams: [TeamSpec; 2]` | `players` (11, in batting order), optional `captain` name (defaults to the first player), and `reserves`. Under `after_toss` rules (IPL) `players` is only the **suggested** XI: the squad is `players ++ reserves` and the XI comes from the team sheet. Under `before_toss` rules the reserves are ignored |
 | `controllers: [Controller; 2]` | `"human"` or `"ai"` |
 | `ground: GroundSpec`, `pitch: PitchProfile` | |
 | `weather?: Weather` | Default: warm subcontinental evening ([ball-weather-ground](../engine/ball-weather-ground.md)) |
-| `rules?: Ruleset` | Default: `Ruleset::ipl()` |
+| `rules?: Ruleset` | Default: `Ruleset::ipl()`. Presets in `Catalog.rules`; an unplayable one (T20I) is `invalid_config`. See [formats](../engine/formats.md) |
 
 `MatchSession::new(config)` validates the config. It rejects two teams with
 the same name, invalid XIs (see [players-content](../engine/players-content.md))
@@ -56,8 +57,9 @@ for (;;) {
 | `type` | Who / when | Carries | Answer (`Command`) |
 |---|---|---|---|
 | `toss` | Toss winner, at the start | `recommended_bat_first` | `{type:"toss", team, bat_first}` |
-| `choose_bowler` | Fielding side, start of each over | `eligible: [BowlerOption]` (quota, not the previous over's bowler, rest of the innings coverable; name, style, figures, overs left), `recommended` | `{type:"choose_bowler", team, bowler}` |
-| `choose_batter` | Batting side, after a wicket | `incoming` (next in order), `candidates` | `{type:"choose_batter", team, batter}` |
+| `team_sheet` | Both sides, after the toss (IPL) | `bat_first`, `squad` (ids), `substitutes` (max), `recommended: TeamSheet` | `{type:"team_sheet", team, sheet: {players, substitutes, captain, keeper}}` |
+| `choose_bowler` | Fielding side, start of each over, or to finish an interrupted over (`resuming: true`) | `eligible: [BowlerOption]` (quota in balls, not the previous over's bowler, not barred, rest of the innings coverable; name, style, figures, overs left), `recommended`, `resuming`, `impact_player` | `{type:"choose_bowler", team, bowler}` |
+| `choose_batter` | Batting side, after a wicket | `incoming` (next in order), `candidates`, `impact_player` | `{type:"choose_batter", team, batter}` |
 | `bowl` | Fielding side, every ball | `bowler`, `striker`, `striker_hand`, `options: BowlingOptions` (legal `presets` for now, `max_outside_circle`, `max_behind_square_leg`, `repertoire`, `bouncers_left`, `free_hit`, `menu` — see [bowling](../engine/bowling.md)), `recommended`, `previous`, `change_bowler: [BowlerOption]` (who could take this over instead; empty once a ball of the over has been bowled) | `{type:"bowl", team, orders:{field, delivery}}`, or `{type:"choose_bowler", team, bowler}` with one of `change_bowler` |
 | `bat` | Batting side, every ball | `striker`, `options: BattingOptions` (`bowler`, `vs_spin`, `areas` with `from_deg`/`to_deg`, `elevations`, `feet` plans that fit this bowler), `recommended`, `previous` | `{type:"bat", team, orders:{aggression?, running?, area?, elevation?, feet?}}` |
 
@@ -80,9 +82,23 @@ for (;;) {
   coverable), minus the current bowler. After the first delivery the
   command is `not_expected`, as the Laws require the over to be finished.
   The command is logged, so saves replay the change.
+- **Team sheets (2026-11-01).** Both sheets are held until both sides have
+  submitted, then `team_sheets` is announced and innings 1 starts. A human's
+  sheet is checked when submitted (`invalid_team_sheet {reason}`) and never
+  shown to the other side before then.
+- **Impact Player (2026-11-01).** `choose_bowler`, `choose_batter`, `bowl`
+  and `bat` carry `impact_player: ImpactOptions | null` —
+  `{window, out: [ids], player_in: [ids], recommended: SubstitutionRequest | null}` —
+  whenever that side may substitute now. Answer with
+  `{type:"substitute", team, substitution: {out, player_in, captain?, bat_at?}}`
+  **before** answering the decision; it applies at once, is public, and is
+  logged. Errors: `invalid_substitution {reason}`. Rules on
+  [impact-player](../engine/impact-player.md).
 - Submitting `recommended` reproduces the AI's choice exactly. TS
-  `recommended(decision)` builds that command. `previous` enables "Same
-  again".
+  `recommended(decision)` builds that command, and
+  `recommendedSubstitution(decision)` the AI's substitution (or `null`).
+  Taking both every time reproduces an AI side's match and state hash.
+  `previous` enables "Same again".
 
 ## Command validation (`submit`)
 
@@ -94,6 +110,7 @@ The checks run in this order:
 5. per kind: bowler ineligible → `ineligible_bowler { bowler, reason }`;
    bad batter → `invalid_batter`; illegal field → `illegal_field { reason }`;
    delivery of the wrong style or out of repertoire → `invalid_delivery { reason }`;
+   bad sheet → `invalid_team_sheet { reason }`; bad swap → `invalid_substitution { reason }`;
    values out of range → `invalid_value { field, reason }` (ranges in
    [bowling](../engine/bowling.md); batting values 0..1; label ≤ 80 chars).
 
@@ -102,8 +119,10 @@ wrong shape. A rejected command is never applied and never logged.
 
 ## Events (`Event`, tagged `type`)
 
-`toss_won {team}`, `elected {team, bat_first}`, `innings_started`,
-`over_started` (includes `striker_end`), `batter_in` (`replaced` is set if
+`toss_won {team}`, `elected {team, bat_first}`, `team_sheets {sheets}`
+(both, once both are in), `innings_started`, `over_started` (includes
+`striker_end`, and `resumed` when finishing an interrupted over),
+`substitution {substitution, captain}`, `batter_in` (`replaced` is set if
 the order was changed), `delivery {delivery: DeliveryEvent}`,
 `over_completed` (runs and wickets), `innings_completed {innings}`,
 `match_completed {result, summary}`.
@@ -120,8 +139,10 @@ the order was changed), `delivery {delivery: DeliveryEvent}`,
 `{type:"spectator"}` (the default) shows everything public plus all pending
 decisions.
 
-`MatchView` contains `api_version`, `perspective`, `teams: [TeamView]` (the
-players with full attributes, controller and captain player id), `venue: VenueView`
+`MatchView` contains `api_version`, `perspective`, `rules`, `teams: [TeamView]`
+(`players` on the field with full attributes, `bench` (the rest of the squad,
+including replaced players), `substitutes` still able to come on, controller,
+`captain` and `keeper` ids), `substitutions` made so far, `venue: VenueView`
 (ground name, `ends: [end A name, end B name]`, boundary polygon, `pitch_length`, `popping_crease`, `inner_circle_radius`,
 `pitch`, `weather`), `toss: {winner, bat_first?}`, `innings: [Innings]`,
 `live?: LiveView`, `result?` and `waiting`.
@@ -149,8 +170,8 @@ slightly inside the previewed field.
 
 `CommandError` (TS: thrown as `CommandRejected`): `match_complete`,
 `unknown_team`, `not_human_controlled`, `not_expected`, `ineligible_bowler`,
-`invalid_batter`, `illegal_field`, `invalid_delivery`, `invalid_value`, and
-`invalid_input` (TS only). `SessionError` (TS: `SessionFailed`):
+`invalid_batter`, `illegal_field`, `invalid_delivery`, `invalid_value`,
+`invalid_team_sheet`, `invalid_substitution`, and `invalid_input` (TS only). `SessionError` (TS: `SessionFailed`):
 `invalid_config`, `incompatible_version`, `replay_failed`, `replay_diverged`.
 Errors are typed objects, never strings, so code should switch on
 `error.type`.

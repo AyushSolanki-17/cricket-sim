@@ -4,8 +4,10 @@ import type { Innings } from "./Innings.js";
 import type { LiveView } from "./LiveView.js";
 import type { MatchResult } from "./MatchResult.js";
 import type { Perspective } from "./Perspective.js";
+import type { Ruleset } from "./Ruleset.js";
+import type { Substitution } from "./Substitution.js";
 import type { TeamView } from "./TeamView.js";
 import type { TossView } from "./TossView.js";
 import type { VenueView } from "./VenueView.js";
 
-export type MatchView = { api_version: number, perspective: Perspective, teams: Array<TeamView>, venue: VenueView, toss: TossView, innings: Array<Innings>, live: LiveView | null, result: MatchResult | null, waiting: Array<Decision>, };
+export type MatchView = { api_version: number, perspective: Perspective, rules: Ruleset, teams: Array<TeamView>, venue: VenueView, toss: TossView, innings: Array<Innings>, substitutions: Array<Substitution>, live: LiveView | null, result: MatchResult | null, waiting: Array<Decision>, };

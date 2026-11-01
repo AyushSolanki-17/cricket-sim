@@ -6,7 +6,7 @@ kind: feature
 summary: The batter's ball cycle — premeditation, perceiving a believed ball, committing feet, choosing a shot by softmax over learned value, and resolving bat-on-ball geometry — plus the 22 shots, batting intent/plans, and technique flaws.
 sources: [engine/src/batting/mod.rs, engine/src/batting/perception.rs, engine/src/batting/footwork.rs, engine/src/batting/decision.rs, engine/src/batting/contact.rs, engine/src/batting/technique.rs]
 related: [engine.shot-knowledge, engine.conditions-read, engine.delivery-pipeline, engine.players-content, engine.tactics-ai, api.session]
-updated: 2026-10-21
+updated: 2026-10-28
 ---
 
 # Batting
@@ -141,6 +141,12 @@ safety margin for runs.
   - Across the face: within `FACE_HALF = 0.05 m` the ball meets the face;
     out to `EDGE_LIMIT = 0.088 m` it is an edge (outside or inside for
     vertical bats, top or bottom for cross bats); beyond that it is a miss.
+  - **Closed face:** a vertical-bat shot whose whole arc is on the leg side
+    (Flick, OnDrive, Glance) that misses the ball on the off side takes the
+    **leading edge**, not the outside edge. It goes to the off side in front
+    of square (10–100°), launched 15–50°, at
+    `(0.3·v_in + 0.35·v_bat)·(0.6 + 0.4·thin)`: caught at cover, point,
+    mid-off or by the bowler.
   - Along the blade: below the toe (yorkers) is a miss; above the shoulder
     is the glove.
   - Timing: early closes the face (squarer on the leg side) and late opens
@@ -151,7 +157,13 @@ safety margin for runs.
   0.035 → 176, 0.04 → 196).
 - **Exit:** `v_out ≈ 0.22·v_in + 1.22·v_bat`, degraded by quality and ball
   hardness. A high strike on a lofted shot balloons (skied), a low one skims.
-- `ContactKind`: Middle ("middled"), OutsideEdge, InsideEdge, TopEdge,
+- **Outside edges keep their pace:** speed `v_in·lerp(0.55, 0.9, thin) +
+  0.15·v_bat` (times the hands factor), deflected `lerp(38°, 3°, thin)`.
+  A glancing blow barely slows the ball, so edges off the quicks carry to
+  slip (19 m) and gully. Before 2026-10-28 the factor was
+  `lerp(0.35, 0.8)` and edges died 3–13 m from the bat, so slips almost
+  never took a catch.
+- `ContactKind`: Middle ("middled"), OutsideEdge, InsideEdge, LeadingEdge, TopEdge,
   BottomEdge, Glove ("off the glove"), Miss ("beaten"), NoShot.
   `ContactSummary` records the kind, `timing_ms`, `quality` and `flaw`.
 
@@ -178,6 +190,17 @@ directly**.
 Gate, ShortBall, Backlift, HardHands) is recorded in `ContactSummary.flaw`
 when a flaw measurably shaped the ball.
 
+### Line windows of the cross-bat leg-side shots
+
+The Slog's comfortable line is `(-0.35, 0.15)` m (off positive): middle
+and leg to just outside off stump. A ball wider than that has to be
+dragged, and `stretch` adds execution error, so slogging it brings more
+top edges, bottom edges and misses. Until 2026-10-28 the window was
+`(-0.35, 0.35)`. The learned table then rated a slog at a good-length
+ball outside off as the best shot (2.5 runs/ball, and *safer* than
+slogging a straight ball), and batters slogged 23% of pace balls outside
+off.
+
 ## Invariants and gotchas
 
 - Shot choice uses perceived values. Never let decision code read the true
@@ -189,6 +212,12 @@ when a flaw measurably shaped the ball.
   hashes, and re-check calibration.
 
 ## Quick answers
+
+- *Why don't batters slog everything outside off?* Dragging a wide ball
+  across the line costs control (the Slog's line window), and a closed face
+  that misses takes the leading edge. Both show up in the learned table.
+  `sim-runner batch` prints the outside-off slog share and the share of
+  contacts hit to leg.
 
 - *Can the human force a sweep?* No. `FootPlan::Sweep` makes premeditation
   likely (up to 85%), but never certain, and only against spin.

@@ -23,7 +23,7 @@ struct Tally {
 fn play_with(matches: u64, tweak: impl Fn(&mut BattingTechnique)) -> Tally {
     let mut t = Tally::default();
     for seed in 0..matches {
-        let mut setup = common::setup(100 + seed, "flat");
+        let mut setup = common::setup_fixed_xi(100 + seed, "flat");
         for team in &mut setup.teams {
             for p in &mut team.players {
                 tweak(&mut p.technique);

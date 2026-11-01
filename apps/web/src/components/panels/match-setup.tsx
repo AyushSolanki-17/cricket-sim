@@ -4,29 +4,36 @@ import { useCallback, useEffect, useState } from "react";
 import type { MatchConfig } from "@cricket-sim/engine";
 import { useGame } from "@/components/game-provider";
 import { Squad } from "./squad";
-import { createConfig, randomSeed } from "@/game/config";
+import { createConfig, picksAfterToss, randomSeed } from "@/game/config";
 import type { Setup } from "@/game/config";
-import { errorText } from "@/game/format";
+import { errorText, formatLabel } from "@/game/format";
 import { groundEnds } from "@/game/ground-geometry";
 import { PitchWorkshop } from "./pitch-workshop";
 import { PlayingXi, inheritRole } from "./playing-xi";
 import { SetupToast } from "./setup-toast";
 
 type SetupStep = "match" | "xi" | "preparation";
+type ProgressStep = { id: SetupStep | "toss" | "sheet"; label: string };
 
-// The toss is the last step but happens on the match page, so it is shown as upcoming.
-const SETUP_STEPS: readonly { id: SetupStep | "toss"; label: string }[] = [
+// The toss (and, under IPL rules, the team sheet) happens on the match page, so it is shown as upcoming.
+const FIXED_XI_STEPS: readonly ProgressStep[] = [
   { id: "match", label: "Match" },
   { id: "xi", label: "Playing XI" },
   { id: "preparation", label: "Pitch" },
   { id: "toss", label: "Toss" },
 ];
+const SHEET_AFTER_TOSS_STEPS: readonly ProgressStep[] = [
+  { id: "match", label: "Match" },
+  { id: "preparation", label: "Pitch" },
+  { id: "toss", label: "Toss" },
+  { id: "sheet", label: "Team sheet" },
+];
 
-function SetupProgress({ current }: { current: SetupStep }) {
-  const active = SETUP_STEPS.findIndex((step) => step.id === current);
+function SetupProgress({ current, steps }: { current: SetupStep; steps: readonly ProgressStep[] }) {
+  const active = steps.findIndex((step) => step.id === current);
   return (
     <ol className="setup-steps" aria-label="Match setup progress">
-      {SETUP_STEPS.map((step, index) => (
+      {steps.map((step, index) => (
         <li key={step.id} className={index < active ? "done" : undefined} aria-current={index === active ? "step" : undefined}>
           <span aria-hidden="true">{index < active ? "✓" : index + 1}</span>
           <span className="step-label">{step.label}</span>
@@ -40,6 +47,7 @@ function SetupProgress({ current }: { current: SetupStep }) {
 export function MatchSetup() {
   const { runtime, start, savedMatch, resume } = useGame();
   const [setup, setSetup] = useState<Setup>(() => ({
+    rules: runtime.catalog.rules.find((rules) => rules.playable)?.key ?? "ipl",
     team: runtime.catalog.teams[0]!.short,
     opponent: runtime.catalog.teams[1]!.short,
     controller: "human",
@@ -58,6 +66,10 @@ export function MatchSetup() {
   const [xiIssue, setXiIssue] = useState<{ message: string; shown: boolean } | null>(null);
   const catalog = runtime.catalog;
   const engine = runtime.engine;
+  const rules = catalog.rules.find((item) => item.key === setup.rules) ?? catalog.rules[0]!;
+  const afterToss = picksAfterToss(rules);
+  const steps = afterToss ? SHEET_AFTER_TOSS_STEPS : FIXED_XI_STEPS;
+  const label = formatLabel(rules);
   const squad = runtime.squads.find((team) => team.short === setup.team);
   const opposition = runtime.squads.find(
     (team) => team.short === setup.opponent,
@@ -110,7 +122,7 @@ export function MatchSetup() {
     setBusy(true);
     try {
       const message = step === "match" ? await checkMatch(setup) : await checkXi(setup);
-      if (!message) goTo(step === "match" ? "xi" : "preparation");
+      if (!message) goTo(step === "match" && !afterToss ? "xi" : "preparation");
       else if (step === "match") setError(message);
       else setXiIssue({ message, shown: true });
     } finally {
@@ -120,7 +132,7 @@ export function MatchSetup() {
 
   return (
     <main id="main" className={`page-shell setup-${setupStep}${setupStep === "preparation" ? " pitch-prep-workspace" : ""}`}>
-      <SetupProgress current={setupStep} />
+      <SetupProgress current={setupStep} steps={steps} />
       <div className="page-heading">
         <div>
           <p className="eyebrow">THE PAVILION / EXHIBITION MATCH</p>
@@ -132,7 +144,7 @@ export function MatchSetup() {
           </p>
         </div>
         <span className="format-badge">
-          T20<span>20 OVERS · 11 A SIDE</span>
+          {label.format}<span>{label.detail}</span>
         </span>
       </div>
       <form
@@ -142,7 +154,7 @@ export function MatchSetup() {
           setBusy(true);
           setError(null);
           try {
-            const xiProblem = await checkXi(setup);
+            const xiProblem = afterToss ? null : await checkXi(setup);
             if (xiProblem) {
               goTo("xi");
               setXiIssue({ message: xiProblem, shown: true });
@@ -159,6 +171,31 @@ export function MatchSetup() {
       >
         <fieldset disabled={busy}>
           <legend className="sr-only">Match settings</legend>
+          {setupStep === "match" && <fieldset className="format-choice">
+            <legend>Format</legend>
+            <div className="format-options">
+              {catalog.rules.map((preset) => {
+                const presetLabel = formatLabel(preset);
+                return <label key={preset.key} className={`format-option${preset.playable ? "" : " unavailable"}`}>
+                  <input
+                    type="radio"
+                    name="rules"
+                    value={preset.key}
+                    checked={setup.rules === preset.key}
+                    disabled={!preset.playable}
+                    aria-describedby={`format-${preset.key}-note`}
+                    onChange={() => update("rules", preset.key)}
+                  />
+                  <span className="format-option-name">{preset.name}</span>
+                  <small id={`format-${preset.key}-note`}>
+                    {preset.playable
+                      ? `${presetLabel.format} · ${preset.overs} overs${preset.squad.impact_player ? " · Impact Player" : ""}`
+                      : "Coming soon"}
+                  </small>
+                </label>;
+              })}
+            </div>
+          </fieldset>}
           {setupStep === "match" && <div className="setup-grid">
             <label>
               Your team
@@ -293,8 +330,8 @@ export function MatchSetup() {
           />}
           {/* Keyed so a step's button is never reused as the next step's submit button mid-click. */}
           {setupStep === "match" ? <div key="match" className="setup-bottom setup-next-step">
-            <p><span className="status-dot" /> Match setup · T20<br /><small>Your chosen pitch preset is the starting surface.</small></p>
-            <button className="primary" type="button" onClick={() => void continueFrom("match")}>Select playing XIs <span aria-hidden="true">→</span></button>
+            <p><span className="status-dot" /> Match setup · {rules.name}<br /><small>{afterToss ? "Each side names its XI and substitutes after the toss." : "Your chosen pitch preset is the starting surface."}</small></p>
+            <button className="primary" type="button" onClick={() => void continueFrom("match")}>{afterToss ? "Prepare the wicket" : "Select playing XIs"} <span aria-hidden="true">→</span></button>
           </div> : setupStep === "xi" ? <div key="xi" className="setup-bottom">
             <p><span className="status-dot" /> {setup.lineups[setup.team]?.length ?? 0} and {setup.lineups[setup.opponent]?.length ?? 0} selected<br /><small>Batting order follows the order of each XI.</small></p>
             <div className="setup-step-actions"><button type="button" onClick={() => goTo("match")}>← Match setup</button><button className="primary" type="button" onClick={() => void continueFrom("xi")}>Continue to preparation <span aria-hidden="true">→</span></button></div>
@@ -306,7 +343,7 @@ export function MatchSetup() {
                 Use the same seed and decisions to reproduce a match.
               </small>
             </p>
-            <div className="setup-step-actions"><button type="button" onClick={() => goTo("xi")}>← Playing XIs</button><button className="primary" type="submit">
+            <div className="setup-step-actions"><button type="button" onClick={() => goTo(afterToss ? "match" : "xi")}>{afterToss ? "← Match setup" : "← Playing XIs"}</button><button className="primary" type="submit">
               {busy ? "Preparing match…" : "Walk out for the toss"}
               <span aria-hidden="true">↗</span>
             </button></div>
@@ -326,7 +363,7 @@ export function MatchSetup() {
       {setupStep === "match" && <>
         <div className="section-heading">
           <h2>Squad previews</h2>
-          <span>You will pick each playing XI on the next screen.</span>
+          <span>{afterToss ? "You name your XI and up to five substitutes after the toss." : "You will pick each playing XI on the next screen."}</span>
         </div>
         <div className="squads">
           {squad && <Squad team={squad} />}

@@ -22,7 +22,8 @@ balls and reports what happened as **events**.
 | Decision | Who | When | Answer with |
 |---|---|---|---|
 | `toss` | toss winner | start | `{ type: "toss", team, bat_first }` |
-| `choose_bowler` | fielding side | start of each over | `{ type: "choose_bowler", team, bowler }` |
+| `team_sheet` | both sides | after the toss, under rules that pick the XI then (IPL) | `{ type: "team_sheet", team, sheet: { players, substitutes, captain, keeper } }` |
+| `choose_bowler` | fielding side | start of each over, or to finish an interrupted over (`resuming`) | `{ type: "choose_bowler", team, bowler }` |
 | `choose_batter` | batting side | after a wicket, before the next ball | `{ type: "choose_batter", team, batter }` |
 | `bowl` | fielding side | every ball | `{ type: "bowl", team, orders: { field, delivery } }` |
 | `bat` | batting side | every ball | `{ type: "bat", team, orders: { aggression?, running?, area?, elevation?, feet? } }` |
@@ -33,7 +34,27 @@ What each decision carries:
 - **`previous`**: the side's last orders, for "same again".
 
 `bowl` and `bat` orders are held until both sides have answered, then the
-ball is bowled. Neither side ever sees the other's plan.
+ball is bowled. Neither side ever sees the other's plan. Team sheets are held
+the same way: both are revealed together (`team_sheets` event).
+
+### Formats and the Impact Player
+
+`MatchConfig.rules` is a playing-conditions preset (`getCatalog().rules`, or
+`catalogConfig({ rules: "ipl" })`). Only presets with `playable: true` can be
+played; today that is IPL-style T20. Under IPL rules each team's `players`
+is only a suggested XI: the squad is `players` + `reserves`, and each side
+names its XI and up to five substitutes on the `team_sheet` decision.
+
+When a side may bring on its Impact Player, its `choose_bowler`,
+`choose_batter`, `bowl` or `bat` decision carries
+`impact_player: { window, out, player_in, recommended }`. Answer it first
+with `{ type: "substitute", team, substitution: { out, player_in, captain?, bat_at? } }`,
+then answer the decision. The swap applies at once and is public. The player
+who leaves takes no further part; the substitute can bat and bowl a full
+quota. If the bowler leaves mid-over (after a wicket), someone else finishes
+the over: a `choose_bowler` decision with `resuming: true`.
+`recommendedSubstitution(decision)` returns the AI's swap as a command, or
+`null`.
 
 In the orders, `field` is either `{ type: "auto" }` or `{ type: "set", field }`,
 and `delivery` is either `{ type: "auto" }` or `{ type: "plan", intent }`. The
@@ -127,8 +148,10 @@ All events have a `type` field:
 |---|---|
 | `toss_won` | Once, at the start of the match |
 | `elected` | The toss winner chooses to bat or bowl |
+| `team_sheets` | Both team sheets, once both are in (IPL) |
+| `substitution` | An Impact Player comes on (includes the side's `captain` afterwards) |
 | `innings_started` | Each innings begins |
-| `over_started` | A new over begins (includes `striker_end`) |
+| `over_started` | A new over begins (includes `striker_end`; `resumed` when finishing an interrupted over) |
 | `batter_in` | A new batter walks in; `replaced` is set if the batting side changed the order |
 | `delivery` | Every ball |
 | `over_completed` | An over ends (includes its runs and wickets) |
@@ -211,6 +234,8 @@ Errors are typed objects, never strings; switch on `error.type`.
   - `illegal_field` (with the reason)
   - `invalid_delivery`
   - `invalid_value`
+  - `invalid_team_sheet` (with the reason)
+  - `invalid_substitution` (with the reason)
   - `invalid_input` (the shape didn't match the type)
 - `SessionError` (thrown as `SessionFailed`):
   - `invalid_config`
@@ -223,7 +248,7 @@ Errors are typed objects, never strings; switch on `error.type`.
 `save()` returns a `SavedMatch` containing:
 - the config;
 - every accepted command;
-- `api_version` and `model_fingerprint`;
+- `api_version` (2) and `model_fingerprint`;
 - a `state_hash` covering the scoreboard and a rolling digest of every delivery record.
 
 `MatchClient.load(saved)` replays the commands and refuses to continue if the

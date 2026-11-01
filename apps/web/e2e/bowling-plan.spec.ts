@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { callToss } from "./toss";
+import { callToss, handInSheet, walkOut } from "./toss";
 
-/** Win the toss and bowl first. */
+/** Win the toss, bowl first and hand in the suggested team sheet. */
 async function bowlFirst(page: Page) {
   await callToss(page);
   await page.getByRole("button", { name: /^Bowl first/ }).click();
+  await handInSheet(page);
 }
 
 test("a human bowls from named targets with a live planned path and ball tracking", async ({ page }) => {
@@ -13,9 +14,7 @@ test("a human bowls from named targets with a live planned path and ball trackin
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
-  await page.getByRole("button", { name: "Select playing XIs" }).click();
-  await page.getByRole("button", { name: "Continue to preparation" }).click();
-  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await walkOut(page);
   await bowlFirst(page);
   // Before the first ball, while the bowler is chosen, a field is already on the ground.
   await expect(page.getByRole("group", { name: /^Suggested field for the next over/ })).toBeVisible();
@@ -126,9 +125,7 @@ test("a field the captain moves is saved and comes back for the same bowler and 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
-  await page.getByRole("button", { name: "Select playing XIs" }).click();
-  await page.getByRole("button", { name: "Continue to preparation" }).click();
-  await page.getByRole("button", { name: "Walk out for the toss" }).click();
+  await walkOut(page);
   await bowlFirst(page);
   const panel = page.getByRole("region", { name: "Bowling plan" });
   await page.getByRole("button", { name: /^Auto/ }).first().click();
@@ -157,9 +154,8 @@ test("a whole ball is planned on one screen of a small laptop", async ({ page })
   await page.setViewportSize({ width: 1366, height: 657 });
   await page.goto("/new");
   await page.getByLabel("Match seed", { exact: true }).fill("7");
-  await page.getByRole("button", { name: "Select playing XIs" }).click();
-  await expect(page.getByRole("button", { name: "Continue to preparation" })).toBeInViewport();
-  await page.getByRole("button", { name: "Continue to preparation" }).click();
+  await expect(page.getByRole("button", { name: "Prepare the wicket" })).toBeInViewport();
+  await page.getByRole("button", { name: "Prepare the wicket" }).click();
   await expect(page.getByRole("slider", { name: "Brush impact" })).toBeInViewport();
   await page.getByRole("button", { name: "Walk out for the toss" }).click();
   await bowlFirst(page);

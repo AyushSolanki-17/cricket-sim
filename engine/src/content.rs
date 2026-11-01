@@ -11,6 +11,7 @@ use crate::delivery::DeliveryFamily::{self, *};
 use crate::geometry::Handedness;
 use crate::players::*;
 use crate::rng::{hash_key, Rng};
+use crate::rules::{Ruleset, SheetTiming};
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -120,78 +121,222 @@ pub struct TeamSpec {
     pub reserves: Vec<PlayerSpec>,
 }
 
+/// A side's choice from its squad: the XI in batting order, the named
+/// substitutes, and who captains and keeps wicket. Players are squad ids
+/// (see [`TeamSpec::squad`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamSheet {
+    pub players: Vec<PlayerId>,
+    pub substitutes: Vec<PlayerId>,
+    pub captain: PlayerId,
+    pub keeper: PlayerId,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Team {
     pub name: String,
     pub short: String,
     pub captain: PlayerId,
-    /// Playing XI in batting order.
+    pub keeper: PlayerId,
+    /// The side on the field, in batting order as named.
     pub players: Vec<Player>,
+    /// The rest of the squad: named substitutes, players left out, and anyone
+    /// replaced during the match. Empty when the XI is fixed before the toss.
+    pub bench: Vec<Player>,
+    /// Bench players named on the team sheet who may come on.
+    pub substitutes: Vec<PlayerId>,
 }
 
 impl Team {
+    /// Any squad member, on the field or not (scorecards keep replaced players).
     pub fn player(&self, id: PlayerId) -> &Player {
         self.players
             .iter()
+            .chain(&self.bench)
             .find(|p| p.id == id)
             .expect("player in team")
+    }
+    pub fn is_playing(&self, id: PlayerId) -> bool {
+        self.players.iter().any(|p| p.id == id)
     }
     pub fn keeper(&self) -> &Player {
         self.players
             .iter()
-            .find(|p| p.is_keeper())
+            .find(|p| p.id == self.keeper)
             .unwrap_or(&self.players[0])
     }
     pub fn bowlers(&self) -> impl Iterator<Item = &Player> {
-        self.players.iter().filter(|p| p.bowling.is_some())
+        self.players
+            .iter()
+            .filter(|p| p.bowling.is_some() && p.id != self.keeper)
+    }
+    pub fn overseas_playing(&self) -> usize {
+        self.players.iter().filter(|p| p.overseas).count()
+    }
+    /// Bring `player_in` off the bench in place of `out`, who takes no further
+    /// part. `player_in` takes `out`'s place in the batting order.
+    pub fn replace(&mut self, out: PlayerId, player_in: PlayerId) {
+        let i = self.players.iter().position(|p| p.id == out).expect("out is playing");
+        let j = self.bench.iter().position(|p| p.id == player_in).expect("in is on the bench");
+        std::mem::swap(&mut self.players[i], &mut self.bench[j]);
+        self.substitutes.retain(|&id| id != player_in);
     }
 }
 
+/// A squad member's id: the team's hundred plus its place in the squad
+/// (`players` first, then `reserves`). Ratings are drawn from the id, so it
+/// must not depend on the batting order chosen.
+fn squad_id(team_index: u32, index: usize) -> PlayerId {
+    team_index * 100 + index as u32 + 1
+}
+
 impl TeamSpec {
-    pub fn build(&self, team_index: u32) -> Result<Team, String> {
-        if self.players.len() != 11 {
-            return Err(format!(
-                "{}: a playing XI needs 11 players, found {}",
-                self.name,
-                self.players.len()
-            ));
-        }
-        let overseas = self.players.iter().filter(|p| p.overseas).count();
-        if overseas > 4 {
-            return Err(format!(
-                "{}: {overseas} overseas players in the XI (IPL limit is 4)",
-                self.name
-            ));
-        }
-        if self.players.iter().filter(|p| p.keeper).count() != 1 {
-            return Err(format!("{}: exactly one wicketkeeper required", self.name));
-        }
-        if self.players.iter().any(|p| p.keeper && p.bowling.is_some()) {
-            return Err(format!("{}: the wicketkeeper cannot bowl", self.name));
-        }
-        let bowlers = self.players.iter().filter(|p| !p.keeper).count();
-        if bowlers < 5 {
-            return Err(format!(
-                "{}: need at least five bowling options to cover 20 overs, found {bowlers}",
-                self.name
-            ));
-        }
-        let players = self
-            .players
+    /// Every squad member with their id: the suggested XI, then the
+    /// reserves. A reserve also listed in the XI is counted once.
+    pub fn squad(&self, team_index: u32) -> Vec<(PlayerId, &PlayerSpec)> {
+        let reserves = self
+            .reserves
             .iter()
+            .filter(|r| !self.players.iter().any(|p| p.name == r.name));
+        self.players
+            .iter()
+            .chain(reserves)
             .enumerate()
-            .map(|(i, s)| build_player(s, team_index * 100 + i as u32 + 1))
-            .collect::<Vec<_>>();
+            .map(|(i, p)| (squad_id(team_index, i), p))
+            .collect()
+    }
+
+    /// The XI as listed in `players`, with the captain and keeper the spec
+    /// names. When the rules pick the XI after the toss this is a provisional
+    /// side, and the reserves sit on the bench.
+    pub fn build(&self, team_index: u32, rules: &Ruleset) -> Result<Team, String> {
+        let squad = self.squad(team_index);
+        let (xi, reserves) = squad.split_at(self.players.len());
+        validate_xi(&self.name, xi.iter().map(|(_, p)| *p), rules)?;
         let captain = self.captain.as_deref().unwrap_or(&self.players[0].name);
-        let captain = self.players.iter().position(|player| player.name == captain)
-            .ok_or_else(|| format!("{}: captain must be in the playing XI", self.name))?;
+        let captain = xi
+            .iter()
+            .find(|(_, p)| p.name == captain)
+            .ok_or_else(|| format!("{}: captain must be in the playing XI", self.name))?
+            .0;
+        let keeper = xi.iter().find(|(_, p)| p.keeper).expect("validated").0;
+        let bench = match rules.squad.team_sheet {
+            SheetTiming::AfterToss => reserves.iter().map(|&(id, p)| build_player(p, id)).collect(),
+            SheetTiming::BeforeToss => Vec::new(),
+        };
         Ok(Team {
             name: self.name.clone(),
             short: self.short.clone(),
-            captain: players[captain].id,
-            players,
+            captain,
+            keeper,
+            players: xi.iter().map(|&(id, p)| build_player(p, id)).collect(),
+            bench,
+            substitutes: Vec::new(),
         })
     }
+
+    /// The team a sheet picks from this squad. The chosen keeper gives up
+    /// bowling; another keeper in the XI plays as a part-time bowler.
+    pub fn build_sheet(
+        &self,
+        team_index: u32,
+        rules: &Ruleset,
+        sheet: &TeamSheet,
+    ) -> Result<Team, String> {
+        let name = &self.name;
+        let squad = self.squad(team_index);
+        let find = |id: PlayerId| {
+            squad
+                .iter()
+                .find(|(i, _)| *i == id)
+                .map(|&(_, p)| p)
+                .ok_or_else(|| format!("{name}: player {id} is not in the squad"))
+        };
+        let mut picked: Vec<PlayerId> = Vec::new();
+        for &id in sheet.players.iter().chain(&sheet.substitutes) {
+            find(id)?;
+            if picked.contains(&id) {
+                return Err(format!("{name}: {} is named twice", find(id)?.name));
+            }
+            picked.push(id);
+        }
+        if sheet.substitutes.len() > rules.squad.substitutes {
+            return Err(format!(
+                "{name}: name at most {} substitutes, found {}",
+                rules.squad.substitutes,
+                sheet.substitutes.len()
+            ));
+        }
+        if !sheet.players.contains(&sheet.keeper) {
+            return Err(format!("{name}: choose a wicketkeeper in the playing XI"));
+        }
+        if !sheet.players.contains(&sheet.captain) {
+            return Err(format!("{name}: captain must be in the playing XI"));
+        }
+        let xi: Vec<(PlayerId, PlayerSpec)> = sheet
+            .players
+            .iter()
+            .map(|&id| {
+                let mut spec = find(id)?.clone();
+                spec.keeper = id == sheet.keeper;
+                if spec.keeper {
+                    spec.bowling = None;
+                }
+                Ok((id, spec))
+            })
+            .collect::<Result<_, String>>()?;
+        validate_xi(name, xi.iter().map(|(_, p)| p), rules)?;
+        Ok(Team {
+            name: name.clone(),
+            short: self.short.clone(),
+            captain: sheet.captain,
+            keeper: sheet.keeper,
+            players: xi.iter().map(|(id, p)| build_player(p, *id)).collect(),
+            bench: squad
+                .iter()
+                .filter(|(id, _)| !sheet.players.contains(id))
+                .map(|&(id, p)| build_player(p, id))
+                .collect(),
+            substitutes: sheet.substitutes.clone(),
+        })
+    }
+}
+
+/// The checks every playing XI must pass under these rules.
+fn validate_xi<'a>(
+    name: &str,
+    xi: impl Iterator<Item = &'a PlayerSpec> + Clone,
+    rules: &Ruleset,
+) -> Result<(), String> {
+    let squad = &rules.squad;
+    let size = xi.clone().count();
+    if size != squad.side_size {
+        return Err(format!(
+            "{name}: a playing XI needs {} players, found {size}",
+            squad.side_size
+        ));
+    }
+    let overseas = xi.clone().filter(|p| p.overseas).count();
+    if let Some(max) = squad.max_overseas.filter(|&max| overseas > max) {
+        return Err(format!(
+            "{name}: {overseas} overseas players in the XI (the limit is {max})"
+        ));
+    }
+    if xi.clone().filter(|p| p.keeper).count() != 1 {
+        return Err(format!("{name}: exactly one wicketkeeper required"));
+    }
+    if xi.clone().any(|p| p.keeper && p.bowling.is_some()) {
+        return Err(format!("{name}: the wicketkeeper cannot bowl"));
+    }
+    let bowlers = xi.filter(|p| !p.keeper).count();
+    if bowlers < squad.min_bowling_options {
+        return Err(format!(
+            "{name}: need at least {} bowling options to cover {} overs, found {bowlers}",
+            squad.min_bowling_options, rules.overs
+        ));
+    }
+    Ok(())
 }
 
 fn name_hash(name: &str) -> u64 {
@@ -727,6 +872,8 @@ pub struct Catalog {
     pub teams: Vec<TeamSpec>,
     pub grounds: Vec<crate::ground::GroundSpec>,
     pub pitches: Vec<PitchPreset>,
+    /// Playing-condition presets, playable or not (see `rules::presets`).
+    pub rules: Vec<Ruleset>,
 }
 
 pub fn catalog() -> Catalog {
@@ -752,6 +899,7 @@ pub fn catalog() -> Catalog {
                 profile: crate::pitch::PitchProfile::by_key(k).expect("preset"),
             })
             .collect(),
+        rules: crate::rules::presets::all(),
     }
 }
 
@@ -762,7 +910,7 @@ mod tests {
     #[test]
     fn every_catalog_player_bats_and_every_non_keeper_can_bowl() {
         for (i, spec) in catalog().teams.iter().enumerate() {
-            let team = spec.build(i as u32).unwrap();
+            let team = spec.build(i as u32, &Ruleset::ipl()).unwrap();
             assert!(team
                 .players
                 .iter()
@@ -794,7 +942,7 @@ mod tests {
         spec.players[new_keeper].keeper = true;
         spec.players[new_keeper].bowling = None;
 
-        let team = spec.build(0).unwrap();
+        let team = spec.build(0, &Ruleset::ipl()).unwrap();
         assert_eq!(team.captain, team.players[1].id);
         assert!(team.players[new_keeper].is_keeper());
         assert!(team.players[new_keeper].bowling.is_none());
@@ -805,7 +953,7 @@ mod tests {
     fn rejects_captain_outside_the_playing_xi() {
         let mut spec = catalog().teams[0].clone();
         spec.captain = Some("Not in the XI".to_string());
-        assert!(spec.build(0).unwrap_err().contains("captain must be in the playing XI"));
+        assert!(spec.build(0, &Ruleset::ipl()).unwrap_err().contains("captain must be in the playing XI"));
     }
 
     #[test]
@@ -830,7 +978,7 @@ mod tests {
                     .all(|player| player.keeper == player.bowling.is_none()),
                 "{short}: every non-wicketkeeper needs a bowling style and wicketkeepers must not bowl"
             );
-            team.build(0).unwrap();
+            team.build(0, &Ruleset::ipl()).unwrap();
         }
         let csk = catalog.teams.iter().find(|team| team.short == "CSK").unwrap();
         let ruturaj = csk.players.iter().find(|player| player.name == "Ruturaj Gaikwad").unwrap();
@@ -851,6 +999,44 @@ mod tests {
         let bowling = santner.bowling.as_ref().unwrap();
         assert_eq!(bowling.arm, BowlingArm::Left);
         assert_eq!(bowling.archetype, BowlArchetype::FingerSpinner);
+    }
+
+    #[test]
+    fn squad_ids_follow_the_squad_and_count_a_promoted_reserve_once() {
+        let mut spec = catalog().teams[0].clone();
+        let squad: Vec<PlayerId> = spec.squad(1).iter().map(|(id, _)| *id).collect();
+        assert_eq!(squad, (101..=125).collect::<Vec<_>>());
+        // The web lists a reserve picked for the XI in both places.
+        spec.players[10] = spec.reserves[0].clone();
+        let squad = spec.squad(1);
+        assert_eq!(squad.len(), 24);
+        let names: std::collections::BTreeSet<_> = squad.iter().map(|(_, p)| &p.name).collect();
+        assert_eq!(names.len(), 24);
+    }
+
+    #[test]
+    fn a_sheet_picks_any_eleven_from_the_squad_and_its_keeper_does_not_bowl() {
+        let rules = Ruleset::ipl();
+        let spec = catalog().teams[0].clone();
+        let provisional = spec.build(0, &rules).unwrap();
+        assert_eq!(provisional.bench.len(), 14);
+        let keeper = provisional.bench.iter().find(|p| p.is_keeper()).unwrap().id;
+        let old_keeper = provisional.keeper;
+        let mut players: Vec<PlayerId> = provisional.players.iter().map(|p| p.id).collect();
+        let i = players.iter().position(|&id| id != old_keeper && id != provisional.captain).unwrap();
+        players[i] = keeper;
+        let sheet = TeamSheet {
+            players,
+            substitutes: vec![],
+            captain: provisional.captain,
+            keeper,
+        };
+        let team = spec.build_sheet(0, &rules, &sheet).unwrap();
+        assert_eq!(team.keeper().id, keeper);
+        assert!(team.keeper().bowling.is_none());
+        // The keeper who gave up the gloves plays on as a part-time bowler.
+        assert!(team.player(old_keeper).bowling.is_some());
+        assert!(team.bench.iter().all(|p| !team.is_playing(p.id)));
     }
 
     #[test]
@@ -879,7 +1065,7 @@ mod tests {
             craft: None,
         });
         assert!(spec
-            .build(0)
+            .build(0, &Ruleset::ipl())
             .unwrap_err()
             .contains("wicketkeeper cannot bowl"));
     }

@@ -5,7 +5,7 @@ import type { BowlingMenu, BowlingOrders, Command, Decision, DeliveryEvent, Deli
 import type { MatchController } from "@/engine/controller";
 import { LENGTH_NUDGE, LINE_NUDGE, defaultPlan, intentFromPlan, lengthMetres, lineMetres, planFromIntent, quickPlans, type BowlingPlan } from "@/game/bowling-plan";
 import { deliveryKind } from "@/game/delivery-label";
-import { errorText } from "@/game/format";
+import { errorText, findPlayer, overs } from "@/game/format";
 import { PITCH_HALF_WIDTH, STUMP_HALF_WIDTH, STUMP_HEIGHT, describeDelivery, movementText, offSign, pitchProjector, stumpsProjector, verdictText, zones, type Point } from "@/game/tracking";
 import { PitchSurface, TrackDrawing, TrackLegend, TrackOverlay, ViewSwitch, type TrackView } from "@/components/tracking/ball-tracking";
 import { createPortal } from "react-dom";
@@ -247,7 +247,7 @@ function ChangeBowlerMenu({ bowler, options, disabled, onPick }: { bowler: strin
             }}
           >
             <strong>{option.name}</strong>
-            <span>{option.style} · {option.overs_left} ov left · {Math.floor(option.legal_balls / 6)}.{option.legal_balls % 6}-{option.runs}-{option.wickets}</span>
+            <span>{option.style} · {option.overs_left} ov left · {overs(option.legal_balls)}-{option.runs}-{option.wickets}</span>
           </button>
         ))}
       </div>
@@ -264,11 +264,7 @@ function initialPlan(menu: BowlingMenu, decision: BowlDecision): BowlingPlan {
 }
 
 function playerOf(view: MatchView, id: number) {
-  for (const team of view.teams) {
-    const player = team.players.find((candidate) => candidate.id === id);
-    if (player) return player;
-  }
-  return null;
+  return findPlayer(view, id);
 }
 
 /** Where the captain's field is drawn and edited, and the fields they have saved. */
@@ -288,7 +284,7 @@ function customName(name: string): string {
   return `${name.split(" · custom")[0]} · custom`;
 }
 
-export function BowlingPanel({ decision, disabled, submit, controller, view, events, fieldDesk }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; fieldDesk: FieldDesk }) {
+export function BowlingPanel({ decision, disabled, submit, controller, view, events, fieldDesk, impact }: { decision: BowlDecision; disabled: boolean; submit(command: Command): void; controller: MatchController; view: MatchView; events: readonly DeliveryEvent[]; fieldDesk: FieldDesk; impact?: React.ReactNode }) {
   const { options } = decision;
   const menu = options.menu;
   const spin = menu.flights.length > 0;
@@ -473,6 +469,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
         </p>
         <span className="badge">{options.bouncers_left} bouncer{options.bouncers_left === 1 ? "" : "s"} left</span>
         {options.free_hit && <span className="badge badge-alert">Free hit</span>}
+        {impact}
       {ballCondition && (
         <div className="ball-strip" aria-label="Ball condition" title={`Shine and roughness affect swing; moisture affects grip. ${ballCondition.legal_deliveries} balls old.`}>
           <strong>Ball</strong>
@@ -573,7 +570,7 @@ export function BowlingPanel({ decision, disabled, submit, controller, view, eve
             </div>
           </div>
           <EffortGauge effort={plan.effort} efforts={menu.efforts} preview={preview} onEffort={(effort) => update({ effort })} disabled={disabled} />
-          <p className="fatigue-hint" title="Fatigue affects execution automatically.">Spell {Math.floor(spellDeliveries / 6)}.{spellDeliveries % 6} ov · fatigue applies</p>
+          <p className="fatigue-hint" title="Fatigue affects execution automatically.">Spell {overs(spellDeliveries)} ov · fatigue applies</p>
         </section>
         {spin && (
           <section className="dial-card flight-card" aria-label="Flight">

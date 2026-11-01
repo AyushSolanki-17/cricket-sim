@@ -5,13 +5,23 @@ import type { BowlerOption } from "./BowlerOption.js";
 import type { BowlingOptions } from "./BowlingOptions.js";
 import type { BowlingOrders } from "./BowlingOrders.js";
 import type { Handedness } from "./Handedness.js";
+import type { ImpactOptions } from "./ImpactOptions.js";
+import type { TeamSheet } from "./TeamSheet.js";
 
 /**
  * A decision the match is waiting for from a human-controlled side. Each
  * carries the legal options and the AI's recommendation.
  */
-export type Decision = { "type": "toss", team: number, recommended_bat_first: boolean, } | { "type": "choose_bowler", team: number, eligible: Array<BowlerOption>, recommended: number, } | { "type": "choose_batter", team: number, incoming: number, candidates: Array<number>, } | { "type": "bowl", team: number, bowler: number, striker: number, striker_hand: Handedness, options: BowlingOptions, recommended: BowlingOrders, previous: BowlingOrders | null,
+export type Decision = { "type": "toss", team: number, recommended_bat_first: boolean, } | { "type": "team_sheet", team: number, bat_first: boolean, squad: Array<number>,
+/**
+ * Most substitutes the sheet may name.
+ */
+substitutes: number, recommended: TeamSheet, } | { "type": "choose_bowler", team: number, eligible: Array<BowlerOption>, recommended: number,
+/**
+ * The over was interrupted: the chosen bowler finishes it.
+ */
+resuming: boolean, impact_player: ImpactOptions | null, } | { "type": "choose_batter", team: number, incoming: number, candidates: Array<number>, impact_player: ImpactOptions | null, } | { "type": "bowl", team: number, bowler: number, striker: number, striker_hand: Handedness, options: BowlingOptions, recommended: BowlingOrders, previous: BowlingOrders | null,
 /**
  * Who could take this over instead; empty once a ball has been bowled in it.
  */
-change_bowler: Array<BowlerOption>, } | { "type": "bat", team: number, striker: number, options: BattingOptions, recommended: BattingOrders, previous: BattingOrders | null, };
+change_bowler: Array<BowlerOption>, impact_player: ImpactOptions | null, } | { "type": "bat", team: number, striker: number, options: BattingOptions, recommended: BattingOrders, previous: BattingOrders | null, impact_player: ImpactOptions | null, };

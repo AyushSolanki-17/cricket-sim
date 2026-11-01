@@ -113,7 +113,7 @@ function ballFixture() {
     },
   } as DeliveryEvent;
   step.events = [
-    { type: "over_started", innings: 0, over: 0, bowler: 1, striker_end: "A" },
+    { type: "over_started", innings: 0, over: 0, bowler: 1, striker_end: "A", resumed: false },
     { type: "delivery", delivery },
     {
       type: "over_completed",

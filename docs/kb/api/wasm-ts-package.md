@@ -6,7 +6,7 @@ kind: reference
 summary: cts-wasm's exported Session methods, the TS package entry points (MatchClient, EngineWorker, WorkerMatchClient), the worker message protocol, generated types, error classes, catalog helpers, and wasm loading in Next.js.
 sources: [bindings/wasm/src/lib.rs, bindings/wasm/Cargo.toml, packages/engine/package.json, packages/engine/src/index.ts, packages/engine/src/worker.ts, packages/engine/src/worker-client.ts, packages/engine/src/protocol.ts, packages/engine/scripts/gen-types.mjs]
 related: [api.session, overview.architecture, web.architecture, overview.workflows]
-updated: 2026-10-21
+updated: 2026-11-01
 ---
 
 # WASM binding and `@cricket-sim/engine`
@@ -20,7 +20,7 @@ crate type. It is built by wasm-pack with `--target web --release` and
 (gitignored). Plain JS objects go in and out.
 
 - **Free functions:** `apiVersion()`, `engineVersion()`,
-  `modelFingerprint()`, `catalog()`.
+  `modelFingerprint()`, `catalog()` (teams, grounds, pitches and `rules` presets).
 - **`Session` class:** `new(config)`, `load(saved)`, `pending`, `submit`,
   `step`, `run(max)`, `view(perspective)`, `previewDelivery(team, intent)`,
   `previewField(field)`, `autoField()`, `fieldSpot(x, y)`,
@@ -32,7 +32,7 @@ Errors are thrown as typed JS objects, never strings.
 
 | Export | Entry | Use |
 |---|---|---|
-| `.` | `dist/index.js` | `initEngine(source?)`, `initEngineSync`, `engineVersions()`, `getCatalog()`, `catalogConfig({seed, teams, controllers, ground?, pitch?, lineups?})` (each lineup is 11 player names), `recommended(decision) → Command`, `MatchClient` (main thread; also `trySubmit`), `CommandRejected`, `SessionFailed`, `InvalidInput`, and all generated types (`export type *`) |
+| `.` | `dist/index.js` | `initEngine(source?)`, `initEngineSync`, `engineVersions()`, `getCatalog()`, `catalogConfig({seed, teams, controllers, ground?, pitch?, rules?, lineups?})` (`rules` is a preset key, default "ipl"; each lineup is 11 player names), `recommended(decision) → Command`, `recommendedSubstitution(decision) → Command | null` (the AI's Impact Player swap, if the decision offers one and the AI would make it), `MatchClient` (main thread; also `trySubmit`), `CommandRejected`, `SessionFailed`, `InvalidInput`, and all generated types (`export type *`) |
 | `./worker` | `dist/worker.js` | Import it in a worker file. It installs the message listener. It is marked `sideEffects` so bundlers keep it |
 | `./worker-client` | `dist/worker-client.js` | `EngineWorker.connect(worker, wasmUrl?)`, then `.catalog()`, `.create(config)`, `.load(saved)` → `WorkerMatchClient` (every `MatchApi` method returns a Promise; `dispose()`); `.terminate()` |
 

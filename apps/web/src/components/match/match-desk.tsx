@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { FieldSetting } from "@cricket-sim/engine";
 import Link from "next/link";
-import { recommended } from "@cricket-sim/engine";
+import { recommended, recommendedSubstitution } from "@cricket-sim/engine";
 import { useGame } from "@/components/game-provider";
 import type { MatchController } from "@/engine/controller";
 import { TossPanel } from "@/components/panels/toss-panel";
 import { LiveDecisionPanel } from "@/components/panels/live-decisions";
+import { TeamSheetPanel } from "@/components/panels/team-sheet-panel";
 import { Scoreboard } from "./scoreboard";
 import { CommentaryFeed } from "./commentary-feed";
 import { MatchAnalysis } from "./match-analysis";
@@ -19,7 +20,7 @@ import type { GroundCamera } from "@/components/ground/draw-ground";
 import { recordField, savedFields } from "@/game/field-book";
 import { bowlingEnd } from "@/game/ground-geometry";
 import { readFieldBook, writeFieldBook } from "@/storage/matches";
-import { resultText } from "@/game/format";
+import { findPlayer, formatLabel, resultText } from "@/game/format";
 import { MatchExportButton } from "./match-export-button";
 
 export function MatchDesk({ id }: { id: string }) {
@@ -41,6 +42,7 @@ export function MatchDesk({ id }: { id: string }) {
 }
 
 function LiveMatch({ id, controller }: { id: string; controller: MatchController }) {
+  const { runtime } = useGame();
   const state = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -120,19 +122,35 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
   const userWonToss = userTeam !== null && view.toss.winner === userTeam;
   const coinFace = tossCall && (userWonToss ? tossCall : tossCall === "Heads" ? "Tails" : "Heads");
   const planning = decision?.type === "bowl";
+  const tossCeremony = tossStarted && userTeam !== null && !tossDismissed;
+  // Kept open while a submitted sheet is checked, so a rejected sheet keeps its edits.
+  const sheetDecision = state.status === "complete" ? undefined : view.waiting.find((item) => item.type === "team_sheet");
+  const sheetTeam = sheetDecision && runtime.catalog.teams.find((team) => team.short === view.teams[sheetDecision.team]?.short);
   const { pitch, weather } = view.venue;
   const auto = decision && (
     <button
       className="auto-button"
       disabled={busy}
-      onClick={() => void controller.advance(recommended(decision))}
+      // The AI captain's whole choice: its Impact Player first, when it would make one.
+      onClick={() => void controller.advance(recommendedSubstitution(decision) ?? recommended(decision))}
     >
       Auto <span aria-hidden="true">→</span>
     </button>
   );
   return (
     <main id="main" className={`page-shell live-match${planning ? " planning" : ""}`}>
-      {tossStarted && userTeam !== null && !tossDismissed && (
+      {sheetDecision && sheetTeam && !tossCeremony && (
+        <TeamSheetPanel
+          key={sheetDecision.team}
+          decision={sheetDecision}
+          view={view}
+          catalogTeam={sheetTeam}
+          disabled={busy}
+          error={state.error}
+          submit={(command) => void controller.advance(command)}
+        />
+      )}
+      {tossCeremony && (
         <div className="toss-ceremony-backdrop">
           <section className="toss-ceremony" role="dialog" aria-modal="true" aria-labelledby="toss-title">
             <p className="eyebrow">BEFORE THE FIRST BALL</p>
@@ -171,7 +189,7 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
             {view.teams[0]?.short} <span>vs</span> {view.teams[1]?.short}
           </h1>
           <p className="match-conditions">
-            <span>{view.venue.ground} · T20</span>
+            <span>{view.venue.ground} · {formatLabel(view.rules).format}</span>
             <span>{pitch.name} · {weather.temperature_c}°C · Wind {weather.wind_speed_ms} m/s</span>
             <span className="toss-note">
               {winner?.name} won the toss
@@ -226,6 +244,12 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
                   <code data-testid="match-hash">{state.hash}</code>
                 </details>
               </div>
+            ) : decision?.type === "team_sheet" ? (
+              <div className="decision-panel" role="status">
+                <p className="eyebrow">AFTER THE TOSS</p>
+                <h2>Hand in your team sheet.</h2>
+                <p>Name your XI and substitutes. The opposition’s sheet is revealed with yours.</p>
+              </div>
             ) : decision?.type === "toss" ? (
               <TossPanel
                 decision={decision}
@@ -260,7 +284,7 @@ function LiveMatch({ id, controller }: { id: string; controller: MatchController
           </section>
           {!planning && (
             <div className="commentary-slot">
-              <CommentaryFeed events={state.events} />
+              <CommentaryFeed events={state.events} name={(player) => findPlayer(view, player)?.name ?? `Player ${player}`} />
             </div>
           )}
         </aside>

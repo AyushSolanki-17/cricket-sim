@@ -7,7 +7,7 @@
 
 use crate::batting::decision::{Elevation, ScoringArea};
 use crate::batting::footwork::FootPlan;
-use crate::content::TeamSpec;
+use crate::content::{TeamSheet, TeamSpec};
 use crate::delivery::{DeliveryFamily, DeliveryIntent, LengthBand, LineBand};
 use crate::environment::Weather;
 use crate::events::DeliveryRecord;
@@ -18,6 +18,7 @@ use crate::math::Vec2;
 use crate::pitch::PitchProfile;
 use crate::players::{BowlingArm, BowlingStyle, Player, PlayerId};
 use crate::rules::state::Innings;
+use crate::rules::substitution::{Substitution, SubstitutionRequest, SubstitutionWindow};
 use crate::rules::Ruleset;
 use crate::sim::MatchResult;
 use crate::tactics::Phase;
@@ -27,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Bumped on any breaking change to these types.
-pub const API_VERSION: u32 = 1;
+pub const API_VERSION: u32 = 2;
 
 /// Index of a team in [`MatchConfig::teams`]: 0 or 1.
 pub type TeamIndex = usize;
@@ -55,7 +56,9 @@ pub struct MatchConfig {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(as = "Option<Weather>", optional))]
     pub weather: Weather,
-    /// Defaults to IPL playing conditions.
+    /// Defaults to IPL playing conditions. Under rules that pick the XI after
+    /// the toss, each team's `players` is the suggested XI and `reserves` the
+    /// rest of the squad.
     #[serde(default = "Ruleset::ipl")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Ruleset>", optional))]
     pub rules: Ruleset,
@@ -86,11 +89,27 @@ pub enum Decision {
         team: TeamIndex,
         recommended_bat_first: bool,
     },
-    /// Pick the bowler for the next over. Answer with [`Command::ChooseBowler`].
+    /// The toss is decided: name the XI and substitutes from the squad
+    /// (`MatchView.teams[team]`, players and bench). Answer with
+    /// [`Command::TeamSheet`]. The other side's sheet stays hidden until both
+    /// are in.
+    TeamSheet {
+        team: TeamIndex,
+        bat_first: bool,
+        squad: Vec<PlayerId>,
+        /// Most substitutes the sheet may name.
+        substitutes: u32,
+        recommended: TeamSheet,
+    },
+    /// Pick the bowler for the next over, or to finish an interrupted one.
+    /// Answer with [`Command::ChooseBowler`].
     ChooseBowler {
         team: TeamIndex,
         eligible: Vec<BowlerOption>,
         recommended: PlayerId,
+        /// The over was interrupted: the chosen bowler finishes it.
+        resuming: bool,
+        impact_player: Option<ImpactOptions>,
     },
     /// A wicket fell: `incoming` is next in the order; any of `candidates`
     /// may go in instead. Answer with [`Command::ChooseBatter`].
@@ -98,6 +117,7 @@ pub enum Decision {
         team: TeamIndex,
         incoming: PlayerId,
         candidates: Vec<PlayerId>,
+        impact_player: Option<ImpactOptions>,
     },
     /// Field and delivery for the next ball. Answer with [`Command::Bowl`].
     /// Before the over's first delivery, [`Command::ChooseBowler`] with one
@@ -112,6 +132,7 @@ pub enum Decision {
         previous: Option<BowlingOrders>,
         /// Who could take this over instead; empty once a ball has been bowled in it.
         change_bowler: Vec<BowlerOption>,
+        impact_player: Option<ImpactOptions>,
     },
     /// Batting intent for the next ball. Answer with [`Command::Bat`].
     Bat {
@@ -120,13 +141,29 @@ pub enum Decision {
         options: BattingOptions,
         recommended: BattingOrders,
         previous: Option<BattingOrders>,
+        impact_player: Option<ImpactOptions>,
     },
+}
+
+/// The side may bring on its Impact Player now, alongside the decision it
+/// carries. Answer with [`Command::Substitute`] before answering the decision.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ImpactOptions {
+    pub window: SubstitutionWindow,
+    /// Players who may leave the match now.
+    pub out: Vec<PlayerId>,
+    /// Named substitutes who may come on.
+    pub player_in: Vec<PlayerId>,
+    /// What the AI captain would do now, if anything.
+    pub recommended: Option<SubstitutionRequest>,
 }
 
 impl Decision {
     pub fn team(&self) -> TeamIndex {
         match self {
             Decision::Toss { team, .. }
+            | Decision::TeamSheet { team, .. }
             | Decision::ChooseBowler { team, .. }
             | Decision::ChooseBatter { team, .. }
             | Decision::Bowl { team, .. }
@@ -137,10 +174,22 @@ impl Decision {
     pub fn kind(&self) -> &'static str {
         match self {
             Decision::Toss { .. } => "toss",
+            Decision::TeamSheet { .. } => "team_sheet",
             Decision::ChooseBowler { .. } => "choose_bowler",
             Decision::ChooseBatter { .. } => "choose_batter",
             Decision::Bowl { .. } => "bowl",
             Decision::Bat { .. } => "bat",
+        }
+    }
+
+    /// The Impact Player options carried by this decision, if any.
+    pub fn impact_player(&self) -> Option<&ImpactOptions> {
+        match self {
+            Decision::ChooseBowler { impact_player, .. }
+            | Decision::ChooseBatter { impact_player, .. }
+            | Decision::Bowl { impact_player, .. }
+            | Decision::Bat { impact_player, .. } => impact_player.as_ref(),
+            Decision::Toss { .. } | Decision::TeamSheet { .. } => None,
         }
     }
 
@@ -150,6 +199,7 @@ impl Decision {
             return false;
         }
         match (self, command) {
+            (_, Command::Substitute { .. }) => self.impact_player().is_some(),
             (Decision::Bowl { change_bowler, .. }, Command::ChooseBowler { .. }) => {
                 !change_bowler.is_empty()
             }
@@ -346,6 +396,10 @@ pub enum Command {
         team: TeamIndex,
         bat_first: bool,
     },
+    TeamSheet {
+        team: TeamIndex,
+        sheet: TeamSheet,
+    },
     ChooseBowler {
         team: TeamIndex,
         bowler: PlayerId,
@@ -362,12 +416,19 @@ pub enum Command {
         team: TeamIndex,
         orders: BattingOrders,
     },
+    /// Bring on the Impact Player. Applies at once and is public.
+    Substitute {
+        team: TeamIndex,
+        substitution: SubstitutionRequest,
+    },
 }
 
 impl Command {
     pub fn team(&self) -> TeamIndex {
         match self {
             Command::Toss { team, .. }
+            | Command::TeamSheet { team, .. }
+            | Command::Substitute { team, .. }
             | Command::ChooseBowler { team, .. }
             | Command::ChooseBatter { team, .. }
             | Command::Bowl { team, .. }
@@ -378,6 +439,8 @@ impl Command {
     pub fn kind(&self) -> &'static str {
         match self {
             Command::Toss { .. } => "toss",
+            Command::TeamSheet { .. } => "team_sheet",
+            Command::Substitute { .. } => "substitute",
             Command::ChooseBowler { .. } => "choose_bowler",
             Command::ChooseBatter { .. } => "choose_batter",
             Command::Bowl { .. } => "bowl",
@@ -419,6 +482,12 @@ pub enum CommandError {
         field: String,
         reason: String,
     },
+    InvalidTeamSheet {
+        reason: String,
+    },
+    InvalidSubstitution {
+        reason: String,
+    },
 }
 
 impl fmt::Display for CommandError {
@@ -444,6 +513,10 @@ impl fmt::Display for CommandError {
             CommandError::IllegalField { reason } => write!(f, "illegal field: {reason}"),
             CommandError::InvalidDelivery { reason } => write!(f, "invalid delivery: {reason}"),
             CommandError::InvalidValue { field, reason } => write!(f, "{field}: {reason}"),
+            CommandError::InvalidTeamSheet { reason } => write!(f, "invalid team sheet: {reason}"),
+            CommandError::InvalidSubstitution { reason } => {
+                write!(f, "invalid substitution: {reason}")
+            }
         }
     }
 }
@@ -547,11 +620,22 @@ pub enum Event {
         bowling: TeamIndex,
         target: Option<u32>,
     },
+    /// Both sides' sheets, revealed together once both are in.
+    TeamSheets {
+        sheets: [TeamSheet; 2],
+    },
     OverStarted {
         innings: usize,
         over: u32,
         bowler: PlayerId,
         striker_end: End,
+        /// Finishing an over another bowler started.
+        resumed: bool,
+    },
+    /// A substitute came on; `captain` is the side's captain afterwards.
+    Substitution {
+        substitution: Substitution,
+        captain: PlayerId,
     },
     /// A batter walked in; `replaced` is set when the batting side changed the order.
     BatterIn {
@@ -599,7 +683,13 @@ pub struct TeamView {
     pub short: String,
     pub controller: Controller,
     pub captain: PlayerId,
+    pub keeper: PlayerId,
+    /// The side on the field, in batting order as named.
     pub players: Vec<Player>,
+    /// The rest of the squad, including named substitutes and replaced players.
+    pub bench: Vec<Player>,
+    /// Named substitutes still able to come on.
+    pub substitutes: Vec<PlayerId>,
 }
 
 /// Fixed geometry for drawing the ground, in the ground frame (see [`Timeline`]).
@@ -661,10 +751,12 @@ pub struct LiveView {
 pub struct MatchView {
     pub api_version: u32,
     pub perspective: Perspective,
+    pub rules: Ruleset,
     pub teams: Vec<TeamView>,
     pub venue: VenueView,
     pub toss: TossView,
     pub innings: Vec<Innings>,
+    pub substitutions: Vec<Substitution>,
     pub live: Option<LiveView>,
     pub result: Option<MatchResult>,
     pub waiting: Vec<Decision>,

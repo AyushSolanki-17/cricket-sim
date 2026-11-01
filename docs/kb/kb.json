@@ -23,7 +23,7 @@
         "engine.shot-knowledge",
         "web.match-archive"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "api.session",
@@ -31,7 +31,7 @@
       "title": "Game API — MatchSession, decisions, commands, events, views, previews",
       "area": "api",
       "kind": "reference",
-      "summary": "The complete session contract — MatchConfig, the step/run loop, the five decisions with options/recommended/previous, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.",
+      "summary": "The complete session contract — MatchConfig, the step/run loop, the six decisions with options/recommended/previous, team sheets and Impact Player substitutions, commands and validation, events, team-scoped views, field and delivery previews, autoField, and typed errors.",
       "sources": [
         "engine/src/session/mod.rs",
         "engine/src/session/types.rs",
@@ -45,9 +45,11 @@
         "engine.match-state",
         "engine.tactics-ai",
         "engine.timeline-tracking",
-        "web.architecture"
+        "web.architecture",
+        "engine.formats",
+        "engine.impact-player"
       ],
-      "updated": "2026-10-26"
+      "updated": "2026-11-01"
     },
     {
       "id": "api.wasm-ts-package",
@@ -72,7 +74,7 @@
         "web.architecture",
         "overview.workflows"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-11-01"
     },
     {
       "id": "data.content-files",
@@ -97,7 +99,7 @@
         "engine.shot-knowledge",
         "web.match-setup"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-11-01"
     },
     {
       "id": "engine.ball-weather-ground",
@@ -145,7 +147,7 @@
         "engine.tactics-ai",
         "api.session"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-10-28"
     },
     {
       "id": "engine.bowling",
@@ -263,25 +265,85 @@
       "updated": "2026-10-26"
     },
     {
+      "id": "engine.formats",
+      "path": "docs/kb/engine/formats.md",
+      "title": "Match formats and playing-condition presets",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "How formats (T20, ODI, Test) and competition presets (IPL playable, T20I disabled) are modelled — MatchFormat for innings order and results, Ruleset presets for overs, fielding phases, bouncers and squad rules, and how a preset is made playable.",
+      "sources": [
+        "engine/src/format/mod.rs",
+        "engine/src/rules/presets.rs",
+        "engine/src/rules/mod.rs",
+        "engine/src/content.rs",
+        "tools/sim-runner/src/main.rs",
+        "apps/web/src/game/config.ts",
+        "apps/web/src/components/panels/match-setup.tsx"
+      ],
+      "related": [
+        "engine.rules",
+        "engine.impact-player",
+        "engine.match-state",
+        "api.session",
+        "web.match-setup",
+        "overview.decisions"
+      ],
+      "updated": "2026-11-01"
+    },
+    {
+      "id": "engine.impact-player",
+      "path": "docs/kb/engine/impact-player.md",
+      "title": "Team sheets after the toss and the IPL Impact Player",
+      "area": "engine",
+      "kind": "feature",
+      "summary": "The IPL's post-toss team sheet (XI + 5 substitutes, hidden until both are in) and the Impact Player substitution — windows, eligibility, overseas cap, batting-order and bowling effects, the interrupted over, the AI's sheet and swap policy, and their API.",
+      "sources": [
+        "engine/src/rules/substitution.rs",
+        "engine/src/content.rs",
+        "engine/src/sim/mod.rs",
+        "engine/src/rules/state.rs",
+        "engine/src/tactics/selection.rs",
+        "engine/src/tactics/mod.rs",
+        "engine/src/session/mod.rs",
+        "engine/src/session/types.rs",
+        "engine/src/session/tests.rs",
+        "apps/web/src/components/panels/team-sheet-panel.tsx",
+        "apps/web/src/components/panels/impact-player.tsx"
+      ],
+      "related": [
+        "engine.formats",
+        "engine.rules",
+        "engine.match-state",
+        "engine.tactics-ai",
+        "api.session",
+        "web.match-setup",
+        "web.decision-panels"
+      ],
+      "updated": "2026-11-01"
+    },
+    {
       "id": "engine.match-state",
       "path": "docs/kb/engine/match-state.md",
       "title": "Match state machine (sim::Match)",
       "area": "engine",
       "kind": "concept",
-      "summary": "The authoritative Match struct — setup, Next states, transitions (elect, start_over, deliver, swap_incoming), spells/fatigue/rhythm, toss, results, digest — that the session layer drives.",
+      "summary": "The authoritative Match struct — setup, Next states, transitions (elect, team sheets, start_over, substitute, deliver, swap_incoming), spells/fatigue/rhythm, toss, results, digest — that the session layer drives.",
       "sources": [
         "engine/src/sim/mod.rs",
         "engine/src/rules/state.rs",
-        "engine/src/session/mod.rs"
+        "engine/src/session/mod.rs",
+        "engine/src/format/mod.rs"
       ],
       "related": [
         "engine.delivery-pipeline",
         "api.session",
         "engine.tactics-ai",
         "engine.rules",
-        "api.saves"
+        "api.saves",
+        "engine.formats",
+        "engine.impact-player"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-11-01"
     },
     {
       "id": "engine.physics",
@@ -344,7 +406,7 @@
         "web.match-setup",
         "engine.tactics-ai"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-11-01"
     },
     {
       "id": "engine.records-commentary",
@@ -365,7 +427,7 @@
         "web.analysis-saves-exports",
         "engine.timeline-tracking"
       ],
-      "updated": "2026-10-23"
+      "updated": "2026-10-28"
     },
     {
       "id": "engine.rules",
@@ -373,9 +435,10 @@
       "title": "Rules, adjudication and innings state",
       "area": "engine",
       "kind": "feature",
-      "summary": "The IPL Ruleset values, how physical DeliveryFacts become an Adjudication (no-balls, wides, extras, dismissals that stand, free hits, strike), and Innings state/scorecards with their invariants.",
+      "summary": "The Ruleset fields and IPL values, how physical DeliveryFacts become an Adjudication (no-balls, wides, extras, dismissals that stand, free hits, strike), and Innings state/scorecards with their invariants.",
       "sources": [
         "engine/src/rules/mod.rs",
+        "engine/src/rules/presets.rs",
         "engine/src/rules/state.rs",
         "engine/src/sim/delivery.rs",
         "engine/src/scorecard.rs"
@@ -384,9 +447,11 @@
         "engine.delivery-pipeline",
         "engine.fielding-running",
         "engine.match-state",
-        "engine.records-commentary"
+        "engine.records-commentary",
+        "engine.formats",
+        "engine.impact-player"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-11-01"
     },
     {
       "id": "engine.shot-knowledge",
@@ -408,7 +473,7 @@
         "api.saves",
         "overview.workflows"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-10-28"
     },
     {
       "id": "engine.tactics-ai",
@@ -418,18 +483,20 @@
       "kind": "feature",
       "summary": "The explainable heuristic AI policies in tactics/mod.rs and Match::ai_* — phases and pressure, bowler eligibility and selection, field presets and in-over changes, scouting, delivery planning with craft/set-ups/conditions, reacting to early movement, and batting intent.",
       "sources": [
+        "engine/src/tactics/selection.rs",
         "engine/src/tactics/mod.rs",
         "engine/src/sim/mod.rs",
         "engine/src/session/mod.rs"
       ],
       "related": [
+        "engine.impact-player",
         "engine.conditions-read",
         "engine.bowling",
         "engine.batting",
         "engine.fielding-running",
         "api.session"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-11-01"
     },
     {
       "id": "engine.timeline-tracking",
@@ -545,7 +612,7 @@
         "overview.invariants",
         "overview.status"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "overview.glossary",
@@ -567,7 +634,7 @@
         "engine.rules",
         "overview.coordinates"
       ],
-      "updated": "2026-10-21"
+      "updated": "2026-11-01"
     },
     {
       "id": "overview.invariants",
@@ -605,12 +672,13 @@
         "AGENTS.md"
       ],
       "related": [
+        "engine.formats",
         "overview.architecture",
         "overview.decisions",
         "overview.status",
         "overview.repository-map"
       ],
-      "updated": "2026-10-24"
+      "updated": "2026-11-01"
     },
     {
       "id": "overview.repository-map",
@@ -630,7 +698,7 @@
         "overview.architecture",
         "overview.workflows"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "overview.status",
@@ -651,7 +719,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "overview.testing",
@@ -661,6 +729,9 @@
       "kind": "reference",
       "summary": "Every test suite (Rust unit/integration/session, engine package, web unit, Playwright e2e), what each covers, pinned values, and how to run them.",
       "sources": [
+        "apps/web/e2e/toss.ts",
+        "apps/web/src/game/config.test.ts",
+        "apps/web/src/components/panels/team-sheet-panel.test.ts",
         "engine/tests/delivery_physics.rs",
         "engine/tests/match_invariants.rs",
         "engine/tests/technique.rs",
@@ -680,7 +751,7 @@
         "overview.status",
         "overview.invariants"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "overview.workflows",
@@ -724,7 +795,7 @@
         "overview.workflows",
         "engine.determinism"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.analysis-saves-exports",
@@ -749,7 +820,7 @@
         "engine.records-commentary",
         "web.match-archive"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.architecture",
@@ -778,7 +849,7 @@
         "overview.invariants",
         "web.match-archive"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.ball-tracking",
@@ -810,6 +881,7 @@
       "kind": "feature",
       "summary": "The human decision UI — the one-screen BowlingPanel board (no tabs), quick-plan menu, release/effort/flight dials, length and line pickers with live engine preview and last-ball compare, the field book, batting intent and plans, bowler and batter pickers, Auto and Same again.",
       "sources": [
+        "apps/web/src/components/panels/impact-player.tsx",
         "apps/web/src/components/panels/bowling-panel.tsx",
         "apps/web/src/components/panels/delivery-controls.tsx",
         "apps/web/src/components/panels/live-decisions.tsx",
@@ -820,6 +892,7 @@
         "apps/web/src/storage/matches.ts"
       ],
       "related": [
+        "engine.impact-player",
         "engine.bowling",
         "engine.batting",
         "engine.fielding-running",
@@ -827,7 +900,7 @@
         "web.ball-tracking",
         "web.live-match"
       ],
-      "updated": "2026-10-26"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.live-match",
@@ -853,13 +926,14 @@
         "apps/web/src/game/ground-geometry.ts"
       ],
       "related": [
+        "engine.impact-player",
         "web.architecture",
         "web.decision-panels",
         "web.ball-tracking",
         "engine.timeline-tracking",
         "overview.coordinates"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.match-archive",
@@ -898,7 +972,7 @@
         "engine.determinism",
         "ml.opportunities"
       ],
-      "updated": "2026-10-27"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.match-setup",
@@ -906,8 +980,9 @@
       "title": "Match setup — teams, playing XI, pitch preparation, toss",
       "area": "web",
       "kind": "feature",
-      "summary": "The /new three-step flow (match → playing XI → pitch & weather preparation), the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.",
+      "summary": "The /new flow by format (IPL: match → pitch → toss → team sheet after the toss; fixed-XI formats: match → playing XI → pitch), the format choice, the team sheet dialog with substitutes, the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.",
       "sources": [
+        "apps/web/src/components/panels/team-sheet-panel.tsx",
         "apps/web/src/components/panels/match-setup.tsx",
         "apps/web/src/components/panels/playing-xi.tsx",
         "apps/web/src/components/panels/setup-toast.tsx",
@@ -921,6 +996,8 @@
         "apps/web/src/app/globals.css"
       ],
       "related": [
+        "engine.formats",
+        "engine.impact-player",
         "web.visual-design",
         "engine.players-content",
         "engine.pitch",
@@ -928,7 +1005,7 @@
         "web.architecture",
         "data.content-files"
       ],
-      "updated": "2026-10-25"
+      "updated": "2026-11-01"
     },
     {
       "id": "web.visual-design",

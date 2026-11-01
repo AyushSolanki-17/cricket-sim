@@ -2,8 +2,8 @@
 //! the aggregate statistics used to calibrate the engine.
 //!
 //! ```text
-//! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground chinnaswamy|wankhede|chepauk] [--quiet] [--json FILE]
-//! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...]
+//! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground chinnaswamy|wankhede|chepauk] [--rules ipl|t20i] [--quiet] [--json FILE]
+//! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...] [--rules ...] [--fixed-xi]
 //! cargo run --release -p sim-runner -- ingest [--dir exports/archive] [--json FILE]
 //! ```
 
@@ -15,7 +15,7 @@ use cts_engine::delivery::LengthBand;
 use cts_engine::environment::Weather;
 use cts_engine::ground::{Ground, GroundSpec};
 use cts_engine::pitch::PitchProfile;
-use cts_engine::rules::Ruleset;
+use cts_engine::rules::{presets, SheetTiming};
 use cts_engine::scorecard::innings_card;
 use cts_engine::sim::{Match, MatchResult, MatchSetup};
 use cts_engine::tactics::Phase;
@@ -34,6 +34,10 @@ struct Args {
     n: u32,
     pitch: String,
     ground: String,
+    /// Ruleset preset key (`ipl`, `t20i`).
+    rules: String,
+    /// Keep the configured XIs: no team sheets and no Impact Player.
+    fixed_xi: bool,
     quiet: bool,
     explore: bool,
     json: Option<PathBuf>,
@@ -50,6 +54,8 @@ fn parse() -> Result<Args, String> {
         n: 200,
         pitch: "flat".into(),
         ground: "chinnaswamy".into(),
+        rules: "ipl".into(),
+        fixed_xi: false,
         quiet: false,
         explore: false,
         json: None,
@@ -63,10 +69,12 @@ fn parse() -> Result<Args, String> {
             "--n" => a.n = val()?.parse().map_err(|e| format!("--n: {e}"))?,
             "--pitch" => a.pitch = val()?,
             "--ground" => a.ground = val()?,
+            "--rules" => a.rules = val()?,
             "--json" => a.json = Some(PathBuf::from(val()?)),
             "--data" => a.data = PathBuf::from(val()?),
             "--dir" => a.dir = PathBuf::from(val()?),
             "--quiet" => a.quiet = true,
+            "--fixed-xi" => a.fixed_xi = true,
             "--explore" => a.explore = true,
             other => return Err(format!("unknown flag {other}")),
         }
@@ -88,15 +96,21 @@ fn setup(a: &Args, seed: u64) -> Result<MatchSetup, String> {
     };
     let gspec: GroundSpec = load(a.data.join(format!("grounds/{gfile}.json")))?;
     let pitch = PitchProfile::by_key(&a.pitch).ok_or(format!("unknown pitch {}", a.pitch))?;
-    Ok(MatchSetup {
+    // Presets that are not playable in the game can still be simulated here.
+    let mut rules = presets::by_key(&a.rules).ok_or(format!("unknown rules {}", a.rules))?;
+    if a.fixed_xi {
+        rules.squad.team_sheet = SheetTiming::BeforeToss;
+        rules.squad.substitutes = 0;
+        rules.squad.impact_player = None;
+    }
+    MatchSetup::new(
         seed,
-        rules: Ruleset::ipl(),
-        teams: [t1.build(0)?, t2.build(1)?],
-        ground: Ground::from_spec(&gspec),
+        rules,
+        [t1, t2],
+        Ground::from_spec(&gspec),
         pitch,
-        weather: Weather::default(),
-        batting_policy: Default::default(),
-    })
+        Weather::default(),
+    )
 }
 
 fn play(a: &Args) -> Result<(), String> {
@@ -164,6 +178,8 @@ struct Agg {
     wickets: Vec<f64>,
     chase_wins: u32,
     ties: u32,
+    /// Impact Player substitutions: (made, made by the chasing side).
+    substitutions: (u32, u32),
     phase_runs: BTreeMap<&'static str, (f64, f64)>,
     legal: f64,
     dots: f64,
@@ -197,6 +213,8 @@ struct Agg {
     hit_pad: f64,
     /// Shot → balls per true length band (yorker … bouncer).
     shot_len: BTreeMap<String, [f64; 6]>,
+    /// Pace balls passing outside off stump: (balls, slogged, contacts, contacts to leg).
+    outside_off: [f64; 4],
     /// "pace"/"spin" × phase → (runs, legal balls, wickets).
     economy: BTreeMap<String, (f64, f64, f64)>,
     /// Liveliness the batters read → balls.
@@ -224,6 +242,10 @@ fn batch(a: &Args) -> Result<(), String> {
         g.second.push(m.innings[1].runs as f64);
         g.wickets.push(m.innings[0].wickets as f64);
         g.wickets.push(m.innings[1].wickets as f64);
+        for sub in &m.substitutions {
+            g.substitutions.0 += 1;
+            g.substitutions.1 += (sub.team == m.innings[1].batting) as u32;
+        }
         match res {
             MatchResult::Won { winner, .. } if winner == m.innings[1].batting => g.chase_wins += 1,
             MatchResult::Tie => g.ties += 1,
@@ -305,6 +327,15 @@ fn batch(a: &Args) -> Result<(), String> {
                 .map(|p| LengthBand::classify(p, spin) as usize)
                 .unwrap_or(0);
             g.shot_len.entry(format!("{:?}", d.shot)).or_default()[band] += 1.0;
+            if !spin && r.flight.line_at_stumps.is_some_and(|l| (0.17..0.6).contains(&l)) {
+                let o = &mut g.outside_off;
+                o[0] += 1.0;
+                o[1] += (d.shot == Shot::Slog) as u32 as f64;
+                if let Some(dir) = r.contact.direction {
+                    o[2] += 1.0;
+                    o[3] += (dir < 0.0) as u32 as f64;
+                }
+            }
             let e = g
                 .economy
                 .entry(format!("{} {}", phase, if spin { "spin" } else { "pace" }))
@@ -322,6 +353,7 @@ fn batch(a: &Args) -> Result<(), String> {
             let k = match r.contact.kind {
                 ContactKind::Middle => "middled",
                 ContactKind::OutsideEdge | ContactKind::InsideEdge => "edged (in/out)",
+                ContactKind::LeadingEdge => "leading edge",
                 ContactKind::TopEdge | ContactKind::BottomEdge => "edged (top/bottom)",
                 ContactKind::Glove => "gloved",
                 ContactKind::Miss => "missed",
@@ -445,6 +477,11 @@ fn batch(a: &Args) -> Result<(), String> {
         100.0 * g.chase_wins as f64 / a.n as f64,
         g.ties
     );
+    println!(
+        "Impact Player: {:.2} substitutions per match ({} by the chasing side)",
+        g.substitutions.0 as f64 / a.n as f64,
+        g.substitutions.1
+    );
     println!("wickets per innings: {:.2}", mean(&g.wickets));
     println!(
         "per innings: 4s {:.1}, 6s {:.1}, wides {:.1}, no-balls {:.2}",
@@ -529,6 +566,12 @@ fn batch(a: &Args) -> Result<(), String> {
                 .collect::<String>()
         );
     }
+    let o = g.outside_off;
+    println!(
+        "pace outside off: slogged {:.1}% of balls, {:.0}% of contacts hit to the leg side",
+        100.0 * o[1] / o[0].max(1.0),
+        100.0 * o[3] / o[2].max(1.0)
+    );
     println!("\neconomy:                     rpo  balls/wkt");
     for (k, (r, b, w)) in &g.economy {
         println!(
@@ -781,6 +824,8 @@ fn learn(a: &Args) -> Result<(), String> {
             n: a.n,
             pitch: pitches[i as usize % 4].into(),
             ground: grounds[(i as usize / 4) % 3].into(),
+            rules: a.rules.clone(),
+            fixed_xi: a.fixed_xi,
             quiet: true,
             explore: true,
             json: None,

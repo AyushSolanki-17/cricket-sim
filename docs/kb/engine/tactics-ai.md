@@ -4,9 +4,9 @@ title: AI captain — toss, bowler choice, fields, delivery plans, batting inten
 area: engine
 kind: feature
 summary: The explainable heuristic AI policies in tactics/mod.rs and Match::ai_* — phases and pressure, bowler eligibility and selection, field presets and in-over changes, scouting, delivery planning with craft/set-ups/conditions, reacting to early movement, and batting intent.
-sources: [engine/src/tactics/mod.rs, engine/src/sim/mod.rs, engine/src/session/mod.rs]
-related: [engine.conditions-read, engine.bowling, engine.batting, engine.fielding-running, api.session]
-updated: 2026-10-21
+sources: [engine/src/tactics/selection.rs, engine/src/tactics/mod.rs, engine/src/sim/mod.rs, engine/src/session/mod.rs]
+related: [engine.impact-player, engine.conditions-read, engine.bowling, engine.batting, engine.fielding-running, api.session]
+updated: 2026-11-01
 ---
 
 # AI captain
@@ -29,6 +29,19 @@ accepts every recommendation plays exactly the AI's match.
 | `ai_delivery()` | `tactics::plan_delivery` | `Tactics` |
 | `ai_batting()` | `tactics::batting_intent` (+ running) | none |
 
+## Team sheet and Impact Player (`tactics/selection.rs`)
+
+- `team_sheet(rules, provisional team, bat_first)`: keeps the suggested XI;
+  names 5 substitutes from the bench — batting first, the 3 best bowlers
+  (`bowling_value` = `general_skill`) then the 2 best batters
+  (`batting_quality`); chasing, the reverse. Overseas players who could not
+  come on (the XI already has 4) are not named.
+- `impact_player(..)`: only at the start of the second innings. Defending:
+  the best bowling sub replaces the weakest bowler. Chasing: the best batting
+  sub replaces the weakest batter still to bat and bats above the first
+  weaker batter. Never the captain or keeper; only when the sub is ≥ 8 points
+  better. No randomness. Details on [impact-player.md](impact-player.md).
+
 ## Situation, phase and pressure
 
 - `Phase::of`: Powerplay for overs before `powerplay_overs` (1–6); Death for
@@ -42,10 +55,14 @@ accepts every recommendation plays exactly the AI's match.
 
 ## Bowler eligibility and choice
 
-- `eligible_bowlers`: the bowler has quota left, did not bowl the previous
-  over, **and** the remaining overs stay coverable afterwards (`feasible`:
-  each bowler is capped at ⌈overs/2⌉, or ⌊overs/2⌋ for the one who just
-  bowled). The session exposes this as `ChooseBowler.eligible`.
+- `eligible_bowlers(rules, inn, team, barred)`: the bowler has quota left
+  for the balls left in the over (quotas count **balls**, so a bowler who
+  finished part of an over cannot overrun), did not bowl the previous over,
+  is not `barred` (the Impact Player during the rest of an interrupted over),
+  **and** the remaining overs stay coverable afterwards (`feasible`: each
+  bowler is capped at ⌈overs/2⌉, or ⌊overs/2⌋ for the one who just bowled).
+  The session exposes this as `ChooseBowler.eligible`. With whole overs the
+  result is the same as the old over-based count (hashes unchanged).
 - `choose_bowler` utility = general skill + phase fit:
   - powerplay pace: `+6 + 0.1·swing`;
   - powerplay spin: −6;
@@ -143,6 +160,10 @@ It returns `BattingIntent::natural` (aggression only). The AI sets no area,
 elevation or feet plan.
 
 ## Open gaps
+
+- The Impact Player is used only at the innings break; no in-play swap
+  after a collapse, and the AI does not reshape its XI around the extra
+  batter it can bring on (so first-innings scores did not rise).
 
 Batters do not counter-adapt to the field (shuffling, backing away,
 targeting gaps or the short boundary). There is no learning across the match

@@ -6,7 +6,7 @@ kind: feature
 summary: The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and compact gzipped completed-match JSON exports via the File System Access API with replay verification.
 sources: [apps/web/src/components/match/match-analysis.tsx, apps/web/src/storage/matches.ts, apps/web/src/storage/exports.ts, apps/web/src/components/match/match-export-button.tsx, apps/web/src/game/match-export.ts, apps/web/src/game/match-export.test.ts, apps/web/src/components/game-provider.tsx]
 related: [api.saves, web.architecture, web.ball-tracking, engine.records-commentary, web.match-archive]
-updated: 2026-10-27
+updated: 2026-11-01
 ---
 
 # Scorecards and analysis, browser saves, match exports
@@ -18,7 +18,10 @@ because rendering it on every delivery caused a reduced-motion timeout in
 e2e.
 
 - **Batting card** per innings: batter and dismissal, R, B, 4s, 6s, SR, in
-  `innings.order`. Dismissals use `game/wicket.ts::dismissalLine`
+  `innings.order`. The Impact Player is marked **↑ IP** and the player they
+  replaced **↓** on batting and bowling cards (`substitutionRole`); names
+  resolve through the bench (`findPlayer`). Overs use the ruleset's balls
+  per over. Dismissals use `game/wicket.ts::dismissalLine`
   ("c Fielder b Bowler", "lbw b Bowler", "c & b Bowler"), the same notation
   as the live highlight banner.
 - **Bowling card:** O, M, R, W, Econ, Wd, NB, Dots (from `BowlerCard`).
