@@ -24,6 +24,9 @@ const N_LEN: usize = LEN_EDGES.len() + 1;
 const N_LINE: usize = LINE_EDGES.len() + 1;
 const N_COND: usize = Liveliness::ALL.len();
 const PRIOR_WEIGHT: f64 = 25.0;
+/// Cells a sparse cell borrows from: (length step, line step, weight). The
+/// adjacent lengths count fully, the adjacent lines at half weight.
+const NEIGHBOURS: [(isize, isize, f64); 4] = [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 0.5), (0, 1, 0.5)];
 
 pub const LEN_NAMES: [&str; N_LEN] = [
     "yorker/full toss",
@@ -140,8 +143,12 @@ impl ShotKnowledge {
         self.cells[Self::idx(spin, cond, len, line, shot_index(shot))]
     }
 
-    /// Expected runs and dismissal probability per ball, shrunk towards the
-    /// shot's average over all balls of this kind in these conditions.
+    /// Expected runs and dismissal probability per ball. The cell is shrunk
+    /// towards the same shot at the neighbouring lengths and lines, which are
+    /// themselves shrunk towards the shot's average over all balls of this
+    /// kind in these conditions. A rarely seen length (a 10 m ball sits
+    /// between back of a length and a bouncer) then borrows from the balls
+    /// most like it, not from the good-length balls that dominate the average.
     pub fn estimate(
         &self,
         spin: bool,
@@ -151,25 +158,70 @@ impl ShotKnowledge {
         shot: Shot,
     ) -> Estimate {
         let s = shot_index(shot);
-        let mut prior = Cell::default();
+        let mut overall = Cell::default();
         for l in 0..N_LEN {
             for ln in 0..N_LINE {
                 let c = self.cells[Self::idx(spin, cond, l, ln, s)];
-                prior.n += c.n;
-                prior.runs += c.runs;
-                prior.outs += c.outs;
+                overall.n += c.n;
+                overall.runs += c.runs;
+                overall.outs += c.outs;
             }
         }
-        let (pr, po) = if prior.n > 0.0 {
-            (prior.runs / prior.n, prior.outs / prior.n)
+        let (or, oo) = if overall.n > 0.0 {
+            (overall.runs / overall.n, overall.outs / overall.n)
         } else {
             (0.5, 0.1)
         };
-        let c = self.cells[Self::idx(spin, cond, len_band(len_eff), line_band(line_off), s)];
+        let (len, line) = (len_band(len_eff), line_band(line_off));
+        let mut near = Cell::default();
+        for (dl, dn, w) in NEIGHBOURS {
+            let (Some(l), Some(ln)) = (len.checked_add_signed(dl), line.checked_add_signed(dn))
+            else {
+                continue;
+            };
+            if l >= N_LEN || ln >= N_LINE {
+                continue;
+            }
+            let c = self.cells[Self::idx(spin, cond, l, ln, s)];
+            near.n += w * c.n;
+            near.runs += w * c.runs;
+            near.outs += w * c.outs;
+        }
+        let pr = (near.runs + PRIOR_WEIGHT * or) / (near.n + PRIOR_WEIGHT);
+        let po = (near.outs + PRIOR_WEIGHT * oo) / (near.n + PRIOR_WEIGHT);
+        let c = self.cells[Self::idx(spin, cond, len, line, s)];
         Estimate {
             runs: (c.runs + PRIOR_WEIGHT * pr) / (c.n + PRIOR_WEIGHT),
             out: (c.outs + PRIOR_WEIGHT * po) / (c.n + PRIOR_WEIGHT),
             n: c.n,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sparse_cell_borrows_from_the_neighbouring_lengths() {
+        let mut k = ShotKnowledge::empty();
+        let cond = Liveliness::Moderate;
+        // Plenty of good-length slogs that go for runs, and bouncers and
+        // back-of-length slogs that get batters out. Nothing in between.
+        for _ in 0..1000 {
+            k.record(false, cond, 6.0, 0.0, Shot::Slog, 3.0, false);
+        }
+        for _ in 0..100 {
+            k.record(false, cond, 8.0, 0.0, Shot::Slog, 0.5, true);
+            k.record(false, cond, 12.5, 0.0, Shot::Slog, 0.5, true);
+        }
+        let short = k.estimate(false, cond, 10.5, 0.0, Shot::Slog);
+        assert_eq!(short.n, 0.0);
+        // The shot's overall average would say 2.5 runs and an 8% out-rate.
+        assert!(short.out > 0.6, "out-rate {}", short.out);
+        assert!(short.runs < 1.2, "runs {}", short.runs);
+        // A well-sampled cell keeps its own experience.
+        let good = k.estimate(false, cond, 6.0, 0.0, Shot::Slog);
+        assert!(good.runs > 2.85 && good.out < 0.05, "{good:?}");
     }
 }

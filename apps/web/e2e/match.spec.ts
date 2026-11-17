@@ -242,7 +242,7 @@ test("a human can start and accept every decision through to the result", async 
   await expect(page.locator(".scoreboard")).not.toContainText("Ready to play");
   await expect(
     page.getByRole("heading", {
-      name: "Royal Challengers Bengaluru won 59 runs",
+      name: "Mumbai Indians won 7 wickets (27 balls left)",
       exact: true,
     }),
   ).toBeVisible();

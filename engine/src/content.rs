@@ -883,6 +883,8 @@ pub fn catalog() -> Catalog {
             parse(include_str!("../../data/teams/rcb.json")),
             parse(include_str!("../../data/teams/mi.json")),
             parse(include_str!("../../data/teams/csk.json")),
+            parse(include_str!("../../data/teams/pbks.json")),
+            parse(include_str!("../../data/teams/gt.json")),
         ],
         grounds: vec![
             serde_json::from_str(include_str!("../../data/grounds/chinnaswamy.json"))
@@ -927,7 +929,8 @@ mod tests {
                 .iter()
                 .filter(|player| player.is_keeper())
                 .all(|player| player.bowling.is_none()));
-            assert_eq!(team.captain, team.players[0].id);
+            let captain = spec.captain.as_deref().unwrap_or(&spec.players[0].name);
+            assert_eq!(team.player(team.captain).name, captain);
         }
     }
 
@@ -959,7 +962,7 @@ mod tests {
     #[test]
     fn ipl_2026_catalog_teams_have_full_squads_and_valid_default_elevens() {
         let catalog = catalog();
-        for short in ["RCB", "MI", "CSK"] {
+        for short in ["RCB", "MI", "CSK", "PBKS", "GT"] {
             let team = catalog
                 .teams
                 .iter()
@@ -1020,10 +1023,18 @@ mod tests {
         let spec = catalog().teams[0].clone();
         let provisional = spec.build(0, &rules).unwrap();
         assert_eq!(provisional.bench.len(), 14);
-        let keeper = provisional.bench.iter().find(|p| p.is_keeper()).unwrap().id;
+        let incoming_keeper = provisional.bench.iter().find(|p| p.is_keeper()).unwrap();
+        let keeper = incoming_keeper.id;
         let old_keeper = provisional.keeper;
         let mut players: Vec<PlayerId> = provisional.players.iter().map(|p| p.id).collect();
-        let i = players.iter().position(|&id| id != old_keeper && id != provisional.captain).unwrap();
+        let i = players
+            .iter()
+            .position(|&id| {
+                id != old_keeper
+                    && id != provisional.captain
+                    && provisional.player(id).overseas == incoming_keeper.overseas
+            })
+            .unwrap();
         players[i] = keeper;
         let sheet = TeamSheet {
             players,

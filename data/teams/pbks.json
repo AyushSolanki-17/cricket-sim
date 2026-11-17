@@ -1,0 +1,309 @@
+{
+  "name": "Punjab Kings",
+  "short": "PBKS",
+  "players": [
+    {
+      "name": "Priyansh Arya",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Prabhsimran Singh",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 65,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Cooper Connolly",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Shreyas Iyer",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Suryansh Shedge",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Shashank Singh",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Azmatullah Omarzai",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Marco Jansen",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Vyshak Vijaykumar",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Arshdeep Singh",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Yuzvendra Chahal",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Nehal Wadhera",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Marcus Stoinis",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Harpreet Brar",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Lockie Ferguson",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mitchell Owen",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Harnoor Pannu",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Pyla Avinash",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Xavier Bartlett",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Musheer Khan",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Yash Thakur",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Vishnu Vinod",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 65,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Praveen Dubey",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Vishal Nishad",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Ben Dwarshuis",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    }
+  ],
+  "captain": "Shreyas Iyer"
+}

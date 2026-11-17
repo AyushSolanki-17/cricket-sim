@@ -1483,11 +1483,216 @@ summary {
   font-size: 12px;
 }
 .scorecard {
-  margin: 12px 0;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  margin: 12px 0 0;
 }
-.scorecard summary,
+.innings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.innings-tabs [role="tab"] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+}
+.innings-tabs [role="tab"]:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.innings-tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+}
+.innings-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tab-team {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.tab-score {
+  font-size: 15px;
+  font-weight: 700;
+}
+.tab-overs {
+  font-size: 13px;
+}
+.innings-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.innings-header h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.innings-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.innings-score {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+.muted-detail {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.card-block h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.analysis-section .score-table {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-section .score-table th,
+.analysis-section .score-table td {
+  padding: 8px 6px;
+  vertical-align: top;
+}
+.score-table thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.score-table abbr {
+  text-decoration: none;
+}
+.score-table tbody th {
+  font-weight: 400;
+}
+.score-table tbody tr:hover {
+  background: var(--raised);
+}
+.batter-name {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.dismissal-line {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dismissal-line.batting,
+.dismissal-line.not-out {
+  color: var(--accent);
+  font-weight: 600;
+}
+.dismissal-line.batting::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+.score-table .runs {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+.unbeaten {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.bowling-now {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.score-table tfoot th,
+.score-table tfoot td {
+  border-bottom: 0;
+}
+.extras-row th {
+  font-weight: 400;
+}
+.total-row th,
+.total-row td {
+  border-top: 2px solid var(--border);
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 700;
+}
+.did-not-bat {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.did-not-bat > span:first-child {
+  margin-right: 4px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.fall-of-wickets {
+  margin-top: 14px;
+}
+.fall-of-wickets h4 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fall-of-wickets ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fall-of-wickets li {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .innings-tabs [role="tab"] { transition: none; }
+}
 .ball-inspector summary {
   cursor: pointer;
   font-weight: 700;

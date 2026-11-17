@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-11-01
+updated: 2026-11-13
 ---
 
 # Status, calibration and known gaps
@@ -25,6 +25,39 @@ Keep this page current. It is the first place to answer "is X done?".
 | M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match export (compact gzipped JSON, schema v2). **Open:** restoring event history and tracks after reload, importing a save |
 | M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. One-screen laptop layout (2026-10-25): no tabs or scrolling to play a ball at 1280×680 to 1920×960; the match and XI setup steps lead with their controls. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
+
+## Short balls and shot knowledge (physics-0.7, 2026-11-13)
+
+Two human (MI) v AI games were won by 123 and 227 runs. The human bowled
+pace short (10 m) at middle stump at full effort, and the AI scored 36 off
+69 such balls for 12 wickets. Findings, from replaying the saves and from
+`batch --short-ball`:
+
+- The shot table had almost no experience of that length: 0.2% of pace
+  samples, so sparse cells fell back to good-length numbers. Fixed by
+  bowling exploration in `learn` and neighbour shrinkage in `estimate`
+  ([shot knowledge](../engine/shot-knowledge.md)).
+- In simulation the plan is **not** a general exploit: the AI scores about
+  2 runs a ball against it. The collapse came from a combination: the
+  human's field (it cut the AI's runs off these balls from 1.57 to 1.08 a
+  ball on a green Wankhede pitch), steep chases (at a required rate of 14+
+  the AI slogs about a third of short balls), elite bowlers in swinging
+  conditions, and luck on 69 balls.
+- Open: AI batters do not adapt within a match
+  ([plan](../../plans/in-match-adaptation.md)), and the AI's field for its
+  own short-ball plan leaks runs.
+
+`batch --n 300` (Chinnaswamy), before → after:
+
+| Statistic | physics-0.6 | physics-0.7 |
+|---|---|---|
+| Flat 1st innings mean | 153.2 (sd 45.6) | 154.3 (sd 48.8) |
+| Flat 2nd innings mean, chase wins | 128.9, 52% | 133.5, 55% |
+| Flat wickets per innings | 7.54 | 7.38 |
+| Flat death run rate | 8.31 | 8.87 |
+| Green 1st innings mean | 113.0 | 117.5 |
+| `--short-ball`: runs/ball, outs/ball | 1.87, 0.070 | 2.01, 0.062 |
+| `--short-ball` at required rate 14+: runs/ball, outs/ball | 1.19, 0.106 | 1.32, 0.078 |
 
 ## Formats and the Impact Player (physics-0.6, 2026-11-01)
 
@@ -158,14 +191,18 @@ the match, rain/DLS, ODI and Test formats, multi-day pitch evolution,
 covers/groundstaff costs, elapsed drying time, rain as a weather input, and
 saveable named pitch templates.
 
-## Known test state (2026-11-01)
+## Known test state (2026-11-13)
 
-- Pinned seed-7 values (since 2026-11-01, physics-0.6, RCB vs MI at
-  Chinnaswamy, flat pitch): the web AI-playback hash is `2c0c00f334964073`
-  (also the model guard's), and `live-match.spec.ts` and `match.spec.ts`
-  expect "Royal Challengers Bengaluru won 59 runs". The first ball is
-  unchanged: "Trent Boult to Rajat Patidar … Sweep connects, behind square
-  leg. FOUR! [4/0]". From 2026-10-28 to 2026-11-01 (physics-0.5) they were
+- Pinned seed-7 values for the current catalog defaults (RCB vs MI at
+  Chinnaswamy, flat pitch), physics-0.7 (2026-11-13): the web AI-playback
+  hash is `715a31416993caad`; `live-match.spec.ts` and `match.spec.ts` expect
+  "Mumbai Indians won 7 wickets (27 balls left)" (RCB 144/9, MI 145/3). The
+  first ball is still a lofted drive for 2 at 2/0. The model guard was
+  regenerated with the current catalog config: fingerprint
+  `physics-0.7+139e670e`, hash `715a31416993caad`. Under physics-0.6
+  (2026-11-01 to 2026-11-13) they were `39ce456317c7cb90` and "Royal
+  Challengers Bengaluru won 26 runs" (guard `2c0c00f334964073`). From
+  2026-10-28 to 2026-11-01 (physics-0.5) they were
   `02c32622cb815dfc` and "Royal Challengers Bengaluru won 69 runs". From 2026-10-26 to
   2026-10-28 (physics-0.3 and 0.4) they were `d390c3d565ccc9b4`, "Mumbai
   Indians won 5 wickets (5 balls left)" and a first-ball lofted drive for 2. From
@@ -181,6 +218,15 @@ saveable named pitch templates.
 - **Native and WASM agree** (fixed 2026-10-27, physics-0.4). Under
   physics-0.3 the model-guard save diverged in WASM by last-bit float
   differences. See [engine/determinism.md](../engine/determinism.md).
+- **Run of 2026-11-13** (physics-0.7, dev server, working tree including the
+  uncommitted GT/PBKS catalog and default-XI changes): `cargo test --release`
+  all pass (83 engine unit tests); `pnpm web:check` 118 of 118. e2e: 18 of 21
+  pass. The 3 failures come from the uncommitted catalog/setup work, not
+  from physics-0.7: "squads show rating bars" and "failed WASM loading"
+  wait for the *Squad previews* heading that the 2026-11-12 change removed,
+  and "team sheet problems" expects "4 OS" where the current default MI XI
+  gives "3 OS". `pnpm engine:test` fails 2 tests that expect a 3-team catalog
+  (it now has 5: PBKS and GT added).
 - Last full e2e run (2026-10-27, production build with
   `MATCH_ARCHIVE_URL=file:…`): **19 of 19 pass**, including the offline match
   that checks the archive upload and the tablet fielder-list test.
