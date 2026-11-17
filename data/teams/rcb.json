@@ -3,29 +3,16 @@
   "short": "RCB",
   "players": [
     {
-      "name": "Rajat Patidar",
-      "bats": "Right",
-      "batting": "aggressive_opener",
-      "batting_tier": 80,
-      "fielding_tier": 70,
-      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
-    },
-    {
       "name": "Virat Kohli",
       "bats": "Right",
       "batting": "aggressive_opener",
       "batting_tier": 87,
       "fielding_tier": 70,
-      "bowling": { "arm": "Right", "archetype": "part_time_medium", "tier": 38 }
-    },
-    {
-      "name": "Phil Salt",
-      "bats": "Right",
-      "batting": "finisher",
-      "batting_tier": 80,
-      "fielding_tier": 70,
-      "keeper": true,
-      "overseas": true
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 38
+      }
     },
     {
       "name": "Devdutt Padikkal",
@@ -33,7 +20,31 @@
       "batting": "anchor",
       "batting_tier": 80,
       "fielding_tier": 70,
-      "bowling": { "arm": "Right", "archetype": "part_time_spin", "tier": 38 }
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 38
+      }
+    },
+    {
+      "name": "Rajat Patidar",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 38
+      }
+    },
+    {
+      "name": "Jitesh Sharma",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "keeper": true
     },
     {
       "name": "Tim David",
@@ -57,18 +68,6 @@
       "bowling": {
         "arm": "Left",
         "archetype": "finger_spinner",
-        "tier": 70
-      }
-    },
-    {
-      "name": "Venkatesh Iyer",
-      "bats": "Left",
-      "batting": "all_rounder",
-      "batting_tier": 70,
-      "fielding_tier": 70,
-      "bowling": {
-        "arm": "Right",
-        "archetype": "part_time_medium",
         "tier": 70
       }
     },
@@ -98,6 +97,19 @@
       }
     },
     {
+      "name": "Jacob Duffy",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
       "name": "Josh Hazlewood",
       "bats": "Right",
       "batting": "tailender",
@@ -111,6 +123,41 @@
       }
     },
     {
+      "name": "Rasikh Dar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 38,
+      "fielding_tier": 60,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Phil Salt",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 80,
+      "fielding_tier": 70,
+      "keeper": true,
+      "overseas": true
+    },
+    {
+      "name": "Venkatesh Iyer",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 70,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 70
+      }
+    },
+    {
       "name": "Suyash Sharma",
       "bats": "Right",
       "batting": "tailender",
@@ -121,16 +168,6 @@
         "archetype": "wrist_spinner",
         "tier": 70
       }
-    }
-  ],
-  "reserves": [
-    {
-      "name": "Jitesh Sharma",
-      "bats": "Right",
-      "batting": "finisher",
-      "batting_tier": 80,
-      "fielding_tier": 70,
-      "keeper": true
     },
     {
       "name": "Jacob Bethell",
@@ -155,18 +192,6 @@
       "bowling": {
         "arm": "Right",
         "archetype": "express_pace",
-        "tier": 70
-      }
-    },
-    {
-      "name": "Rasikh Dar",
-      "bats": "Right",
-      "batting": "tailender",
-      "batting_tier": 38,
-      "fielding_tier": 60,
-      "bowling": {
-        "arm": "Right",
-        "archetype": "medium_cutters",
         "tier": 70
       }
     },
@@ -200,19 +225,6 @@
       "batting": "tailender",
       "batting_tier": 38,
       "fielding_tier": 60,
-      "bowling": {
-        "arm": "Right",
-        "archetype": "swing_new_ball",
-        "tier": 70
-      }
-    },
-    {
-      "name": "Jacob Duffy",
-      "bats": "Right",
-      "batting": "tailender",
-      "batting_tier": 38,
-      "fielding_tier": 60,
-      "overseas": true,
       "bowling": {
         "arm": "Right",
         "archetype": "swing_new_ball",
@@ -288,5 +300,6 @@
         "tier": 70
       }
     }
-  ]
+  ],
+  "captain": "Rajat Patidar"
 }

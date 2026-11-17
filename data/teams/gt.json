@@ -1,0 +1,300 @@
+{
+  "name": "Gujarat Titans",
+  "short": "GT",
+  "players": [
+    {
+      "name": "Sai Sudharsan",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Shubman Gill",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jos Buttler",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 65,
+      "fielding_tier": 65,
+      "keeper": true,
+      "overseas": true
+    },
+    {
+      "name": "Washington Sundar",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Rahul Tewatia",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Nishant Sindhu",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jason Holder",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Rashid Khan",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Arshad Khan",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Kagiso Rabada",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Mohammed Siraj",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Shahrukh Khan",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Glenn Phillips",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Sai Kishore",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Prasidh Krishna",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Anuj Rawat",
+      "bats": "Left",
+      "batting": "anchor",
+      "batting_tier": 65,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Gurnoor Brar",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Ishant Sharma",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jayant Yadav",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Kumar Kushagra",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 65,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Manav Suthar",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Luke Wood",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Ashok Sharma",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Kulwant Khejroliya",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Connor Esterhuizen",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 65,
+      "fielding_tier": 65,
+      "keeper": true,
+      "overseas": true
+    }
+  ],
+  "captain": "Shubman Gill"
+}

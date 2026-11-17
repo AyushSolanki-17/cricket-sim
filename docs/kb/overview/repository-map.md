@@ -6,7 +6,7 @@ kind: reference
 summary: Every directory and notable file in the repository, what it contains and which KB page covers it.
 sources: [engine/src/lib.rs, apps/web/src, packages/engine/src, tools/sim-runner/src/main.rs, data]
 related: [overview.architecture, overview.workflows]
-updated: 2026-11-01
+updated: 2026-11-13
 ---
 
 # Repository map
@@ -32,7 +32,7 @@ updated: 2026-11-01
 
 | File | KB page |
 |---|---|
-| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.6"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
+| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.7"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
 | `format/mod.rs` (`MatchFormat`, innings order, results), `rules/presets.rs` (IPL, T20I) | [engine/formats.md](../engine/formats.md) |
 | `rules/substitution.rs`, `tactics/selection.rs` (AI sheet and Impact Player) | [engine/impact-player.md](../engine/impact-player.md) |
 | `math.rs` (libm wrappers, `sq`, Vec2/Vec3), `rng.rs` (keyed streams); root `clippy.toml` bans std float functions | [engine/determinism.md](../engine/determinism.md) |

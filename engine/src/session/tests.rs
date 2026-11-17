@@ -840,7 +840,6 @@ fn model_guard_replays_under_the_current_fingerprint() {
     }
 }
 
-
 // ── Team sheets and the Impact Player ────────────────────────────────────
 
 /// Step, answering as the AI would but without its substitutions, until `done`.

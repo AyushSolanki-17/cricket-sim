@@ -6,7 +6,7 @@ kind: feature
 summary: The analysis dialog (batting/bowling cards, FoW, wagon wheel, pitch map, ball inspector), localStorage autosave/resume of SavedMatch, the field book key, and compact gzipped completed-match JSON exports via the File System Access API with replay verification.
 sources: [apps/web/src/components/match/match-analysis.tsx, apps/web/src/storage/matches.ts, apps/web/src/storage/exports.ts, apps/web/src/components/match/match-export-button.tsx, apps/web/src/game/match-export.ts, apps/web/src/game/match-export.test.ts, apps/web/src/components/game-provider.tsx]
 related: [api.saves, web.architecture, web.ball-tracking, engine.records-commentary, web.match-archive]
-updated: 2026-11-01
+updated: 2026-11-13
 ---
 
 # Scorecards and analysis, browser saves, match exports
@@ -17,15 +17,31 @@ A dialog titled "Scorecards & ball analysis". It renders **on demand**,
 because rendering it on every delivery caused a reduced-motion timeout in
 e2e.
 
-- **Batting card** per innings: batter and dismissal, R, B, 4s, 6s, SR, in
-  `innings.order`. The Impact Player is marked **↑ IP** and the player they
-  replaced **↓** on batting and bowling cards (`substitutionRole`); names
+- **Innings tabs** (`role="tablist"`, arrow keys move between them), one
+  pill per innings with short name, score and overs. The latest innings is
+  shown until the user picks one. The header gives the team, the score,
+  overs of the ruleset's total, run rate (hidden before the first ball) and
+  the target in a chase.
+- **Batting card:** batter and dismissal, R, B, 4s, 6s, SR, in
+  `innings.order`, for **batters with a `BatterCard` only** (they have come
+  to the crease). Unbeaten batters get `*` and "not out"; while the innings
+  is live the striker and non-striker show "batting" instead. Everyone else
+  in the order is listed once under **Did not bat** (complete innings) or
+  **Yet to bat** (live innings), never as "not out" with zeroes. The
+  Impact Player is marked **↑ IP** and the player they replaced **↓** on
+  batting, bowling and did-not-bat lists (`substitutionRole`); names
   resolve through the bench (`findPlayer`). Overs use the ruleset's balls
   per over. Dismissals use `game/wicket.ts::dismissalLine`
   ("c Fielder b Bowler", "lbw b Bowler", "c & b Bowler"), the same notation
   as the live highlight banner.
-- **Bowling card:** O, M, R, W, Econ, Wd, NB, Dots (from `BowlerCard`).
-- Extras and **fall of wickets** (`runs/wickets · batter · overs`).
+- **Extras** as one row ("Extras N (wd, nb, b, lb[, pen])") and a **Total**
+  row with overs and run rate.
+- **Fall of wickets** as chips (`runs-wickets batter, overs ov`).
+- **Bowling card:** O, M, R, W, Econ, 0s, Wd, NB (from `BowlerCard`); the
+  current bowler is tagged "bowling" while the innings is live; "No overs
+  bowled yet" before the first over.
+- Tables scroll horizontally inside their block on narrow screens, use
+  tabular figures and at least 12 px text.
 - **Wagon wheel** (`hit.region_angle`, `distance`) and **pitch map**
   (`flight.pitched_at`, `pitched_line`) over all recorded deliveries.
 - **Ball inspector:** pick any recorded delivery (`I{innings} {over}.{ball}`)

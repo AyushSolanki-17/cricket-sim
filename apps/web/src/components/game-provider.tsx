@@ -10,18 +10,17 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import type { Catalog, MatchConfig, TeamView } from "@cricket-sim/engine";
+import type { Catalog, MatchConfig } from "@cricket-sim/engine";
 import type { SavedMatch } from "@cricket-sim/engine";
 import type { EngineWorker } from "@cricket-sim/engine/worker-client";
 import { connectEngine } from "@/engine/connect";
 import { MatchController } from "@/engine/controller";
-import { createConfig } from "@/game/config";
 import { errorText } from "@/game/format";
 import { buildMatchUpload } from "@/game/match-upload";
 import { enqueueMatchUpload, flushMatchOutbox } from "@/storage/match-outbox";
 import { readStoredMatch, writeStoredMatch, type StoredMatch } from "@/storage/matches";
 
-type Runtime = { engine: EngineWorker; catalog: Catalog; squads: TeamView[] };
+type Runtime = { engine: EngineWorker; catalog: Catalog };
 type ActiveMatch = { id: string; controller: MatchController; stopAutosave?: () => void };
 type GameContext = {
   runtime: Runtime;
@@ -58,30 +57,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const pitch = catalog.pitches[0];
         if (!first || !second || !ground || !pitch)
           throw new Error("The bundled catalog is incomplete.");
-        const preview = await connection.create(
-          createConfig(catalog, {
-            rules: "ipl",
-            team: first.short,
-            opponent: second.short,
-            controller: "ai",
-            ground: ground.name,
-            pitch: pitch.key,
-            pitchProfile: pitch.profile,
-            weather: { temperature_c: 29, pressure_hpa: 1008, humidity: 0.62, cloud_cover: 0.15, wind_speed_ms: 3, wind_toward_deg: 40, dew: 0.35 },
-            seed: "0",
-            lineups: {},
-            keepers: {},
-            captains: {},
-          }),
-        );
-        let squads: TeamView[];
-        try {
-          squads = (await preview.view()).teams;
-        } finally {
-          await preview.dispose();
-        }
         if (!cancelled) {
-          setRuntime({ engine: connection, catalog, squads });
+          setRuntime({ engine: connection, catalog });
           const stored = readStoredMatch();
           setSavedMatch(stored);
           const routeId = /^\/match\/([^/]+)$/.exec(initialPath.current)?.[1];

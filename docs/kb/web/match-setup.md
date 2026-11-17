@@ -6,7 +6,7 @@ kind: feature
 summary: The /new flow by format (IPL: match → pitch → toss → team sheet after the toss; fixed-XI formats: match → playing XI → pitch), the format choice, the team sheet dialog with substitutes, the PlayingXi drag/keyboard editor, the PitchWorkshop (presets, materials, brush patches, groundstaff actions, weather), squad cards, and the toss ceremony.
 sources: [apps/web/src/components/panels/team-sheet-panel.tsx, apps/web/src/components/panels/match-setup.tsx, apps/web/src/components/panels/playing-xi.tsx, apps/web/src/components/panels/setup-toast.tsx, apps/web/src/components/panels/squad.tsx, apps/web/src/components/panels/pitch-workshop.tsx, apps/web/src/components/panels/toss-panel.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/components/engine-lab.tsx, apps/web/src/game/config.ts, apps/web/src/game/pitch-material.ts, apps/web/src/app/globals.css]
 related: [engine.formats, engine.impact-player, web.visual-design, engine.players-content, engine.pitch, engine.ball-weather-ground, web.architecture, data.content-files]
-updated: 2026-11-01
+updated: 2026-11-12
 ---
 
 # Match setup (`/new`)
@@ -33,9 +33,10 @@ A `SetupProgress` step tracker (Match → Playing XI → Pitch → Toss, with
 1. **Match:** your team, the opponent, who you control (`human`/`ai` for
    your side; the opponent is always AI, `controllers: [setup.controller, "ai"]`),
    ground, pitch preset, and seed (random by default via
-   `crypto.getRandomValues`, editable for reproducibility). Squad previews
-   (`Squad`) and the **Resume** card for a stored match appear only on this
-   step. **A side can never play itself:** the Opponent list leaves out your
+   `crypto.getRandomValues`, editable for reproducibility). The **Resume**
+   card for a stored match appears only on this step. Squad preview cards are
+   not shown on `/new`; the full roster remains available in the XI or
+   post-toss team-sheet editor. **A side can never play itself:** the Opponent list leaves out your
    team, and choosing the current opponent as your team swaps the sides.
    "Select playing XIs" asks the engine to validate the match with the
    catalog XIs (`checkMatch`), so seed and team problems show inline on this
@@ -76,7 +77,7 @@ carries `setup-<step>`).** The match and XI steps lead with their controls:
 - The heading shrinks to one line beside the step tracker, without the
   eyebrow or the T20 badge.
 - On the match step, the whole form and *Select playing XIs* sit above the
-  fold. Squad previews follow below as optional reading.
+  fold. The setup step contains no squad preview cards.
 - On the XI step, each player is one line: name and role, then BAT, BWL and
   FLD side by side, then the controls, with ↑ and ↓ beside each other.
   Reserves are capped at 200 px. The footer (*← Match setup* and *Continue
@@ -148,6 +149,10 @@ sheet.
 - The other side's sheet is not visible until both are in; the copy says so.
 
 ## Squad cards (`squad.tsx`)
+
+The squad preview cards are not rendered on `/new`. The component remains
+available for other contexts; roster selection remains in `PlayingXi` and
+the post-toss team-sheet dialog.
 
 These show name, role, batting hand, bowling label and rating bars. The
 owner chose bars, and each bar's accessible name exposes its value. The

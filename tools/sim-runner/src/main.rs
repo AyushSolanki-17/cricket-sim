@@ -3,7 +3,8 @@
 //!
 //! ```text
 //! cargo run --release -p sim-runner -- play  [--seed N] [--pitch flat|turner|green|bouncy] [--ground chinnaswamy|wankhede|chepauk] [--rules ipl|t20i] [--quiet] [--json FILE]
-//! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...] [--rules ...] [--fixed-xi]
+//! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...] [--rules ...] [--fixed-xi] [--short-ball]
+//! cargo run --release -p sim-runner -- learn [--n 5000] [--seed N]
 //! cargo run --release -p sim-runner -- ingest [--dir exports/archive] [--json FILE]
 //! ```
 
@@ -11,13 +12,15 @@ use cts_engine::batting::contact::ContactKind;
 use cts_engine::batting::Shot;
 use cts_engine::commentary::{dismissal_mode, line_for};
 use cts_engine::content::TeamSpec;
+use cts_engine::delivery::DeliveryIntent;
 use cts_engine::delivery::LengthBand;
 use cts_engine::environment::Weather;
 use cts_engine::ground::{Ground, GroundSpec};
 use cts_engine::pitch::PitchProfile;
+use cts_engine::rng::Rng;
 use cts_engine::rules::{presets, SheetTiming};
 use cts_engine::scorecard::innings_card;
-use cts_engine::sim::{Match, MatchResult, MatchSetup};
+use cts_engine::sim::{Match, MatchResult, MatchSetup, Next};
 use cts_engine::tactics::Phase;
 use cts_engine::tracking::{
     deviation_degrees, standard_swing_degrees, swing_curvature, swing_degrees, STANDARD_FLIGHT,
@@ -40,6 +43,9 @@ struct Args {
     fixed_xi: bool,
     quiet: bool,
     explore: bool,
+    /// `batch`: the chasing side's pace bowlers bowl every ball short (10 m)
+    /// at middle stump at full effort, the plan that beat the AI in play.
+    short_ball: bool,
     json: Option<PathBuf>,
     data: PathBuf,
     /// Archive files for `ingest`, as written by `pnpm archive:fetch`.
@@ -58,6 +64,7 @@ fn parse() -> Result<Args, String> {
         fixed_xi: false,
         quiet: false,
         explore: false,
+        short_ball: false,
         json: None,
         data: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
         dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../exports/archive"),
@@ -76,6 +83,7 @@ fn parse() -> Result<Args, String> {
             "--quiet" => a.quiet = true,
             "--fixed-xi" => a.fixed_xi = true,
             "--explore" => a.explore = true,
+            "--short-ball" => a.short_ball = true,
             other => return Err(format!("unknown flag {other}")),
         }
     }
@@ -113,6 +121,75 @@ fn setup(a: &Args, seed: u64) -> Result<MatchSetup, String> {
     )
 }
 
+/// Plays a match like [`Match::play`], except that `bowl` picks every
+/// delivery (it may start from `m.ai_delivery()`).
+fn play_with(m: &mut Match, mut bowl: impl FnMut(&Match) -> DeliveryIntent) -> MatchResult {
+    loop {
+        match m.next() {
+            Next::Toss => {
+                let choice = m.ai_toss_choice();
+                m.elect(choice).expect("toss pending");
+            }
+            Next::TeamSheets => {
+                let sheets = [m.ai_team_sheet(0), m.ai_team_sheet(1)];
+                m.submit_sheets(sheets).expect("AI sheets are valid");
+            }
+            Next::Bowler => {
+                m.ai_substitutions(&[0, 1]);
+                if m.next() != Next::Bowler {
+                    continue;
+                }
+                let b = m.ai_bowler();
+                m.start_over(b).expect("AI picks an eligible bowler");
+            }
+            Next::Delivery => {
+                m.ai_substitutions(&[0, 1]);
+                if m.next() != Next::Delivery {
+                    continue;
+                }
+                let (bi, running) = m.ai_batting();
+                let intent = bowl(m);
+                m.deliver(m.ai_field(), intent, bi, running);
+            }
+            Next::Complete => return m.result.clone().expect("complete"),
+        }
+    }
+}
+
+/// The plan that beat the AI in play: in the second innings every pace ball
+/// is short (10 m) at middle stump at full effort. Spinners bowl as usual.
+fn short_ball_plan(m: &Match) -> DeliveryIntent {
+    let mut intent = m.ai_delivery();
+    if m.innings.len() == 2 && intent.family.is_pace() {
+        intent.length_m = 10.0;
+        intent.line_m = 0.0;
+        intent.effort = 1.0;
+        intent.label = "short at middle stump".into();
+    }
+    intent
+}
+
+/// Share of `learn` deliveries bowled at a random length and line.
+const EXPLORE_BOWLING: f64 = 0.4;
+
+/// `learn`'s bowling: mostly the AI's plan, but often a random length and
+/// line, so that every cell of the table sees balls. AI bowlers alone almost
+/// never pitch it 9.5–11.5 m, which left batters guessing against it.
+fn explore_bowling(m: &Match, rng: &mut Rng) -> DeliveryIntent {
+    let mut intent = m.ai_delivery();
+    if rng.f64() < EXPLORE_BOWLING {
+        intent.length_m = if intent.family.is_pace() {
+            rng.uniform(1.0, 14.0)
+        } else {
+            // Spin lengths are scaled by 1.4 in the table: 1–12.6 m pace-equivalent.
+            rng.uniform(0.7, 9.0)
+        };
+        intent.line_m = rng.uniform(-0.5, 0.7);
+        intent.label = "explore".into();
+    }
+    intent
+}
+
 fn play(a: &Args) -> Result<(), String> {
     let mut s = setup(a, a.seed)?;
     if a.explore {
@@ -120,7 +197,11 @@ fn play(a: &Args) -> Result<(), String> {
     }
     let mut m = Match::new(s)?;
     let t0 = Instant::now();
-    let result = m.play();
+    let result = if a.short_ball {
+        play_with(&mut m, short_ball_plan)
+    } else {
+        m.play()
+    };
     let elapsed = t0.elapsed();
     let teams = &m.setup.teams;
     println!(
@@ -219,6 +300,8 @@ struct Agg {
     economy: BTreeMap<String, (f64, f64, f64)>,
     /// Liveliness the batters read → balls.
     reads: BTreeMap<String, f64>,
+    /// `--short-ball`: the planted balls' shot → (balls, runs, outs).
+    short_ball: BTreeMap<String, (f64, f64, f64)>,
 }
 
 fn mean(v: &[f64]) -> f64 {
@@ -237,7 +320,11 @@ fn batch(a: &Args) -> Result<(), String> {
             a,
             a.seed.wrapping_mul(1_000_003).wrapping_add(i as u64),
         )?)?;
-        let res = m.play();
+        let res = if a.short_ball {
+            play_with(&mut m, short_ball_plan)
+        } else {
+            m.play()
+        };
         g.first.push(m.innings[0].runs as f64);
         g.second.push(m.innings[1].runs as f64);
         g.wickets.push(m.innings[0].wickets as f64);
@@ -263,6 +350,29 @@ fn batch(a: &Args) -> Result<(), String> {
             }
         }
         for r in &m.records {
+            if r.intent.label == "short at middle stump" {
+                let target = m.innings[0].runs as f64 + 1.0;
+                let (runs, _, balls) = r.score_after;
+                let before = runs as f64 - r.adjudication.batter_runs as f64;
+                let rrr = 6.0 * (target - before) / (120.0 - balls as f64 + 1.0).max(1.0);
+                // The chase's required rate before the ball.
+                let band = if rrr < 8.0 {
+                    "rrr<8"
+                } else if rrr < 11.0 {
+                    "rrr8-11"
+                } else if rrr < 14.0 {
+                    "rrr11-14"
+                } else {
+                    "rrr14+"
+                };
+                let e = g
+                    .short_ball
+                    .entry(format!("{band} {:?}", r.decision.shot))
+                    .or_default();
+                e.0 += 1.0;
+                e.1 += r.adjudication.batter_runs as f64;
+                e.2 += r.adjudication.wicket.is_some_and(|w| w.batter == r.striker) as u32 as f64;
+            }
             let teams = &m.setup.teams;
             let bowler = teams[m.innings[r.innings].bowling].player(r.bowler);
             let prof = bowler.bowling.as_ref().unwrap();
@@ -327,7 +437,11 @@ fn batch(a: &Args) -> Result<(), String> {
                 .map(|p| LengthBand::classify(p, spin) as usize)
                 .unwrap_or(0);
             g.shot_len.entry(format!("{:?}", d.shot)).or_default()[band] += 1.0;
-            if !spin && r.flight.line_at_stumps.is_some_and(|l| (0.17..0.6).contains(&l)) {
+            if !spin
+                && r.flight
+                    .line_at_stumps
+                    .is_some_and(|l| (0.17..0.6).contains(&l))
+            {
                 let o = &mut g.outside_off;
                 o[0] += 1.0;
                 o[1] += (d.shot == Shot::Slog) as u32 as f64;
@@ -399,7 +513,10 @@ fn batch(a: &Args) -> Result<(), String> {
                 .abs();
                 g.std_swing.1 += 1.0;
             }
-            let f = g.family_angles.entry(format!("{:?}", r.intent.family)).or_default();
+            let f = g
+                .family_angles
+                .entry(format!("{:?}", r.intent.family))
+                .or_default();
             f[0] += swing_degrees(r.release.pos.x, pitched, r.flight.air_movement).abs();
             f[1] += deviation_degrees(pitched, r.flight.pitch_movement).abs();
             f[2] += swing_curvature(r.release.pos.x, pitched, r.flight.air_movement).abs();
@@ -447,9 +564,11 @@ fn batch(a: &Args) -> Result<(), String> {
                 }
             }
             g.keeper[4] += r.adjudication.extras.byes as f64;
-            if r.adjudication.wicket.as_ref().is_some_and(|w| {
-                w.kind == cts_engine::rules::DismissalKind::Stumped
-            }) {
+            if r.adjudication
+                .wicket
+                .as_ref()
+                .is_some_and(|w| w.kind == cts_engine::rules::DismissalKind::Stumped)
+            {
                 g.keeper[5] += 1.0;
             }
         }
@@ -572,6 +691,42 @@ fn batch(a: &Args) -> Result<(), String> {
         100.0 * o[1] / o[0].max(1.0),
         100.0 * o[3] / o[2].max(1.0)
     );
+    if !g.short_ball.is_empty() {
+        let (b, r, w) = g
+            .short_ball
+            .values()
+            .fold((0.0, 0.0, 0.0), |a, v| (a.0 + v.0, a.1 + v.1, a.2 + v.2));
+        println!(
+            "short-ball plan: {b:.0} balls, {:.2} runs/ball, {:.3} outs/ball ({:.1} balls/wkt)",
+            r / b,
+            w / b,
+            b / w.max(1.0)
+        );
+        let mut bands: BTreeMap<&str, (f64, f64, f64)> = BTreeMap::new();
+        for (k, v) in &g.short_ball {
+            let e = bands.entry(k.split(' ').next().unwrap_or(k)).or_default();
+            e.0 += v.0;
+            e.1 += v.1;
+            e.2 += v.2;
+        }
+        for (k, (n, r, w)) in &bands {
+            println!(
+                "  {k:<10} balls {n:>6.0} runs/ball {:.2} out {:.3}",
+                r / n,
+                w / n
+            );
+        }
+        let mut rows: Vec<_> = g.short_ball.iter().collect();
+        rows.sort_by(|x, y| y.1 .0.total_cmp(&x.1 .0));
+        for (shot, (n, r, w)) in rows.into_iter().take(10) {
+            println!(
+                "  {shot:<16} {:>5.1}%  runs/ball {:>4.2}  out {:>5.1}%",
+                100.0 * n / b,
+                r / n,
+                100.0 * w / n
+            );
+        }
+    }
     println!("\neconomy:                     rpo  balls/wkt");
     for (k, (r, b, w)) in &g.economy {
         println!(
@@ -828,6 +983,7 @@ fn learn(a: &Args) -> Result<(), String> {
             fixed_xi: a.fixed_xi,
             quiet: true,
             explore: true,
+            short_ball: false,
             json: None,
             data: a.data.clone(),
             dir: a.dir.clone(),
@@ -836,7 +992,8 @@ fn learn(a: &Args) -> Result<(), String> {
         let mut s = setup(&args, args.seed)?;
         s.batting_policy = BattingPolicy::Explore;
         let mut m = Match::new(s)?;
-        m.play();
+        let mut rng = Rng::from_seed(args.seed ^ 0xB0_71_5E_ED);
+        play_with(&mut m, |m| explore_bowling(m, &mut rng));
         for r in &m.records {
             let bowler = m.setup.teams[m.innings[r.innings].bowling].player(r.bowler);
             let spin = bowler.bowling.as_ref().unwrap().style.is_spin();
@@ -915,7 +1072,9 @@ fn main() {
         "probe" => probe(&a),
         "learn" => learn(&a),
         "ingest" => ingest::ingest(&a.dir, a.json.as_deref()),
-        c => Err(format!("unknown command {c} (expected play, batch, probe, learn or ingest)")),
+        c => Err(format!(
+            "unknown command {c} (expected play, batch, probe, learn or ingest)"
+        )),
     });
     if let Err(e) = result {
         eprintln!("error: {e}");

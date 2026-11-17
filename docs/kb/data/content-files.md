@@ -3,10 +3,10 @@ id: data.content-files
 title: Data files — teams, grounds, shot knowledge
 area: data
 kind: reference
-summary: What lives in data/ (3 IPL 2026 team JSONs RCB/MI/CSK, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.
-sources: [data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/grounds/chinnaswamy.json, data/grounds/wankhede.json, data/grounds/chepauk.json, data/knowledge/shots.json, engine/src/content.rs]
+summary: What lives in data/ (5 IPL 2026 team JSONs RCB/MI/CSK/PBKS/GT, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.
+sources: [data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/teams/pbks.json, data/teams/gt.json, data/grounds/chinnaswamy.json, data/grounds/wankhede.json, data/grounds/chepauk.json, data/knowledge/shots.json, engine/src/content.rs]
 related: [engine.players-content, engine.ball-weather-ground, engine.shot-knowledge, web.match-setup]
-updated: 2026-11-01
+updated: 2026-11-12
 ---
 
 # Data files (`data/`)
@@ -23,15 +23,22 @@ browser).
 | `rcb.json` | Royal Challengers Bengaluru (IPL 2026) | RCB | 11 | 14 |
 | `mi.json` | Mumbai Indians (IPL 2026) | MI | 11 | 14 |
 | `csk.json` | Chennai Super Kings (IPL 2026) | CSK | 11 | 14 |
+| `pbks.json` | Punjab Kings (IPL 2026) | PBKS | 11 | 14 |
+| `gt.json` | Gujarat Titans (IPL 2026) | GT | 11 | 14 |
 
 - `Catalog.rules` lists the playing-condition presets (IPL playable, T20I
   disabled; see [engine/formats.md](../engine/formats.md)). They live in code
   (`rules/presets.rs`), not in `data/`.
-- Catalog order is RCB, MI, CSK, so the default setup is RCB vs MI. The
-  fictional Arabian Sea Mariners (MAR) and Deccan Thunder (DEC) were removed
-  on 2026-10-24.
+- Catalog order is RCB, MI, CSK, PBKS, GT, so the default setup remains RCB vs MI.
+  The fictional Arabian Sea Mariners (MAR) and Deccan Thunder (DEC) were removed
+  on 2026-10-24. The PBKS/GT files represent the post-replacement 2026 season
+  squads (including Ben Dwarshuis, Connor Esterhuizen and Kulwant Khejroliya).
 - `players` is the default XI **in batting order**. `reserves` holds the
   other contracted squad members, available in setup.
+- Each team's default XI and batting order matches its latest 2026 IPL
+  appearance: PBKS Match 68, MI Match 69, CSK Match 66, RCB final and GT
+  final. Captains and wicketkeepers are authored for those XIs; GT's XI has
+  four overseas players, within the IPL limit. Each squad has 25 players.
 - Player fields: `name`, `bats` ("Right"/"Left"), `overseas?`, `keeper?`,
   `batting` (snake_case `BatArchetype`), `batting_tier` (0–100),
   `fielding_tier` (default 65), `bowling? { arm, archetype (snake_case BowlArchetype), tier, natural_swing?, craft? }`,

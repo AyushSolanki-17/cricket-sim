@@ -20,7 +20,7 @@ const { EngineWorker } = await import("../dist/worker-client.js");
 test("catalog crosses the worker boundary", async () => {
   const engine = await EngineWorker.connect(fakeWorker);
   const catalog = await engine.catalog();
-  assert.deepEqual(catalog.teams.map((team) => team.short), ["RCB", "MI", "CSK"]);
+  assert.deepEqual(catalog.teams.map((team) => team.short), ["RCB", "MI", "CSK", "PBKS", "GT"]);
   assert.ok(catalog.grounds.length === 3);
   assert.ok(catalog.pitches.some((pitch) => pitch.key === "flat"));
 });

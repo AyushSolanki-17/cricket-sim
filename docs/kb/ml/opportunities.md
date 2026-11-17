@@ -6,7 +6,7 @@ kind: concept
 summary: Unbuilt ideas for machine-learning and deep-learning models in the simulator (win probability, a learned shot policy, a search- or RL-based captain, opponent modelling), ranked, with the constraints any model must respect; research notes, not implemented features.
 sources: [data/knowledge/shots.json, engine/src/batting/knowledge.rs, tools/sim-runner/src/main.rs, MASTER_SPEC.md]
 related: [engine.shot-knowledge, engine.tactics-ai, engine.determinism, api.saves, tools.sim-runner, overview.status, web.match-archive]
-updated: 2026-10-27
+updated: 2026-11-13
 ---
 
 # AI and ML opportunities (research backlog)
@@ -24,9 +24,12 @@ The engine already has one learned model. `data/knowledge/shots.json` is a
 tabular value model: `sim-runner learn` plays innings with uniform random
 shot choice (`BattingPolicy::Explore`) and records runs and outs in 3,960
 cells (pace/spin × liveliness × length × line × shot). Batters estimate
-each shot's value from those cells, shrunk toward a prior with
-`PRIOR_WEIGHT = 25`. In ML terms this is a contextual bandit with uniform
-exploration and Bayesian shrinkage. See
+each shot's value from those cells, shrunk toward the neighbouring lengths
+and lines and then the shot's overall rate, with `PRIOR_WEIGHT = 25` at each
+level. Since 2026-11-13 the bowlers explore too (40% of deliveries at a
+random length and line). In ML terms this is a contextual bandit with
+uniform exploration and hierarchical Bayesian shrinkage. Batters do not yet
+update it during a match ([plan](../../plans/in-match-adaptation.md)). See
 [shot knowledge](../engine/shot-knowledge.md).
 
 ## Candidate ideas (suggested order)

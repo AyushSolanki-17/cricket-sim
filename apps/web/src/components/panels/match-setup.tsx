@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MatchConfig } from "@cricket-sim/engine";
 import { useGame } from "@/components/game-provider";
-import { Squad } from "./squad";
 import { createConfig, picksAfterToss, randomSeed } from "@/game/config";
 import type { Setup } from "@/game/config";
 import { errorText, formatLabel } from "@/game/format";
@@ -70,10 +69,6 @@ export function MatchSetup() {
   const afterToss = picksAfterToss(rules);
   const steps = afterToss ? SHEET_AFTER_TOSS_STEPS : FIXED_XI_STEPS;
   const label = formatLabel(rules);
-  const squad = runtime.squads.find((team) => team.short === setup.team);
-  const opposition = runtime.squads.find(
-    (team) => team.short === setup.opponent,
-  );
   function update<K extends keyof Setup>(key: K, value: Setup[K]) {
     setSetup((current) => ({ ...current, [key]: value }));
     setError(null);
@@ -360,16 +355,6 @@ export function MatchSetup() {
         <div><p className="eyebrow">MATCH SAVED ON THIS DEVICE</p><strong>{savedMatch.saved.config.teams[0].name} vs {savedMatch.saved.config.teams[1].name}</strong><span>Saved {new Date(savedMatch.savedAt).toLocaleString()}</span></div>
         <button className="primary" onClick={async () => { setBusy(true); setError(null); try { await resume(); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); } }}>Resume match ↗</button>
       </section>}
-      {setupStep === "match" && <>
-        <div className="section-heading">
-          <h2>Squad previews</h2>
-          <span>{afterToss ? "You name your XI and up to five substitutes after the toss." : "You will pick each playing XI on the next screen."}</span>
-        </div>
-        <div className="squads">
-          {squad && <Squad team={squad} />}
-          {opposition && <Squad team={opposition} opponent />}
-        </div>
-      </>}
     </main>
   );
 }

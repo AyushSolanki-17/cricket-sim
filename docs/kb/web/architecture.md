@@ -6,7 +6,7 @@ kind: concept
 summary: How apps/web is wired — Next.js routes, client-only GameProvider (worker lifecycle, start/resume/leave, autosave), the framework-free MatchController state machine and event queue, the presentation clock, and styling.
 sources: [apps/web/package.json, apps/web/src/app/layout.tsx, apps/web/src/components/client-game.tsx, apps/web/src/components/game-provider.tsx, apps/web/src/engine/controller.ts, apps/web/src/engine/connect.ts, apps/web/next.config.ts, apps/web/src/engine/engine.worker.ts, apps/web/src/game/playback.ts, apps/web/src/game/timeline.ts]
 related: [api.wasm-ts-package, web.live-match, web.match-setup, web.analysis-saves-exports, overview.invariants, web.match-archive]
-updated: 2026-11-01
+updated: 2026-11-12
 ---
 
 # Web app architecture
@@ -56,10 +56,9 @@ after the network has disconnected.
 
 ## `GameProvider` (`components/game-provider.tsx`)
 
-- On mount: connect, then `engine.catalog()`. It creates a preview session to
-  resolve the squads' actual generated players (`TeamView`s), so the UI never
-  duplicates Rust player generation, and disposes it straight away.
-- Context: `{ runtime: {engine, catalog, squads}, active: {id, controller, stopAutosave}, savedMatch, start(config), resume(), leave() }`.
+- On mount: connect and read `engine.catalog()`. Setup no longer creates a
+  preview match session because `/new` does not render generated squad cards.
+- Context: `{ runtime: {engine, catalog}, active: {id, controller, stopAutosave}, savedMatch, start(config), resume(), leave() }`.
 - `start(config)`: `engine.create`, wrap it in a `MatchController` with
   perspective `{type:"team", team: humanIndex}` (spectator if there is no
   human), apply the `prefers-reduced-motion` setting, run the first

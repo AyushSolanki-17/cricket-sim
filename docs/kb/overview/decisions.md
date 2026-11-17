@@ -6,7 +6,7 @@ kind: decisions
 summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
 sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
 related: [overview.project, overview.architecture, overview.invariants, overview.status]
-updated: 2026-11-01
+updated: 2026-11-13
 ---
 
 # Decision log
@@ -30,6 +30,7 @@ of deleting it.
 | 2026-10-28 | Formats are modular: `MatchFormat` (T20/ODI/Test) for the shape of a match, `Ruleset` presets for each competition. Only the IPL preset is **playable**; a T20I preset exists but is **disabled** | Owner's request (MASTER_SPEC §4: no one competition's regulations as universal law). Rejected: making T20I playable now (uncalibrated) |
 | 2026-10-28 | IPL sides name XI + 5 substitutes **after the toss** (IPL only; other formats keep the pre-toss XI) | Owner's choice: the real IPL procedure. Rejected: pre-toss sheets for IPL (simpler, not the rule) |
 | 2026-10-28 | The fielding side may bring on the Impact Player **mid-over at a wicket**; someone else finishes the over | Owner's choice: the full real rule. Rejected: limiting the fielding side to between overs |
+| 2026-11-12 | Every default XI follows its team's latest 2026 IPL appearance, including batting order, captain and wicketkeeper; `/new` omits squad preview cards | The catalog XI gives a credible batting order and must pass IPL overseas validation; the full 25-player roster stays available in team selection. Rejected: showing only the provisional XI under a squad heading, which looked incomplete |
 
 ## Architecture
 
@@ -82,6 +83,7 @@ of deleting it.
 | 2026-11-01 | Bowler quotas count **balls**; an interrupted over is resumed by another bowler (not the previous over's, not the Impact Player), no maiden for a shared over, the finisher cannot bowl the next over | Needed for the mid-over Impact Player (Laws 17.8). With whole overs the result equals the old over count, so outcomes did not change |
 | 2026-11-01 | A wicketkeeper can only be replaced by a wicketkeeper | Keeping skill is built into a keeper player; rebuilding a mid-match keeper was rejected |
 | 2026-11-01 | AI Impact Player: name bowlers as subs when batting first and batters when chasing; swap only at the second-innings start, ≥ 8 skill points better, never captain or keeper. `MODEL_VERSION` → `physics-0.6` | The pattern IPL sides settled on. Second innings +4.1 runs, chase wins 50% → 56% (200 matches). Rejected for now: in-play swaps, reshaping the XI around the sub |
+| 2026-11-13 | `sim-runner learn` also explores **bowling**: 40% of deliveries keep the AI's family at a random length (pace 1–14 m, spin 0.7–9 m) and line. `ShotKnowledge::estimate` shrinks a cell towards the same shot at the **adjacent lengths and lines** (themselves shrunk to the shot's overall rate) instead of straight to the overall rate. `MODEL_VERSION` → `physics-0.7` | A human beat the AI by bowling 10 m at middle stump, a length AI bowlers never bowl: 0.2% of pace samples, so batters used good-length slog numbers there. Kept: blind slogging stays rewarding on good-length balls (owner's wish). Rejected: making the AI field or chase aggression compensate (they do not fix the missing experience), and fully uniform bowling in `learn` (it would starve the common cells real matches use). The simulated short-ball plan was found not to be a general exploit (about 2 runs a ball against the AI); in-match adaptation is planned, not built |
 
 ## UI
 

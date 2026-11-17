@@ -108,7 +108,10 @@ fn replay(saved: &SavedMatch) -> Result<Replayed, String> {
             let decision = waiting
                 .iter()
                 .find(|d| d.answered_by(command))
-                .ok_or(format!("command {} answers nothing waiting", decisions.len() + 1))?;
+                .ok_or(format!(
+                    "command {} answers nothing waiting",
+                    decisions.len() + 1
+                ))?;
             decisions.push(HumanDecision {
                 kind: kind(decision, command),
                 followed: follows(decision, command),
