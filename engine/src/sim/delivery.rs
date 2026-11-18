@@ -28,8 +28,8 @@ use crate::environment::Weather;
 use crate::events::*;
 use crate::fielding::FieldSetting;
 use crate::fielding::{
-    catch_probability, direct_hit_probability, find_interception, pickup_probability,
-    spill_velocity, throw_time, time_to_cover, Fielder, InterceptKind,
+    catch_probability, direct_hit_probability, find_interception, label_for, named_spots,
+    pickup_probability, spill_velocity, throw_time, time_to_cover, Fielder, InterceptKind,
 };
 use crate::geometry::*;
 use crate::ground::{Ground, GroundView};
@@ -114,6 +114,7 @@ const KEEPER_SHUFFLE_MAX: f64 = 1.5;
 fn build_fielders<'a>(
     field: &FieldSetting,
     positions: &[Vec2],
+    spots: &[(&'static str, Vec2)],
     team: &'a Team,
     keeper_pos: Vec2,
     bowler: &'a Player,
@@ -134,6 +135,9 @@ fn build_fielders<'a>(
                 .player
                 .and_then(|id| team.players.iter().find(|p| p.id == id))
                 .unwrap_or_else(|| pool.next().expect("nine fielders"));
+            // Named for the spot they stand on, not the placement's name,
+            // which goes stale when the captain drags a fielder.
+            let label = label_for(&place.name, *pos, spots);
             // Fielders in the ring walk in as the ball is bowled: closer and already moving.
             let walk_in = pos.len() > 12.0 && inside_inner_circle(*pos);
             let pos = if walk_in {
@@ -143,7 +147,7 @@ fn build_fielders<'a>(
             };
             Fielder {
                 id: p.id,
-                label: place.name.clone(),
+                label,
                 pos,
                 skills: &p.fielding,
                 physical: &p.physical,
@@ -707,6 +711,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     );
     let feet = commit(&perception, striker, premeditated, bi.feet, &mut frw);
     let field_world = field.world_positions(hand, &rope);
+    let named = named_spots(hand, &rope);
     let spots: Vec<FielderSpot> = field_world
         .iter()
         .map(|p| world_to_polar(*p, hand))
@@ -776,6 +781,7 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     let mut fielders = build_fielders(
         field,
         &field_world,
+        &named,
         ctx.bowling,
         keeper_pos,
         bowler,

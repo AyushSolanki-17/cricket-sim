@@ -26,7 +26,7 @@ back. Times are seconds from release. The ground never flips;
 | `ball: [BallKey{t,x,y,z}]` | Keyframes every 20–40 ms, plus every bounce and contact; **interpolate linearly** |
 | `bounces: [Mark{t,x,y}]` | Pitch bounces |
 | `contact: Option<ContactMark>` | Where and when bat met ball, and the `ContactKind` |
-| `fielders: [FielderTrack]` | All 11 fielders: `player`, `position` name, `start`, `moves: [FielderMove{t0,t1,to,action}]`. Actions are chase, catch, drop, field, dive, misfield, gather |
+| `fielders: [FielderTrack]` | All 11 fielders: `player`, `position` name (the spot they stand on; see [fielding](fielding-running.md)), `start`, `moves: [FielderMove{t0,t1,to,action}]`. Actions are chase, catch, drop, field, dive, misfield, gather |
 | `batters: [BatterTrack]` | Striker then non-striker: `start`, `legs: [RunLeg]` |
 | `throw: Option<ThrowMark>` | The throw back: player, `t0`, `t1`, `from`, `to` |
 
