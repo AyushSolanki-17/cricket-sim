@@ -6,7 +6,7 @@ kind: feature
 summary: Field placements (27 named positions, batter-polar), field legality checks, the interception race, catch/pickup/throw/direct-hit formulas, keeper and bowler specifics, and the run-decision race model.
 sources: [engine/src/fielding/mod.rs, engine/src/running.rs, engine/src/sim/delivery.rs, engine/src/rules/mod.rs]
 related: [engine.tactics-ai, engine.rules, overview.coordinates, web.decision-panels, engine.delivery-pipeline]
-updated: 2026-10-26
+updated: 2026-11-18
 ---
 
 # Fields, fielding and running
@@ -54,6 +54,22 @@ failure returns a human-readable reason, which reaches the UI as
 `illegal_field { reason }` or `FieldPreview.problem`.
 
 Presets live in `tactics::field_presets()`. See [tactics-ai.md](tactics-ai.md).
+
+### Naming a fielder (`fielding::label_for`, 2026-11-18)
+
+A fielder's name (`FielderTrack.position`, the `at <spot>` in commentary
+such as "Dropped by X at cover!") comes from where they stand, not from the
+placement name. A fielder within 3 m (`STAND_TOLERANCE_M`) of their own
+placement's spot keeps that name. One the captain has dragged further away
+takes the name of the nearest standard spot, so a man dragged to long-off is
+no longer called "cover". Spots come from `named_spots`, which covers all 27
+names in `position()` (`LABELLED`), not the 24-name `NAMED` list the AI
+picks from. Labels are strings only: they do not change any outcome, but they
+are stored in the record, so the state hash of a ball with a dragged fielder
+changes. Rejected: renaming in the web app (it has no named-spot list, and
+the engine must not duplicate it), and naming every fielder by the nearest
+spot (AI fields sit a little off their names, so it changed names the AI
+tests rely on).
 
 ## Fielding a ball (the interception race)
 

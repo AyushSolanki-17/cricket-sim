@@ -118,6 +118,72 @@ pub fn positions_near(angle: f64, deep: bool) -> Vec<Placement> {
     out
 }
 
+/// Every name `position` knows, for naming fielders. `NAMED` is the smaller set
+/// the AI picks from, so it is not used here.
+const LABELLED: &[&str] = &[
+    "slip",
+    "second slip",
+    "gully",
+    "point",
+    "backward point",
+    "cover",
+    "extra cover",
+    "mid-off",
+    "mid-on",
+    "midwicket",
+    "square leg",
+    "backward square",
+    "short fine leg",
+    "short third",
+    "short leg",
+    "silly point",
+    "leg slip",
+    "third man",
+    "deep point",
+    "deep cover",
+    "long-off",
+    "long-on",
+    "cow corner",
+    "deep midwicket",
+    "deep square",
+    "deep backward square",
+    "fine leg",
+];
+
+/// Each standard position resolved to a ground point for this batter and ground.
+pub fn named_spots(hand: Handedness, rope: &dyn Fn(f64) -> f64) -> Vec<(&'static str, Vec2)> {
+    let all = FieldSetting::from_names("", false, LABELLED);
+    LABELLED
+        .iter()
+        .copied()
+        .zip(all.world_positions(hand, rope))
+        .collect()
+}
+
+/// How far (m) a fielder can stand from their named spot and still be called by
+/// its name. Field placements are approximate, so small moves keep the name.
+pub const STAND_TOLERANCE_M: f64 = 3.0;
+
+/// The name of the standard position nearest to a ground point.
+pub fn nearest_spot_name(p: Vec2, spots: &[(&'static str, Vec2)]) -> &'static str {
+    spots
+        .iter()
+        .min_by(|a, b| a.1.dist(p).total_cmp(&b.1.dist(p)))
+        .map(|(name, _)| *name)
+        .expect("named positions")
+}
+
+/// The name a fielder is called by when they stand at `at`. A fielder placed
+/// at `name`'s own spot (within `STAND_TOLERANCE_M`) keeps that name. One the
+/// captain has dragged away is named for the spot they now stand on, so
+/// commentary does not say "at cover" for a man at long-off.
+pub fn label_for(name: &str, at: Vec2, spots: &[(&'static str, Vec2)]) -> String {
+    match spots.iter().find(|(n, _)| *n == name) {
+        Some((_, own)) if own.dist(at) <= STAND_TOLERANCE_M => name.to_string(),
+        _ => nearest_spot_name(at, spots).to_string(),
+    }
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldSetting {
@@ -471,5 +537,23 @@ mod tests {
         );
         assert!(bad.check(Handedness::Right, &rope, 2, 2).is_err());
         assert!(bad.check(Handedness::Left, &rope, 5, 2).is_ok());
+    }
+
+    #[test]
+    fn a_dragged_fielder_is_named_for_where_they_stand() {
+        let rope = |_: f64| 70.0;
+        let spots = named_spots(Handedness::Right, &rope);
+        // A preset fielder stands exactly on its own spot, so keeps its name.
+        let cover = position("cover");
+        let cover_at = polar_to_world(cover.angle, cover.dist, Handedness::Right);
+        assert_eq!(label_for("cover", cover_at, &spots), "cover");
+        // Dragged out to where long-off stands, the fielder is now long-off.
+        let long_off = position("long-off");
+        let long_off_at = polar_to_world(
+            long_off.angle,
+            rope(long_off.angle) - 3.5,
+            Handedness::Right,
+        );
+        assert_eq!(label_for("cover", long_off_at, &spots), "long-off");
     }
 }
