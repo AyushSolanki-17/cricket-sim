@@ -1,0 +1,305 @@
+{
+  "name": "Sunrisers Hyderabad (IPL 2026)",
+  "short": "SRH",
+  "captain": "Pat Cummins",
+  "players": [
+    {
+      "name": "Travis Head",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 80,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Abhishek Sharma",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 78,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 62
+      }
+    },
+    {
+      "name": "Aniket Verma",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Heinrich Klaasen",
+      "bats": "Right",
+      "batting": "power_hitter",
+      "batting_tier": 78,
+      "fielding_tier": 65,
+      "overseas": true,
+      "keeper": true
+    },
+    {
+      "name": "Nitish Kumar Reddy",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 66,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 62
+      }
+    },
+    {
+      "name": "Liam Livingstone",
+      "bats": "Right",
+      "batting": "power_hitter",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Harsh Dubey",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 55,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 50
+      }
+    },
+    {
+      "name": "Pat Cummins",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 80
+      }
+    },
+    {
+      "name": "Harshal Patel",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "death_specialist",
+        "tier": 72
+      }
+    },
+    {
+      "name": "Zeeshan Ansari",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 60
+      }
+    },
+    {
+      "name": "Jaydev Unadkat",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 66
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Smara Ravichandran",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Ishan Kishan",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 74,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Kamindu Mendis",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Brydon Carse",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 68
+      }
+    },
+    {
+      "name": "Eshan Malinga",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Shivang Kumar",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 50,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Salil Arora",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Sakib Hussain",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 55
+      }
+    },
+    {
+      "name": "Onkar Tarmale",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Amit Kumar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Praful Hinge",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 55
+      }
+    },
+    {
+      "name": "Krains Fuletra",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 50,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 48
+      }
+    },
+    {
+      "name": "Shivam Mavi",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "express_pace",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Jack Edwards",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 50
+      }
+    }
+  ]
+}

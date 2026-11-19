@@ -4,9 +4,9 @@ title: Players, archetypes and squad content
 area: engine
 kind: feature
 summary: Player attribute model (0–100 skills, technique tendencies, physical, bowling profile), how content.rs generates players from archetype + tier specs, heights and release height, part-time bowlers, roles, XI validation and the catalog.
-sources: [engine/src/players.rs, engine/src/content.rs, data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/teams/pbks.json, data/teams/gt.json]
+sources: [engine/src/players.rs, engine/src/content.rs, data/teams/rcb.json, data/teams/mi.json, data/teams/csk.json, data/teams/pbks.json, data/teams/gt.json, data/teams/kkr.json, data/teams/dc.json, data/teams/lsg.json, data/teams/rr.json, data/teams/srh.json]
 related: [data.content-files, engine.bowling, engine.batting, web.match-setup, engine.tactics-ai]
-updated: 2026-11-12
+updated: 2026-11-19
 ---
 
 # Players, archetypes and squad content
@@ -138,10 +138,13 @@ toss.
 ## Catalog (`content::catalog()`)
 
 Embedded at compile time with `include_str!`. Teams are rcb (RCB), mi (MI),
-csk (CSK), pbks (PBKS) and gt (GT). All five 2026 default XIs and batting
-orders match each side's latest 2026 IPL appearance. Captains and
-wicketkeepers are authored for those XIs; the GT XI has four overseas
-players. Each team has 11 default players and 14 reserves. See
+csk (CSK), pbks (PBKS), gt (GT), kkr (KKR), dc (DC), lsg (LSG), rr (RR) and
+srh (SRH). The first five 2026 default XIs and batting orders match each
+side's latest 2026 IPL appearance. Captains and wicketkeepers are authored
+for those XIs; the GT XI has four overseas players. The KKR, DC, LSG, RR and
+SRH squads are provisional (December 2025 lists, estimated ratings and
+handedness); their XIs are picks, not 2026 XIs. Each team has 11 default
+players and 14 reserves. See
 [data/content-files.md](../data/content-files.md).
 Grounds are Chinnaswamy, Wankhede and Chepauk. Pitches are the four presets.
 

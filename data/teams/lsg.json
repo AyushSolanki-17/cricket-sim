@@ -1,0 +1,301 @@
+{
+  "name": "Lucknow Super Giants (IPL 2026)",
+  "short": "LSG",
+  "captain": "Rishabh Pant",
+  "players": [
+    {
+      "name": "Aiden Markram",
+      "bats": "Right",
+      "batting": "accumulator",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Mitchell Marsh",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 74,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 60
+      }
+    },
+    {
+      "name": "Rishabh Pant",
+      "bats": "Left",
+      "batting": "power_hitter",
+      "batting_tier": 80,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Nicholas Pooran",
+      "bats": "Left",
+      "batting": "power_hitter",
+      "batting_tier": 78,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Ayush Badoni",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Abdul Samad",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Wanindu Hasaranga",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 66,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 74
+      }
+    },
+    {
+      "name": "Shahbaz Ahmad",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 58,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Digvesh Rathi",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 60
+      }
+    },
+    {
+      "name": "Mayank Yadav",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 78
+      }
+    },
+    {
+      "name": "Avesh Khan",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Mohammed Shami",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 80
+      }
+    },
+    {
+      "name": "Josh Inglis",
+      "bats": "Right",
+      "batting": "power_hitter",
+      "batting_tier": 66,
+      "fielding_tier": 65,
+      "overseas": true,
+      "keeper": true
+    },
+    {
+      "name": "David Miller",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Anrich Nortje",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 78
+      }
+    },
+    {
+      "name": "Matthew Breetzke",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 64,
+      "fielding_tier": 65,
+      "overseas": true,
+      "keeper": true
+    },
+    {
+      "name": "Mukul Choudhary",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 55,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Mohsin Khan",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 60
+      }
+    },
+    {
+      "name": "Naman Tiwari",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 55
+      }
+    },
+    {
+      "name": "Arjun Tendulkar",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 56
+      }
+    },
+    {
+      "name": "Himmat Singh",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Akshat Raghuvanshi",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 55,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Akash Singh",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "express_pace",
+        "tier": 60
+      }
+    },
+    {
+      "name": "Prince Yadav",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "medium_cutters",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Arshin Kulkarni",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 48
+      }
+    }
+  ]
+}

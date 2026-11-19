@@ -82,13 +82,18 @@
       "title": "Data files — teams, grounds, shot knowledge",
       "area": "data",
       "kind": "reference",
-      "summary": "What lives in data/ (5 IPL 2026 team JSONs RCB/MI/CSK/PBKS/GT, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
+      "summary": "What lives in data/ (10 IPL team JSONs RCB/MI/CSK/PBKS/GT/KKR/DC/LSG/RR/SRH, 3 real ground JSONs Chinnaswamy/Wankhede/Chepauk, learned shots.json), their schemas, how they are embedded, and rules for editing them.",
       "sources": [
         "data/teams/rcb.json",
         "data/teams/mi.json",
         "data/teams/csk.json",
         "data/teams/pbks.json",
         "data/teams/gt.json",
+        "data/teams/kkr.json",
+        "data/teams/dc.json",
+        "data/teams/lsg.json",
+        "data/teams/rr.json",
+        "data/teams/srh.json",
         "data/grounds/chinnaswamy.json",
         "data/grounds/wankhede.json",
         "data/grounds/chepauk.json",
@@ -101,7 +106,7 @@
         "engine.shot-knowledge",
         "web.match-setup"
       ],
-      "updated": "2026-11-12"
+      "updated": "2026-11-19"
     },
     {
       "id": "engine.ball-weather-ground",
@@ -401,7 +406,12 @@
         "data/teams/mi.json",
         "data/teams/csk.json",
         "data/teams/pbks.json",
-        "data/teams/gt.json"
+        "data/teams/gt.json",
+        "data/teams/kkr.json",
+        "data/teams/dc.json",
+        "data/teams/lsg.json",
+        "data/teams/rr.json",
+        "data/teams/srh.json"
       ],
       "related": [
         "data.content-files",
@@ -410,7 +420,7 @@
         "web.match-setup",
         "engine.tactics-ai"
       ],
-      "updated": "2026-11-12"
+      "updated": "2026-11-19"
     },
     {
       "id": "engine.records-commentary",
@@ -723,7 +733,7 @@
         "overview.testing",
         "tools.sim-runner"
       ],
-      "updated": "2026-11-13"
+      "updated": "2026-11-19"
     },
     {
       "id": "overview.testing",

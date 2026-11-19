@@ -1,0 +1,309 @@
+{
+  "name": "Rajasthan Royals (IPL 2026)",
+  "short": "RR",
+  "captain": "Riyan Parag",
+  "players": [
+    {
+      "name": "Yashasvi Jaiswal",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 80,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Vaibhav Suryavanshi",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Riyan Parag",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 68,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 55
+      }
+    },
+    {
+      "name": "Shimron Hetmyer",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 74,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Dhruv Jurel",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Sam Curran",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 68,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "medium_cutters",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Ravindra Jadeja",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 74,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 80
+      }
+    },
+    {
+      "name": "Ravi Bishnoi",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 74
+      }
+    },
+    {
+      "name": "Tushar Deshpande",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "death_specialist",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Jofra Archer",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 50,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 78
+      }
+    },
+    {
+      "name": "Kwena Maphaka",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 66
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Sandeep Sharma",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Nandre Burger",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 62
+      }
+    },
+    {
+      "name": "Adam Milne",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Donovan Ferreira",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 50
+      }
+    },
+    {
+      "name": "Lhuan-Dre Pretorius",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Ravi Singh",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Shubham Dubey",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Kuldeep Sen",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 62
+      }
+    },
+    {
+      "name": "Yudhvir Singh Charak",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 56
+      }
+    },
+    {
+      "name": "Vignesh Puthur",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "wrist_spinner",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Sushant Mishra",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Yash Raj Punja",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 56
+      }
+    },
+    {
+      "name": "Brijesh Sharma",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Aman Rao",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    }
+  ]
+}

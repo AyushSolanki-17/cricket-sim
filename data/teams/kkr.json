@@ -1,0 +1,305 @@
+{
+  "name": "Kolkata Knight Riders (IPL 2026)",
+  "short": "KKR",
+  "captain": "Ajinkya Rahane",
+  "players": [
+    {
+      "name": "Finn Allen",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "overseas": true,
+      "keeper": true
+    },
+    {
+      "name": "Angkrish Raghuvanshi",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Ajinkya Rahane",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 68,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Rachin Ravindra",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Rinku Singh",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Cameron Green",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 74,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Ramandeep Singh",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 50
+      }
+    },
+    {
+      "name": "Sunil Narine",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "finger_spinner",
+        "tier": 80
+      }
+    },
+    {
+      "name": "Anukul Roy",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 58,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 55
+      }
+    },
+    {
+      "name": "Harshit Rana",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 45,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 68
+      }
+    },
+    {
+      "name": "Varun Chakravarthy",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 72
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "Rovman Powell",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 68,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 50
+      }
+    },
+    {
+      "name": "Matheesha Pathirana",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "death_specialist",
+        "tier": 75
+      }
+    },
+    {
+      "name": "Mustafizur Rahman",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "medium_cutters",
+        "tier": 74
+      }
+    },
+    {
+      "name": "Tim Seifert",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 66,
+      "fielding_tier": 65,
+      "overseas": true,
+      "keeper": true
+    },
+    {
+      "name": "Manish Pandey",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Umran Malik",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Vaibhav Arora",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 62
+      }
+    },
+    {
+      "name": "Tejasvi Singh",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 55,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Kartik Tyagi",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 60
+      }
+    },
+    {
+      "name": "Prashant Solanki",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Daksh Kamra",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Sarthak Ranjan",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 52,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Akash Deep",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "swing_new_ball",
+        "tier": 64
+      }
+    },
+    {
+      "name": "Rahul Tripathi",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    }
+  ]
+}
