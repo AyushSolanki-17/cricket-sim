@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-11-13
+updated: 2026-11-19
 ---
 
 # Status, calibration and known gaps
@@ -227,6 +227,12 @@ saveable named pitch templates.
   and "team sheet problems" expects "4 OS" where the current default MI XI
   gives "3 OS". `pnpm engine:test` fails 2 tests that expect a 3-team catalog
   (it now has 5: PBKS and GT added).
+- **2026-11-19:** the catalog grows to all 10 IPL franchises (KKR, DC, LSG,
+  RR, SRH added with provisional squads, see
+  [data/content-files.md](../data/content-files.md)). `cargo test --release`
+  passes (84 engine unit tests). `pnpm engine:build` and `pnpm engine:test`
+  pass (15 of 15), including the WASM model guard. `pnpm web:check` passes
+  (118 of 118). The e2e suite was not run.
 - Last full e2e run (2026-10-27, production build with
   `MATCH_ARCHIVE_URL=file:…`): **19 of 19 pass**, including the offline match
   that checks the archive upload and the tablet fielder-list test.

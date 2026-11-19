@@ -30,8 +30,8 @@ function playOut(match, onEvent = () => {}) {
 
 test("catalog and versions", () => {
   const c = getCatalog();
-  assert.equal(c.teams.length, 5);
-  assert.deepEqual(c.teams.map((team) => team.short), ["RCB", "MI", "CSK", "PBKS", "GT"]);
+  assert.equal(c.teams.length, 10);
+  assert.deepEqual(c.teams.map((team) => team.short), ["RCB", "MI", "CSK", "PBKS", "GT", "KKR", "DC", "LSG", "RR", "SRH"]);
   assert.ok(c.grounds.length === 3 && c.pitches.some((p) => p.key === "turner"));
   const v = engineVersions();
   assert.equal(v.api, 2);

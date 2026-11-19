@@ -1,0 +1,309 @@
+{
+  "name": "Delhi Capitals (IPL 2026)",
+  "short": "DC",
+  "captain": "Axar Patel",
+  "players": [
+    {
+      "name": "Ben Duckett",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "KL Rahul",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 74,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Pathum Nissanka",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 66,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Axar Patel",
+      "bats": "Left",
+      "batting": "all_rounder",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "finger_spinner",
+        "tier": 74
+      }
+    },
+    {
+      "name": "Tristan Stubbs",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 70,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Ashutosh Sharma",
+      "bats": "Right",
+      "batting": "finisher",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 48
+      }
+    },
+    {
+      "name": "Nitish Rana",
+      "bats": "Left",
+      "batting": "anchor",
+      "batting_tier": 60,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Madhav Tiwari",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 55,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 52
+      }
+    },
+    {
+      "name": "Kuldeep Yadav",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 42,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "wrist_spinner",
+        "tier": 80
+      }
+    },
+    {
+      "name": "Mitchell Starc",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 45,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 80
+      }
+    },
+    {
+      "name": "T. Natarajan",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "death_specialist",
+        "tier": 74
+      }
+    }
+  ],
+  "reserves": [
+    {
+      "name": "David Miller",
+      "bats": "Left",
+      "batting": "finisher",
+      "batting_tier": 72,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Lungi Ngidi",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 72
+      }
+    },
+    {
+      "name": "Dushmantha Chameera",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Kyle Jamieson",
+      "bats": "Left",
+      "batting": "tailender",
+      "batting_tier": 50,
+      "fielding_tier": 65,
+      "overseas": true,
+      "bowling": {
+        "arm": "Left",
+        "archetype": "swing_new_ball",
+        "tier": 70
+      }
+    },
+    {
+      "name": "Abishek Porel",
+      "bats": "Left",
+      "batting": "aggressive_opener",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "keeper": true
+    },
+    {
+      "name": "Sameer Rizvi",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 58,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Prithvi Shaw",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Karun Nair",
+      "bats": "Right",
+      "batting": "anchor",
+      "batting_tier": 62,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    },
+    {
+      "name": "Auqib Nabi",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "express_pace",
+        "tier": 62
+      }
+    },
+    {
+      "name": "Mukesh Kumar",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "medium_cutters",
+        "tier": 66
+      }
+    },
+    {
+      "name": "Vipraj Nigam",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "wrist_spinner",
+        "tier": 58
+      }
+    },
+    {
+      "name": "Ajay Mandal",
+      "bats": "Right",
+      "batting": "all_rounder",
+      "batting_tier": 50,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_spin",
+        "tier": 45
+      }
+    },
+    {
+      "name": "Tripurana Vijay",
+      "bats": "Right",
+      "batting": "tailender",
+      "batting_tier": 40,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 50
+      }
+    },
+    {
+      "name": "Sahil Parakh",
+      "bats": "Right",
+      "batting": "aggressive_opener",
+      "batting_tier": 56,
+      "fielding_tier": 65,
+      "bowling": {
+        "arm": "Right",
+        "archetype": "part_time_medium",
+        "tier": 40
+      }
+    }
+  ]
+}

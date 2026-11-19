@@ -885,6 +885,11 @@ pub fn catalog() -> Catalog {
             parse(include_str!("../../data/teams/csk.json")),
             parse(include_str!("../../data/teams/pbks.json")),
             parse(include_str!("../../data/teams/gt.json")),
+            parse(include_str!("../../data/teams/kkr.json")),
+            parse(include_str!("../../data/teams/dc.json")),
+            parse(include_str!("../../data/teams/lsg.json")),
+            parse(include_str!("../../data/teams/rr.json")),
+            parse(include_str!("../../data/teams/srh.json")),
         ],
         grounds: vec![
             serde_json::from_str(include_str!("../../data/grounds/chinnaswamy.json"))
@@ -962,7 +967,7 @@ mod tests {
     #[test]
     fn ipl_2026_catalog_teams_have_full_squads_and_valid_default_elevens() {
         let catalog = catalog();
-        for short in ["RCB", "MI", "CSK", "PBKS", "GT"] {
+        for short in ["RCB", "MI", "CSK", "PBKS", "GT", "KKR", "DC", "LSG", "RR", "SRH"] {
             let team = catalog
                 .teams
                 .iter()
