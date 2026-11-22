@@ -4,9 +4,9 @@ title: Build, test and change workflows
 area: overview
 kind: workflow
 summary: Commands to build/test each layer, and the follow-on steps each kind of change requires (relearn, regenerate types, copy wasm, update pinned hashes, update KB).
-sources: [package.json, apps/web/package.json, packages/engine/package.json, packages/engine/scripts/gen-types.mjs, apps/web/scripts/copy-wasm.mjs, AGENTS.md]
+sources: [Makefile, package.json, apps/web/package.json, packages/engine/package.json, packages/engine/scripts/gen-types.mjs, apps/web/scripts/copy-wasm.mjs, AGENTS.md]
 related: [overview.invariants, overview.testing, engine.shot-knowledge, api.wasm-ts-package, tools.sim-runner]
-updated: 2026-10-27
+updated: 2026-11-19
 ---
 
 # Build, test and change workflows
@@ -35,6 +35,13 @@ wasm-pack 0.15. **`cargo` is not on PATH in non-login shells here. Run
 | `cargo run --release -p sim-runner -- play --seed 7` | One commented match. See [tools/sim-runner.md](../tools/sim-runner.md) |
 | `MATCH_ARCHIVE_READ_TOKEN=… pnpm archive:fetch --url <site>` then `cargo run --release -p sim-runner -- ingest` | Pulls archived matches into `exports/archive/` and replays them natively ([web/match-archive.md](../web/match-archive.md)) |
 | `MATCH_ARCHIVE_URL=file:/tmp/archive.db pnpm web:dev` | Archives completed matches into a local SQLite file. Unset, development uses an in-memory archive and production returns 503. Production uses Turso: `MATCH_ARCHIVE_URL=libsql://…` and `MATCH_ARCHIVE_AUTH_TOKEN`. See [web/match-archive.md](../web/match-archive.md) |
+
+**Makefile:** `make` (or `make help`) lists shortcuts for the commands above
+(`make install`, `make engine-build`, `make engine-test`, `make web-check`,
+`make kb-check`, and so on). `make check` runs the engine build and tests, the
+Rust tests, the web checks and the KB build and check. It adds
+`~/.cargo/bin` to PATH, so `cargo` works from a non-login shell. The pnpm
+scripts stay the source of truth; the Makefile only calls them.
 
 **Deployment:** none yet. The target is Vercel. Vercel's build image has no
 Rust or wasm-pack, so the planned route is to build in GitHub Actions and

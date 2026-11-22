@@ -20,16 +20,16 @@ browser).
 
 | File | Name | Short | XI | Reserves |
 |---|---|---|---|---|
-| `rcb.json` | Royal Challengers Bengaluru (IPL 2026) | RCB | 11 | 14 |
-| `mi.json` | Mumbai Indians (IPL 2026) | MI | 11 | 14 |
-| `csk.json` | Chennai Super Kings (IPL 2026) | CSK | 11 | 14 |
-| `pbks.json` | Punjab Kings (IPL 2026) | PBKS | 11 | 14 |
-| `gt.json` | Gujarat Titans (IPL 2026) | GT | 11 | 14 |
-| `kkr.json` | Kolkata Knight Riders (IPL 2026) | KKR | 11 | 14 |
-| `dc.json` | Delhi Capitals (IPL 2026) | DC | 11 | 14 |
-| `lsg.json` | Lucknow Super Giants (IPL 2026) | LSG | 11 | 14 |
-| `rr.json` | Rajasthan Royals (IPL 2026) | RR | 11 | 14 |
-| `srh.json` | Sunrisers Hyderabad (IPL 2026) | SRH | 11 | 14 |
+| `rcb.json` | Royal Challengers Bengaluru | RCB | 11 | 14 |
+| `mi.json` | Mumbai Indians | MI | 11 | 14 |
+| `csk.json` | Chennai Super Kings | CSK | 11 | 14 |
+| `pbks.json` | Punjab Kings | PBKS | 11 | 14 |
+| `gt.json` | Gujarat Titans | GT | 11 | 14 |
+| `kkr.json` | Kolkata Knight Riders | KKR | 11 | 14 |
+| `dc.json` | Delhi Capitals | DC | 11 | 14 |
+| `lsg.json` | Lucknow Super Giants | LSG | 11 | 14 |
+| `rr.json` | Rajasthan Royals | RR | 11 | 14 |
+| `srh.json` | Sunrisers Hyderabad | SRH | 11 | 14 |
 
 - `Catalog.rules` lists the playing-condition presets (IPL playable, T20I
   disabled; see [engine/formats.md](../engine/formats.md)). They live in code
