@@ -6,7 +6,7 @@ kind: reference
 summary: Every directory and notable file in the repository, what it contains and which KB page covers it.
 sources: [engine/src/lib.rs, apps/web/src, packages/engine/src, tools/sim-runner/src/main.rs, data]
 related: [overview.architecture, overview.workflows]
-updated: 2026-11-13
+updated: 2026-11-22
 ---
 
 # Repository map
@@ -32,7 +32,7 @@ updated: 2026-11-13
 
 | File | KB page |
 |---|---|
-| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.7"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
+| `lib.rs`: module list, `ENGINE_VERSION`, `MODEL_VERSION = "physics-0.8"`, `model_fingerprint()` | [api/saves.md](../api/saves.md) |
 | `format/mod.rs` (`MatchFormat`, innings order, results), `rules/presets.rs` (IPL, T20I) | [engine/formats.md](../engine/formats.md) |
 | `rules/substitution.rs`, `tactics/selection.rs` (AI sheet and Impact Player) | [engine/impact-player.md](../engine/impact-player.md) |
 | `math.rs` (libm wrappers, `sq`, Vec2/Vec3), `rng.rs` (keyed streams); root `clippy.toml` bans std float functions | [engine/determinism.md](../engine/determinism.md) |
@@ -60,7 +60,7 @@ updated: 2026-11-13
 | `bindings/wasm/src/lib.rs` | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
 | `packages/engine/src/{index,worker,worker-client,protocol}.ts`, `scripts/gen-types.mjs`, `test/*.mjs` | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
 | `packages/engine/src/generated/` (145 files, generated, committed, never hand-edited) | [api/wasm-ts-package.md](../api/wasm-ts-package.md) |
-| `tools/sim-runner/src/main.rs`, `ingest.rs` | [tools/sim-runner.md](../tools/sim-runner.md) |
+| `tools/sim-runner/src/main.rs`, `ingest.rs`, `bench.rs`; `data/bench/human/*.json` (bench fixtures) | [tools/sim-runner.md](../tools/sim-runner.md) |
 | `data/teams/*.json`, `data/grounds/*.json`, `data/knowledge/shots.json` | [data/content-files.md](../data/content-files.md) |
 
 ## `apps/web/src`

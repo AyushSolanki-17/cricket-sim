@@ -6,7 +6,7 @@ kind: feature
 summary: The learned table of expected runs and dismissal rate per shot × ball type × conditions that batters choose from; its dimensions, shrinkage, how `sim-runner learn` produces it, and its coupling to the model fingerprint.
 sources: [engine/src/batting/knowledge.rs, data/knowledge/shots.json, tools/sim-runner/src/main.rs, engine/src/lib.rs]
 related: [engine.batting, engine.conditions-read, tools.sim-runner, api.saves, overview.workflows]
-updated: 2026-11-13
+updated: 2026-11-22
 ---
 
 # Learned shot knowledge
@@ -81,7 +81,11 @@ batters facing a human who bowled there had almost no experience of it.
 With exploration the bands are yorker 5.5%, full 19.1%, good 37.1%, back of
 length 18.9%, short 6.3% and bouncer 13.1%.
 
-The bundled table was re-learned on 2026-11-13 for `physics-0.7`
+The bundled table was re-learned on 2026-11-22 for `physics-0.8` (the
+batter sees the keeper and bowler, dives take launch time, the glance's new
+arc), with `learn --n 5000` on RCB vs MI: 717,603 deliveries in 257 s.
+
+Before that, it was re-learned on 2026-11-13 for `physics-0.7`
 (bowling exploration), with `learn --n 5000` on RCB vs MI: 670,256
 deliveries in 239 s. In the pace / moderate / short / stumps cell it learned
 Pull 2.72 runs/ball with a 7.7% out-rate, Punch 1.77 and 1.7%, Slog 1.46 and

@@ -6,7 +6,7 @@ kind: decisions
 summary: Chronological log of every significant product, architecture, engine and UI decision with its rationale and alternatives.
 sources: [MASTER_SPEC.md, docs/engine.md, docs/api.md, docs/ui-handoff.md, docs/ui-development.md]
 related: [overview.project, overview.architecture, overview.invariants, overview.status]
-updated: 2026-11-13
+updated: 2026-11-22
 ---
 
 # Decision log
@@ -85,6 +85,7 @@ of deleting it.
 | 2026-11-01 | AI Impact Player: name bowlers as subs when batting first and batters when chasing; swap only at the second-innings start, ≥ 8 skill points better, never captain or keeper. `MODEL_VERSION` → `physics-0.6` | The pattern IPL sides settled on. Second innings +4.1 runs, chase wins 50% → 56% (200 matches). Rejected for now: in-play swaps, reshaping the XI around the sub |
 | 2026-11-18 | Fielders are named by where they stand: a placement within 3 m of its own spot keeps its name, a dragged one takes the nearest standard spot's name (`fielding::label_for`) | Commentary and the timeline said "at cover" for a fielder the captain had dragged to long-off. Rejected: renaming in the web app, and always using the nearest spot (AI fields sit slightly off their names). Outcomes unchanged; the model guard still passes |
 | 2026-11-13 | `sim-runner learn` also explores **bowling**: 40% of deliveries keep the AI's family at a random length (pace 1–14 m, spin 0.7–9 m) and line. `ShotKnowledge::estimate` shrinks a cell towards the same shot at the **adjacent lengths and lines** (themselves shrunk to the shot's overall rate) instead of straight to the overall rate. `MODEL_VERSION` → `physics-0.7` | A human beat the AI by bowling 10 m at middle stump, a length AI bowlers never bowl: 0.2% of pace samples, so batters used good-length slog numbers there. Kept: blind slogging stays rewarding on good-length balls (owner's wish). Rejected: making the AI field or chase aggression compensate (they do not fix the missing experience), and fully uniform bowling in `learn` (it would starve the common cells real matches use). The simulated short-ball plan was found not to be a general exploit (about 2 runs a ball against the AI); in-match adaptation is planned, not built |
+| 2026-11-22 | **physics-0.8, AI strength step 1.** The batter's field view includes the wicketkeeper and the bowler. A dive costs launch time (`DIVE_TIME` 0.2 s at full stretch, keeper 0.04 s). The leg glance's arc moves to −155..−115°. Shot knowledge relearned. New `sim-runner bench`: the AI batting against the owner's recorded bowling (`data/bench/human/`) | The owner won every human-v-AI match, with the AI often all out under 100. The bench showed the cause was mostly not the human's plans: middled shots went back to the bowler (the gap finder could not see them), and keepers standing up dive-caught glances to fine leg instantly (1 in 8 glances against spin). Rejected: a stronger field weighting in shot value (no measurable effect), and lower chase/innings aggression (at −0.3 aggression the AI still lost 8.4 wickets). A dive time for keepers equal to other fielders' was rejected too: it cut caught-behind from 7.2% to 4.4% of wickets. Next steps planned: a batter that simulates candidate shots against the visible field, a bandit AI captain, self-play, a difficulty setting |
 
 ## UI
 
