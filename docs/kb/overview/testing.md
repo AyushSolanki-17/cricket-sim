@@ -6,7 +6,7 @@ kind: reference
 summary: Every test suite (Rust unit/integration/session, engine package, web unit, Playwright e2e), what each covers, pinned values, and how to run them.
 sources: [apps/web/e2e/toss.ts, apps/web/src/game/config.test.ts, apps/web/src/components/panels/team-sheet-panel.test.ts, engine/tests/delivery_physics.rs, engine/tests/match_invariants.rs, engine/tests/technique.rs, engine/src/session/tests.rs, packages/engine/test/session.test.mjs, packages/engine/test/worker.test.mjs, apps/web/src/engine/determinism.test.ts, apps/web/e2e/match.spec.ts, apps/web/e2e/live-match.spec.ts, apps/web/e2e/bowling-plan.spec.ts, apps/web/playwright.config.ts, engine/tests/fixtures/model-guard.json, apps/web/src/game/match-export.test.ts]
 related: [overview.workflows, overview.status, overview.invariants]
-updated: 2026-11-13
+updated: 2026-11-22
 ---
 
 # Tests and verification
@@ -25,6 +25,11 @@ updated: 2026-11-13
 
 `cargo test` with the `ts` feature (via `gen-types.mjs`) also exports the
 TypeScript bindings.
+
+**AI-strength benchmark (not a pass/fail test):** `cargo run --release -p
+sim-runner -- bench --n 20` plays the owner's recorded bowling against the
+AI (see [sim-runner](../tools/sim-runner.md)). Record the "all fixtures" line
+in [status](status.md) when a change is meant to move AI strength.
 
 ## Engine package (`pnpm engine:test`)
 
@@ -64,7 +69,7 @@ the setup XI, an unknown format is refused), `components/panels/team-sheet-panel
 `game/format.test.ts` (`findPlayer` on the bench, `formatLabel`,
 `substitutionRole`, overs with other balls per over).
 
-**Pinned:** `determinism.test.ts` expects the hash `715a31416993caad` (physics-0.7) for
+**Pinned:** `determinism.test.ts` expects the hash `c94b28188c706a95` (physics-0.8) for
 seed 7 (every path takes the AI's substitution as well as its decision).
 
 ## Playwright e2e (`pnpm web:test:e2e`, Chromium, `testDir: ./e2e`)
@@ -72,7 +77,7 @@ seed 7 (every path takes the AI's substitution as well as its decision).
 | Spec | Tests |
 |---|---|
 | `match.spec.ts` | A real worker completes a deterministic AI match (`/debug`, repeated hash; the wasm is matched by path because its URL carries `?v=<hash>`); squads show rating bars, the opponent list excludes your team (picking it swaps the sides) and an invalid seed shows inline on the match step; the format choice (IPL checked, T20I disabled, setup goes straight to the pitch); team sheet problems show in the sheet after the toss (MI + de Kock = 5 overseas; dropping Will Jacks fixes it); the team sheet sets the XI, order and substitutes (drag and drop, S＋ and ×, an XI of 10 is refused); captain and keeper are set from the right-click and ⋯ menu and pass to a reserve swapped in; a human brings on the Impact Player mid-over and chooses who finishes (substitute and replaced bowler not offered; feed line; one per side); a human can accept every decision through to the result (network disconnected; the finished match waits in the archive outbox, and reconnecting gets a 201 and empties it); setup fits a tablet; pitch preparation changes the engine profile and conditions are visible; a human toss winner can choose bat or bowl; failed WASM loading shows a recoverable error |
-| `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins the first ball "Lofted drive" with 2 at 2/0, "Mumbai Indians won 7 wickets (27 balls left)" and hash `715a31416993caad`); reduced motion renders static trajectories (45 s wait, since highlights hold play); a wicket raises the highlight banner and Esc dismisses it; a tablet fit with an accessible fielder list (opens the *11 fielders* chip; 11 entries including wicketkeeper and bowler) |
+| `live-match.spec.ts` | Simulate innings stops after the innings; AI playback pauses, resumes, skips, then batch (pins the first ball, a wicket: "W", 0/1 and "inside-out loft"; "Mumbai Indians won 4 wickets (10 balls left)" and hash `c94b28188c706a95`); reduced motion renders static trajectories (45 s wait, since highlights hold play); a wicket raises the highlight banner and Esc dismisses it; a tablet fit with an accessible fielder list (opens the *11 fielders* chip; 11 entries including wicketkeeper and bowler) |
 | `bowling-plan.spec.ts` | A human bowls from named targets with a live path and tracking (no tabs; quick-plan menu; full window, focus a ball, nudge, compare, over replay, keeper's view); a field the captain moves is saved and returns for the same bowler and batter; **a whole ball is planned on one screen at 1366×657** (*Prepare the wicket* and the brush panel in view, the Impact Player as a chip in the plan heading, every bowling control fully in the viewport, no page or board overflow) |
 | `e2e/toss.ts` | `callToss(page, call)` for the toss ceremony that opens every human match; `walkOut(page)` (IPL setup: *Prepare the wicket*, *Walk out for the toss*), `teamSheet(page)` and `handInSheet(page)` for the post-toss sheet |
 

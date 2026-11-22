@@ -314,6 +314,11 @@ pub struct Interception {
     pub margin: f64,
 }
 
+/// Seconds to throw the body into a full-length dive, beyond reaction time.
+const DIVE_TIME: f64 = 0.2;
+/// A keeper is crouched and already moving with the ball: a much quicker dive.
+const KEEPER_DIVE_TIME: f64 = 0.04;
+
 /// Standing and diving reach for a ball at height `z`.
 fn reach(z: f64) -> Option<(f64, f64)> {
     match z {
@@ -374,7 +379,16 @@ pub fn find_interception(
                 });
                 break;
             }
-            if dive.is_none() && time_to_cover(d - r_dive, acc, vmax) <= avail {
+            // Launching into a dive takes time, more the further it stretches
+            // past standing reach: no full-length dive the instant they react.
+            let stretch = clamp((d - r_stand) / (r_dive - r_stand).max(1e-6), 0.0, 1.0);
+            let dive_time = if f.is_keeper {
+                KEEPER_DIVE_TIME
+            } else {
+                DIVE_TIME
+            };
+            let dive_need = time_to_cover(d - r_dive, acc, vmax) + dive_time * stretch;
+            if dive.is_none() && dive_need <= avail {
                 dive = Some(Interception {
                     fielder: i,
                     t: s.t,
@@ -492,6 +506,71 @@ pub fn spill_velocity(rng: &mut Rng, incoming: Vec3) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A straight line at 13 m/s and 0.5 m high, level with the origin at 0.23 s.
+    fn passing_ball(offset: f64) -> HitPath {
+        use crate::ballistics::HitSample;
+        let samples = (0..=60)
+            .map(|i| {
+                let t = i as f64 * 0.01;
+                HitSample {
+                    t,
+                    pos: Vec3::new(offset, 3.0 - 13.0 * t, 0.5),
+                    vel: Vec3::new(0.0, -13.0, 0.0),
+                    airborne: true,
+                }
+            })
+            .collect();
+        HitPath {
+            samples,
+            first_landing: None,
+            rope: None,
+            ground_contacts: 0,
+            max_height: 0.5,
+        }
+    }
+
+    #[test]
+    fn a_full_length_dive_needs_time_to_launch() {
+        let skills = FieldingSkills {
+            reaction: 70.0,
+            catching: 70.0,
+            ground: 70.0,
+            throw_power: 70.0,
+            throw_accuracy: 70.0,
+            anticipation: 70.0,
+            keeping: 70.0,
+        };
+        let physical = Physical {
+            height_m: 1.8,
+            sprint_ms: 8.0,
+            accel_ms2: 4.5,
+        };
+        let fielder = |is_keeper| Fielder {
+            id: 1,
+            label: "close".into(),
+            pos: Vec2::new(0.0, 0.0),
+            skills: &skills,
+            physical: &physical,
+            is_keeper,
+            is_bowler: false,
+            delay: 0.0,
+        };
+        // Passing 1.8 m away, just after the fielder has reacted: inside
+        // diving reach, never within standing reach.
+        let path = passing_ball(1.8);
+        let fielder_ic = find_interception(&path, &[fielder(false)], &[], 0.0);
+        assert!(
+            fielder_ic.is_none(),
+            "an instant full-length dive: {fielder_ic:?}"
+        );
+        // A keeper is already set and moving: they get there.
+        assert!(find_interception(&path, &[fielder(true)], &[], 0.0).is_some());
+        // A ball that stays in reach for longer is still a diving chance.
+        let slow = passing_ball(1.0);
+        let ic = find_interception(&slow, &[fielder(false)], &[], 0.0).expect("diving chance");
+        assert!(ic.dive);
+    }
 
     #[test]
     fn cover_time_is_monotonic_and_realistic() {

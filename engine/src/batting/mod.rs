@@ -281,7 +281,7 @@ pub static SHOTS: &[ShotSpec] = &[
         "leg glance",
         Stay,
         Vertical,
-        (-165.0, -125.0),
+        (-155.0, -115.0),
         -3.0,
         8.0,
         (2.0, 9.0),

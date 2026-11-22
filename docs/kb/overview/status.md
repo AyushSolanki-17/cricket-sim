@@ -6,7 +6,7 @@ kind: status
 summary: What is built, milestone status (M0–M6), latest calibration statistics vs IPL, known engine gaps, not-modelled features and known failing tests.
 sources: [docs/engine.md, docs/ui-development.md, docs/ui-handoff.md, apps/web/e2e/live-match.spec.ts]
 related: [overview.project, overview.decisions, overview.testing, tools.sim-runner]
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # Status, calibration and known gaps
@@ -25,6 +25,48 @@ Keep this page current. It is the first place to answer "is X done?".
 | M5 saves | Partly done: autosave of `SavedMatch` to localStorage after each ball, resume from setup or URL, completed-match export (compact gzipped JSON, schema v2). **Open:** restoring event history and tracks after reload, importing a save |
 | M6 polish/a11y | Partly done: dark navy and light themes with a light/dark/system switch (2026-10-23), reduced motion, focus-visible, keyboard-operable editors. One-screen laptop layout (2026-10-25): no tabs or scrolling to play a ball at 1280×680 to 1920×960; the match and XI setup steps lead with their controls. **Open:** glossary, colour-blind review of the track palette |
 | Later | Hot-seat human vs human, seasons, online, sound: out of scope |
+
+## AI strength, step 1 (physics-0.8, 2026-11-22)
+
+The owner had won all 15 exported human-v-AI matches, with the AI often all
+out for under 100 (52, 93 and 19 in the three physics-0.7 games).
+`sim-runner bench` now replays the owner's recorded bowling plans and fields
+(six fixtures, `data/bench/human/`) against the AI, beside the same configs
+played AI v AI. Findings:
+
+- Most of the gap was not the human's plans: on these fixtures the AI also
+  collapsed against its own captain (103 v 92 runs). The owner picks hard
+  custom pitches (a Chepauk turner with abrasiveness and unevenness at 1, a
+  green seamer at full grass and moisture) and stronger teams.
+- **Middled shots went straight back to the bowler or keeper** (18% of them):
+  the batter's gap finder could not see either. Fixed: both are in the
+  batter's field view.
+- **Keepers standing up dive-caught middled glances** going to fine leg
+  (1 in 8 glances against spin was out): a full-length dive was instant once
+  the fielder had reacted. Fixed: dives cost launch time (0.2 s at full
+  stretch, keepers 0.04 s). The glance's arc moved from −165..−125° to
+  −155..−115°.
+- No effect: weighting the field more in shot value, or lower aggression
+  (at −0.3 the AI still lost 8.4 wickets in 101 balls).
+
+| Statistic | physics-0.7 | physics-0.8 |
+|---|---|---|
+| `bench --n 20`: AI total v the human's plans | 88.9 (9.4 wkts) | 110.7 (8.7 wkts) |
+| `bench --n 20`: AI total v the AI captain, same fixtures | 103.3 | 115.5 |
+| `bench`: AI wins v the human's plans | 16% | 18% (the human side also scores more) |
+| Spin glance out-rate (bench, AI captain) | 12.2% | about 5% |
+| `batch --n 300` flat: 1st innings mean (sd) | 154.3 (48.8) | 175.3 (46.8) |
+| Flat 2nd innings, chase wins | 133.5, 55% | 151.1, 54% |
+| Flat wickets per innings | 7.38 | 6.93 |
+| Flat run rate PP / middle / death | — | 13.1 / 7.1 / 9.6 |
+| Caught behind (flat) | 7.2% | 7.1% |
+| Green 1st innings mean | 117.5 | 137.7 |
+
+Flat scoring is now inside the IPL range (170–190; wickets about 6.5).
+Next steps (not built): a batter that simulates candidate shots against
+the visible field, a bandit AI captain for bowling plans and fields with
+in-match adaptation ([plan](../../plans/in-match-adaptation.md)),
+self-play relearning, and a difficulty setting.
 
 ## Short balls and shot knowledge (physics-0.7, 2026-11-13)
 
@@ -191,15 +233,17 @@ the match, rain/DLS, ODI and Test formats, multi-day pitch evolution,
 covers/groundstaff costs, elapsed drying time, rain as a weather input, and
 saveable named pitch templates.
 
-## Known test state (2026-11-13)
+## Known test state (2026-11-22)
 
 - Pinned seed-7 values for the current catalog defaults (RCB vs MI at
-  Chinnaswamy, flat pitch), physics-0.7 (2026-11-13): the web AI-playback
-  hash is `715a31416993caad`; `live-match.spec.ts` and `match.spec.ts` expect
-  "Mumbai Indians won 7 wickets (27 balls left)" (RCB 144/9, MI 145/3). The
-  first ball is still a lofted drive for 2 at 2/0. The model guard was
-  regenerated with the current catalog config: fingerprint
-  `physics-0.7+139e670e`, hash `715a31416993caad`. Under physics-0.6
+  Chinnaswamy, flat pitch), physics-0.8 (2026-11-22): the web AI-playback
+  hash is `c94b28188c706a95`; `live-match.spec.ts` and `match.spec.ts` expect
+  "Mumbai Indians won 4 wickets (10 balls left)" (RCB 177/8, MI 178/6). The
+  first ball is now a wicket: an inside-out loft, 0/1 (`live-match.spec.ts`
+  checks "W", "0/1" and "inside-out loft"). Model guard: fingerprint
+  `physics-0.8+beaf65f8`, hash `c94b28188c706a95`. Under physics-0.7
+  (2026-11-13 to 2026-11-22) they were `715a31416993caad`, "Mumbai Indians
+  won 7 wickets (27 balls left)" and a first-ball lofted drive for 2. Under physics-0.6
   (2026-11-01 to 2026-11-13) they were `39ce456317c7cb90` and "Royal
   Challengers Bengaluru won 26 runs" (guard `2c0c00f334964073`). From
   2026-10-28 to 2026-11-01 (physics-0.5) they were
@@ -227,6 +271,14 @@ saveable named pitch templates.
   and "team sheet problems" expects "4 OS" where the current default MI XI
   gives "3 OS". `pnpm engine:test` fails 2 tests that expect a 3-team catalog
   (it now has 5: PBKS and GT added).
+- **Run of 2026-11-22** (physics-0.8, dev server): `cargo test --release`
+  all pass (85 engine unit tests, including the new dive-time test);
+  `pnpm engine:test` 15 of 15 (WASM model guard included);
+  `pnpm engine:check-types` up to date; `pnpm web:check` 118 of 118. e2e: 18
+  of 21 pass. The 3 failures predate physics-0.8 and come from the setup
+  change: "squads show rating bars" and "failed WASM loading" wait for the
+  removed *Squad previews* heading, and "team sheet problems" expects
+  "4 OS" where the default MI XI gives "3 OS".
 - **2026-11-19:** the catalog grows to all 10 IPL franchises (KKR, DC, LSG,
   RR, SRH added with provisional squads, see
   [data/content-files.md](../data/content-files.md)). `cargo test --release`

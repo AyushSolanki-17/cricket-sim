@@ -6,6 +6,7 @@
 //! cargo run --release -p sim-runner -- batch [--n 200] [--seed N] [--pitch ...] [--ground ...] [--rules ...] [--fixed-xi] [--short-ball]
 //! cargo run --release -p sim-runner -- learn [--n 5000] [--seed N]
 //! cargo run --release -p sim-runner -- ingest [--dir exports/archive] [--json FILE]
+//! cargo run --release -p sim-runner -- bench [--n 20] [--seed N] [--dir data/bench/human]
 //! ```
 
 use cts_engine::batting::contact::ContactKind;
@@ -29,6 +30,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
+mod bench;
 mod ingest;
 
 struct Args {
@@ -50,6 +52,8 @@ struct Args {
     data: PathBuf,
     /// Archive files for `ingest`, as written by `pnpm archive:fetch`.
     dir: PathBuf,
+    /// Human-play fixtures for `bench`.
+    bench_dir: PathBuf,
 }
 
 fn parse() -> Result<Args, String> {
@@ -68,6 +72,7 @@ fn parse() -> Result<Args, String> {
         json: None,
         data: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data"),
         dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../exports/archive"),
+        bench_dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/bench/human"),
     };
     while let Some(flag) = it.next() {
         let mut val = || it.next().ok_or(format!("{flag} needs a value"));
@@ -79,7 +84,10 @@ fn parse() -> Result<Args, String> {
             "--rules" => a.rules = val()?,
             "--json" => a.json = Some(PathBuf::from(val()?)),
             "--data" => a.data = PathBuf::from(val()?),
-            "--dir" => a.dir = PathBuf::from(val()?),
+            "--dir" => {
+                a.dir = PathBuf::from(val()?);
+                a.bench_dir = a.dir.clone();
+            }
             "--quiet" => a.quiet = true,
             "--fixed-xi" => a.fixed_xi = true,
             "--explore" => a.explore = true,
@@ -987,6 +995,7 @@ fn learn(a: &Args) -> Result<(), String> {
             json: None,
             data: a.data.clone(),
             dir: a.dir.clone(),
+            bench_dir: a.bench_dir.clone(),
         };
         args.seed = a.seed.wrapping_mul(7_919).wrapping_add(i as u64);
         let mut s = setup(&args, args.seed)?;
@@ -1072,8 +1081,9 @@ fn main() {
         "probe" => probe(&a),
         "learn" => learn(&a),
         "ingest" => ingest::ingest(&a.dir, a.json.as_deref()),
+        "bench" => bench::bench(&a.bench_dir, a.n, a.seed, !a.quiet),
         c => Err(format!(
-            "unknown command {c} (expected play, batch, probe, learn or ingest)"
+            "unknown command {c} (expected play, batch, probe, learn, ingest or bench)"
         )),
     });
     if let Err(e) = result {

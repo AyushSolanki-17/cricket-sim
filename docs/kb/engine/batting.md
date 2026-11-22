@@ -6,7 +6,7 @@ kind: feature
 summary: The batter's ball cycle — premeditation, perceiving a believed ball, committing feet, choosing a shot by softmax over learned value, and resolving bat-on-ball geometry — plus the 22 shots, batting intent/plans, and technique flaws.
 sources: [engine/src/batting/mod.rs, engine/src/batting/perception.rs, engine/src/batting/footwork.rs, engine/src/batting/decision.rs, engine/src/batting/contact.rs, engine/src/batting/technique.rs]
 related: [engine.shot-knowledge, engine.conditions-read, engine.delivery-pipeline, engine.players-content, engine.tactics-ai, api.session]
-updated: 2026-10-28
+updated: 2026-11-22
 ---
 
 # Batting
@@ -99,6 +99,11 @@ gloves).
   dismissal chance from learned [shot knowledge](shot-knowledge.md) (falling
   back to heuristics if the table is empty). Adjust for the batter's skill at
   that shot, the actual field and rope, and the shot's natural length.
+- **The field the batter sees** (`FielderSpot`s, built in
+  `sim/delivery.rs`) is the nine fielders plus, since physics-0.8, the
+  wicketkeeper (up at 0.8 m, or back at 8–19 m by pace) and the bowler in
+  the follow-through (14.5 m pace, 17 m spin). Before that the gap finder
+  could not see them and aimed ground shots straight back at the bowler.
 - **Aggression trades runs against risk. It never adds runs.**
   `effective_aggression(intent, batter)` blends in the batter's mental
   aggression.
@@ -127,6 +132,9 @@ safety margin for runs.
 | Straight | −30..30 | the V |
 | LegSide | −115..−30 | flicks, pulls, sweeps, slogs |
 | FineLeg | −180..−115 | glances, hooks, ramps |
+
+The leg glance's own arc is −155..−115° (physics-0.8; it was −165..−125,
+which put the aim beside the batter's own stumps and the keeper).
 
 ## 4. Contact (`contact.rs::resolve`)
 

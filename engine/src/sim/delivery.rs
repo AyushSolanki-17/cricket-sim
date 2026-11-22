@@ -712,8 +712,23 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     let feet = commit(&perception, striker, premeditated, bi.feet, &mut frw);
     let field_world = field.world_positions(hand, &rope);
     let named = named_spots(hand, &rope);
+    let keeper_up = field.keeper_up || prof.style.is_spin();
+    let keeper_pos = if keeper_up {
+        polar_to_world(178.0, 0.8, hand)
+    } else {
+        polar_to_world(
+            176.0,
+            clamp(10.0 + (release.speed_kmh - 110.0) * 0.22, 8.0, 19.0),
+            hand,
+        )
+    };
+    // By the time the ball reaches the bat the bowler's follow-through has carried them down the pitch.
+    let follow = if prof.style.is_spin() { 17.0 } else { 14.5 };
+    let bowler_pos = Vec2::new(follow, release.pos.y.signum() * 1.0);
+    // The batter sees the keeper and the bowler too, not just the nine.
     let spots: Vec<FielderSpot> = field_world
         .iter()
+        .chain([keeper_pos, bowler_pos].iter())
         .map(|p| world_to_polar(*p, hand))
         .map(|(angle, dist)| FielderSpot { angle, dist })
         .collect();
@@ -765,19 +780,6 @@ pub fn resolve_delivery(ctx: &DeliveryContext) -> DeliveryOutcome {
     };
 
     // 5. What happens to the ball.
-    let keeper_up = field.keeper_up || prof.style.is_spin();
-    let keeper_pos = if keeper_up {
-        polar_to_world(178.0, 0.8, hand)
-    } else {
-        polar_to_world(
-            176.0,
-            clamp(10.0 + (release.speed_kmh - 110.0) * 0.22, 8.0, 19.0),
-            hand,
-        )
-    };
-    // By the time the ball reaches the bat the bowler's follow-through has carried them down the pitch.
-    let follow = if prof.style.is_spin() { 17.0 } else { 14.5 };
-    let bowler_pos = Vec2::new(follow, release.pos.y.signum() * 1.0);
     let mut fielders = build_fielders(
         field,
         &field_world,

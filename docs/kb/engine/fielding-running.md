@@ -6,7 +6,7 @@ kind: feature
 summary: Field placements (27 named positions, batter-polar), field legality checks, the interception race, catch/pickup/throw/direct-hit formulas, keeper and bowler specifics, and the run-decision race model.
 sources: [engine/src/fielding/mod.rs, engine/src/running.rs, engine/src/sim/delivery.rs, engine/src/rules/mod.rs]
 related: [engine.tactics-ai, engine.rules, overview.coordinates, web.decision-panels, engine.delivery-pipeline]
-updated: 2026-11-18
+updated: 2026-11-22
 ---
 
 # Fields, fielding and running
@@ -82,6 +82,7 @@ ball's path. The first one who can get there in time, standing or diving
 |---|---|
 | Reaction time | `0.30 − 0.12·reaction − 0.05·anticipation + delay` s |
 | Time to cover d | constant acceleration up to `vmax` (`time_to_cover`), using `physical.accel_ms2` and `sprint_ms` |
+| Diving (physics-0.8) | Reach beyond standing reach costs launch time: `time_to_cover(d − r_dive) + DIVE_TIME·stretch`, where `stretch = (d − r_stand)/(r_dive − r_stand)` clamped 0..1. `DIVE_TIME` = 0.2 s, `KEEPER_DIVE_TIME` = 0.04 s (crouched and already moving). Before physics-0.8 a full-length dive was instant once the fielder had reacted, so a keeper standing up caught middled glances going to fine leg (one dismissal in eight glances against spin) |
 | Catch probability | `(0.975 − 0.05(1−skill))·(1 − difficulty·(1.05 − 0.55·skill))`, clamped 0.02–0.99. Difficulty = `0.25·speed + 0.2·run + height (0.25 if the ball is below 0.35 m or above 2.1 m) + tight (0.45 for a dive, else up to 0.2 from the margin) + rope (0.15) + reflex (chances inside the reaction time) + follow-through (bowler: 0.1 + 0.4·speed)`. The keeper uses `keeping`, others use `catching`. **Keeper (2026-10-26):** a low chance adds 0.1 (not 0.25), a dive 0.1 (not 0.45), and reflex is ×0.3, since the keeper is crouched, gloved and watching the edge |
 | Clean pickup | `0.995 − (0.02 + 0.15·speed + 0.3 if diving)·(1.1 − 0.7·skill)`, clamped 0.2–0.998 |
 | Throw time | release `0.42 − 0.18·power − 0.05·anticipation` + distance / speed, where speed = `(22 + 12·power)` m/s, reduced by up to 35% for long throws |
